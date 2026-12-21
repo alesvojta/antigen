@@ -1,0 +1,274 @@
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  font-size: 16px;
+  background: #0b0e14;
+  color: #dce6f0;
+  --panel: #151b26;
+  --border: #263042;
+  --muted: #8a99ad;
+  --accent: #8fb8de;
+  --button: #1e2736;
+  --button-hover: #273347;
+  --danger: #e0605a;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  height: 100%;
+}
+
+/* Desktop: battlefield left, panel right. Portrait: battlefield top, panel bottom. */
+.layout {
+  display: flex;
+  flex-direction: row;
+  height: 100%;
+}
+
+.battlefield {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.battlefield-canvas {
+  position: absolute;
+  inset: 0;
+}
+
+.panel {
+  flex: 0 0 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1rem;
+  overflow-y: auto;
+  background: var(--panel);
+  border-left: 1px solid var(--border);
+}
+
+.panel h1 {
+  margin: 0;
+  font-size: 1.4rem;
+  letter-spacing: 0.04em;
+}
+
+.panel h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+button {
+  font: inherit;
+  font-size: 0.9rem;
+  color: inherit;
+  background: var(--button);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4rem 0.7rem;
+  cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--button-hover);
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.toggle-group {
+  display: flex;
+  gap: 0.25rem;
+}
+
+.hud {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.35rem 1rem;
+  margin: 0;
+}
+
+.hud dt {
+  color: var(--muted);
+}
+
+.hud dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud meter {
+  display: block;
+  width: 100%;
+  margin-top: 0.2rem;
+}
+
+.controls {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.controls > button {
+  flex: 1;
+}
+
+.run-upgrades ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.run-upgrade {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.5rem;
+  text-align: left;
+}
+
+.run-upgrade-name {
+  font-weight: 600;
+}
+
+.run-upgrade-level,
+.run-upgrade-cost {
+  text-align: right;
+}
+
+.run-upgrade-level,
+.run-upgrade-value {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.run-upgrade-value,
+.run-upgrade-cost {
+  font-variant-numeric: tabular-nums;
+}
+
+.run-upgrade-cost {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--accent);
+}
+
+.run-upgrade-level {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.retreat {
+  margin-top: auto;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.paused-badge {
+  position: absolute;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.3rem 0.9rem;
+  border-radius: 999px;
+  background: rgb(21 27 38 / 85%);
+  border: 1px solid var(--border);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  pointer-events: none;
+}
+
+.overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgb(5 7 11 / 65%);
+}
+
+.overlay-card {
+  min-width: 280px;
+  padding: 1.5rem 2rem;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  text-align: center;
+}
+
+.overlay-card h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.6rem;
+}
+
+.overlay-card .stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.3rem 1rem;
+  justify-content: center;
+  margin: 1rem 0 0;
+}
+
+.overlay-card .stats dt {
+  color: var(--muted);
+  text-align: right;
+}
+
+.overlay-card .stats dd {
+  margin: 0;
+  text-align: left;
+}
+
+.primary {
+  margin-top: 0.5rem;
+  padding: 0.6rem 1.4rem;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+@media (orientation: portrait) {
+  .layout {
+    flex-direction: column;
+  }
+
+  .panel {
+    flex-basis: 40%;
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+}
