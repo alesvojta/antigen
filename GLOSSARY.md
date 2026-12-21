@@ -1,0 +1,165 @@
+# Antigen
+
+Incremental tower defense, ve kterém hráč brání lymfatickou uzlinu před patogeny pomocí imunitních buněk. Kanonické termíny jsou anglicky (kód, herní texty EN), v závorce je závazný český ekvivalent (herní texty CS, design dokumenty). Definice jsou česky.
+
+## Bojiště
+
+**Lymph Node** (cz: Uzlina):
+Bráněný objekt uprostřed bojiště. Má vlastní útok s Neutral poškozením; když padne, nastává Collapse.
+_Avoid_: Core, Base, Node (samostatně), Jádro, Tower
+
+**Slot** (cz: Pozice):
+Pevné místo v kruhu kolem Lymph Node, do kterého lze umístit jednu Immune Cell.
+_Avoid_: Socket, Tile, Spot
+
+**Slot Site** (cz: Lokalita):
+Anatomická charakteristika Slotu (např. Blood Vessel, Lymph Duct), která dává Immune Cell v tomto Slotu pasivní bonus.
+_Avoid_: Slot Bonus, Terrain
+
+## Imunitní buňky
+
+**Immune Cell Type** (cz: Typ imunitní buňky):
+Druh imunitní buňky (např. Macrophage, Neutrophil, B Cell, Dendritic Cell) s vlastním Damage Type a chováním.
+_Avoid_: Tower Type, Unit Type
+
+**Immune Cell** (cz: Imunitní buňka):
+Konkrétní instance Immune Cell Type umístěná ve Slotu během Runu.
+_Avoid_: Tower, Turret, Defender, Unit, Cell (samostatně)
+
+**Level** (cz: Úroveň):
+Úroveň Immune Cell v aktuálním Runu, zvyšovaná za ATP.
+_Avoid_: Rank, Tier, Upgrade
+
+**Differentiation** (cz: Diferenciace):
+Jednorázová volba při dosažení určitého Levelu, kterou se Immune Cell promění v jeden ze dvou Differentiated Types.
+_Avoid_: Specialization, Branch, Evolution
+
+**Differentiated Type** (cz: Diferencovaný typ):
+Varianta Immune Cell Type vzniklá Differentiation (např. B Cell → Plasma Cell nebo Memory B Cell).
+_Avoid_: Subclass, Specialization
+
+**Antigen Presentation** (cz: Prezentace antigenu):
+Podpůrný efekt Dendritic Cell, který posiluje Immune Cells v sousedních Slotech a zpomaluje Mutation.
+_Avoid_: Buff, Aura, Support
+
+## Patogeny
+
+**Pathogen Type** (cz: Typ patogenu):
+Druh nepřítele odvozený od skutečného mikroorganismu (např. Streptococcus, Influenza, Candida). Boss je Pathogen Type s příznakem bosse.
+_Avoid_: Enemy Type, Monster
+
+**Pathogen** (cz: Patogen):
+Konkrétní instance Pathogen Type na bojišti, která se pohybuje k Lymph Node.
+_Avoid_: Enemy, Mob, Creep, Germ, Virus (jako obecné označení)
+
+## Boj
+
+**Damage Type** (cz: Typ poškození):
+Kategorie poškození: Phagocytosis, Chemical, Targeted nebo Neutral. Na Neutral se Resistance nevztahuje.
+_Avoid_: Element, Damage Class
+
+**Resistance** (cz: Rezistence):
+Míra, o kterou všechny Pathogeny v aktuálním Runu snižují poškození daného Damage Type. Je jedna na Damage Type, ne na Pathogen Type.
+_Avoid_: Armor, Immunity, Defense
+
+**Mutation** (cz: Mutace):
+Nárůst Resistance na začátku každé Wave podle podílu poškození, které hráč udělil jednotlivými Damage Types.
+_Avoid_: Adaptation, Evolution, Resistance Growth
+
+**Ability** (cz: Schopnost):
+Aktivní efekt s cooldownem spouštěný hráčem během Runu: Fever, Inflammation nebo Vaccination (cz: Horečka, Zánět, Očkování).
+_Avoid_: Skill, Spell, Power
+
+**Engulf** (cz: Pohlcení):
+Okamžité zničení Pathogenu pod určitým podílem zbývajícího zdraví, efekt Phagocytosis.
+_Avoid_: Execute, Instakill
+
+**Opsonization** (cz: Opsonizace):
+Označení Pathogenu protilátkami, díky kterému dostává zvýšené poškození ze všech zdrojů. Označený Pathogen je **Opsonized** (cz: Opsonizovaný).
+_Avoid_: Mark, Tag, Debuff
+
+## Run
+
+**Run** (cz: Run):
+Jedna hra od startu s prázdnou ekonomikou až po Run End.
+_Avoid_: Game, Session, Round, Attempt
+
+**Wave** (cz: Vlna):
+Číslovaný úsek Runu, který určuje obtížnost a složení spawnujících se Pathogenů. Vlny na sebe plynule navazují bez pauzy.
+_Avoid_: Level, Stage, Round
+
+**Boss Wave** (cz: Vlna s bossem):
+Každá desátá Wave, ve které se objeví boss Pathogen.
+_Avoid_: Boss Level, Boss Fight
+
+**Collapse** (cz: Kolaps):
+Konec Runu způsobený pádem Lymph Node.
+_Avoid_: Death, Game Over, Defeat
+
+**Retreat** (cz: Ústup):
+Dobrovolný konec Runu z rozhodnutí hráče. Výplata je stejná jako při Collapse.
+_Avoid_: Quit, Surrender, Abort
+
+**Run End** (cz: Konec runu):
+Okamžik po Collapse nebo Retreat, kdy hráč dostává Memory Payout.
+_Avoid_: Game Over
+
+**Run Upgrade** (cz: Vylepšení):
+Nákup statistiky Lymph Node za ATP, platný do konce Runu.
+_Avoid_: Upgrade (samostatně), Boost
+
+## Ekonomika a progrese
+
+**ATP** (cz: ATP):
+Měna získávaná ničením Pathogenů, utrácená za Run Upgrades a Levely. Na konci Runu propadá.
+_Avoid_: Gold, Cash, Energy
+
+**Memory** (cz: Paměť):
+Meta měna představující imunologickou paměť. Získává se z Memory Payout a Offline Gain, utrácí se za Adaptations a přetrvává mezi Runy. Resetuje ji jen Evolution.
+_Avoid_: Meta Currency, XP, Points, Imunitní paměť (jako název nákupu)
+
+**Memory Payout** (cz: Výplata paměti):
+Množství Memory získané při Run End, odvozené z nejvyšší dosažené Wave a poražených bossů.
+_Avoid_: Reward, Loot
+
+**Memory Tree** (cz: Strom paměti):
+Permanentní strom Adaptations rozdělený do větví Innate, Adaptive a Body (cz: Vrozená, Adaptivní, Organismus).
+_Avoid_: Lab, Skill Tree, Research
+
+**Adaptation** (cz: Adaptace):
+Permanentní položka Memory Tree koupená za Memory (statistika, odemčení Immune Cell Type, Slotu, Ability nebo Habitu).
+_Avoid_: Memory Upgrade, Upgrade (samostatně), Perk, Research
+
+**Best Wave** (cz: Rekordní vlna):
+Nejvyšší Wave dosažená v kterémkoli Runu.
+_Avoid_: Highscore, Record
+
+**Offline Gain** (cz: Offline zisk):
+Memory získaná za dobu, kdy hra neběžela. Odvozuje se z nejlepšího Runu a je omezená časovým limitem.
+_Avoid_: Idle Income, AFK Reward
+
+**Habit** (cz: Návyk):
+Pasivní modifikátor založený na skutečném faktoru ovlivňujícím imunitu (např. spánek, strava, pohyb). Hráč si jich před Runem vybírá omezený počet.
+_Avoid_: Mutation, Perk, Modifier
+
+**Evolution** (cz: Evoluce):
+Prestižní reset vyšší úrovně: vynuluje Memory a Adaptations výměnou za DNA.
+_Avoid_: Prestige, Rebirth, Ascension
+
+**DNA** (cz: DNA):
+Měna získaná z Evolution, utrácená za permanentní bonusy, které přežijí i Evolution.
+_Avoid_: Prestige Points
+
+## Vzdělávací obsah
+
+**Immunopedia** (cz: Imunopedie):
+Sbírka Entries o Immune Cell Types, Pathogen Types a herních mechanikách.
+_Avoid_: Codex, Encyclopedia, Wiki
+
+**Entry** (cz: Heslo):
+Položka Immunopedie, která se odemkne při prvním setkání s daným pojmem. Porovnává herní pojetí se skutečností a uvádí zdroj.
+_Avoid_: Card, Page, Article
+
+**Fact** (cz: Zajímavost):
+Krátký skutečný fakt o imunitě zobrazený při Run End.
+_Avoid_: Tip, Trivia, Hint
