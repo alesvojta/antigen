@@ -5,6 +5,7 @@ export {
   createRun,
   purchaseRunUpgrade,
   retreat,
+  runUpgradeStat,
   type LymphNode,
   type Pathogen,
   type Projectile,

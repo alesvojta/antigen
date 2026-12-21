@@ -60,7 +60,8 @@ export function App({ controller }: { controller: GameController }) {
           <dt>{t('hud.waveLabel')}</dt>
           <dd>{formatNumber(run.wave, language)}</dd>
           <dt>{t('hud.atp')}</dt>
-          <dd>{formatNumber(run.atp, language)}</dd>
+          {/* Rounded down: Run Upgrade costs are whole ATP, so "6 ATP" shown means a 6 ATP cost is affordable. */}
+          <dd>{formatNumber(Math.floor(run.atp), language)}</dd>
           <dt>{t('hud.lymphNodeHp')}</dt>
           <dd>
             {t('hud.hpValue', { hp: Math.ceil(lymphNode.hp), maxHp: lymphNode.maxHp })}

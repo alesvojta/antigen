@@ -75,7 +75,7 @@ export interface WaveConfig {
 }
 
 export interface RunUpgradeConfig {
-  /** cost(level) = baseCost × costGrowth^level */
+  /** cost(level) = ⌈baseCost × costGrowth^level⌉ (whole ATP) */
   readonly baseCost: number;
   readonly costGrowth: number;
   /** Added to the matching Lymph Node stat per level. */
@@ -101,7 +101,7 @@ export const config: GameConfig = {
   simStepSeconds: 1 / 60,
   startingAtp: 0,
   battlefield: {
-    radius: 400,
+    radius: 260,
   },
   lymphNode: {
     radius: 40,
@@ -117,7 +117,7 @@ export const config: GameConfig = {
     streptococcus: {
       radius: 10,
       hp: 15,
-      speed: 30,
+      speed: 40,
       contactDamagePerSecond: 1.5,
       atpReward: 2,
     },

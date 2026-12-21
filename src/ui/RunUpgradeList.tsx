@@ -1,17 +1,7 @@
-import { runUpgradeIds, type RunUpgradeId } from '../data/config';
+import { runUpgradeIds } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
-import type { LymphNode } from '../sim';
-
-/** Lymph Node stat shown on each Run Upgrade button (display only; the sim applies the effect). */
-const displayedStat = {
-  damage: 'damage',
-  attackSpeed: 'attacksPerSecond',
-  range: 'range',
-  maxHp: 'maxHp',
-  regeneration: 'regenerationPerSecond',
-  atpGain: 'atpGainMultiplier',
-} as const satisfies Record<RunUpgradeId, keyof LymphNode>;
+import { runUpgradeStat } from '../sim';
 
 export function RunUpgradeList({ controller }: { controller: GameController }) {
   const run = controller.run;
@@ -26,7 +16,7 @@ export function RunUpgradeList({ controller }: { controller: GameController }) {
           const upgrade = run.runUpgrades[id];
           const maxed = upgrade.level >= run.config.runUpgrades[id].maxLevel;
           const affordable = run.atp >= upgrade.cost;
-          const value = run.lymphNode[displayedStat[id]];
+          const value = run.lymphNode[runUpgradeStat[id]];
           return (
             <li key={id}>
               <button
@@ -39,7 +29,7 @@ export function RunUpgradeList({ controller }: { controller: GameController }) {
                 <span class="run-upgrade-level">{t('runUpgrades.level', { level: upgrade.level })}</span>
                 <span class="run-upgrade-value">{t(`runUpgrades.values.${id}`, { value: formatNumber(value, language) })}</span>
                 <span class="run-upgrade-cost">
-                  {maxed ? t('runUpgrades.maxLevel') : t('runUpgrades.cost', { cost: upgrade.cost })}
+                  {maxed ? t('runUpgrades.maxLevel') : t('runUpgrades.cost', { cost: formatNumber(upgrade.cost, language) })}
                 </span>
               </button>
             </li>

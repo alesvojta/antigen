@@ -36,7 +36,7 @@ describe('Run', () => {
     expect(run.lymphNode.maxHp).toBe(config.lymphNode.maxHp);
   });
 
-  it('spawns Pathogens on the battlefield edge every spawn interval', () => {
+  it('spawns the first Pathogen at once, then one every spawn interval, on the battlefield edge', () => {
     const cfg = withConfig({
       lymphNode: passiveLymphNode,
       pathogenTypes: { streptococcus: { ...config.pathogenTypes.streptococcus, speed: 0 } },
@@ -44,13 +44,15 @@ describe('Run', () => {
     });
     const run = createRun(cfg, 1);
 
+    advanceRun(run, cfg.simStepSeconds);
+    expect(run.pathogens).toHaveLength(1);
     advanceRun(run, 1.5);
-    expect(run.pathogens).toHaveLength(0);
+    expect(run.pathogens).toHaveLength(1);
 
     advanceRun(run, 1);
-    expect(run.pathogens).toHaveLength(1);
-    advanceRun(run, 2);
     expect(run.pathogens).toHaveLength(2);
+    advanceRun(run, 2);
+    expect(run.pathogens).toHaveLength(3);
     for (const pathogen of run.pathogens) {
       expect(distanceFromLymphNode(pathogen)).toBeCloseTo(cfg.battlefield.radius, 6);
       expect(pathogen.pathogenTypeId).toBe('streptococcus');
@@ -83,7 +85,7 @@ describe('Run', () => {
     });
     const run = createRun(cfg, 3);
 
-    advanceRun(run, 100);
+    advanceRun(run, cfg.simStepSeconds); // the first Pathogen spawns on the first step
     const [spawned] = run.pathogens;
     const spawnAngle = Math.atan2(spawned!.y, spawned!.x);
 
@@ -93,8 +95,8 @@ describe('Run', () => {
     expect(Math.atan2(moving!.y, moving!.x)).toBeCloseTo(spawnAngle, 9);
     expect(run.lymphNode.hp).toBe(100);
 
-    // Contact (Lymph Node radius + Pathogen radius = 50) is reached at t = 100 + 350/50 = 107.
-    advanceRun(run, 100); // t = 201
+    // Contact (Lymph Node radius + Pathogen radius = 50) is reached at t ≈ 350/50 = 7.
+    advanceRun(run, 100); // t ≈ 101
     const [touching] = run.pathogens;
     expect(distanceFromLymphNode(touching!)).toBeCloseTo(50, 6);
     expect(run.lymphNode.hp).toBeCloseTo(100 - 94 * 0.5, 6);
@@ -118,7 +120,7 @@ describe('Run', () => {
 
     it('fires homing projectiles that deal Neutral damage on impact after their travel time', () => {
       const run = createRun(singleTargetConfig, 5);
-      advanceRun(run, 100.5);
+      advanceRun(run, 0.5);
 
       const [pathogen] = run.pathogens;
       expect(run.projectiles).toHaveLength(1);
@@ -133,10 +135,10 @@ describe('Run', () => {
 
     it('destroys a Pathogen at 0 HP, pays ATP reward × ATP gain multiplier, and drops projectiles still flying at it', () => {
       const run = createRun(singleTargetConfig, 5);
-      advanceRun(run, 104.5);
+      advanceRun(run, 4.5);
       expect(run.projectiles.length).toBeGreaterThan(1);
 
-      // Third hit (~t = 106) takes 10 HP below zero.
+      // Third hit (~t = 6) takes 10 HP below zero.
       advanceRun(run, 2);
       expect(run.pathogens).toEqual([]);
       expect(run.projectiles).toEqual([]);
@@ -198,7 +200,7 @@ describe('Run', () => {
       const run = createRun(waveConfig, 1);
       advanceRun(run, 10.5);
       const spawnedInWave1 = run.pathogens.filter((p) => p.maxHp === 10).length;
-      expect(spawnedInWave1).toBe(9); // t = 1…9; the spawn at t = 10 already belongs to Wave 2
+      expect(spawnedInWave1).toBe(10); // t = 0…9; the spawn at t = 10 already belongs to Wave 2
 
       advanceRun(run, 10); // through Wave 2 into Wave 3
       const before = run.pathogens.length;
@@ -243,6 +245,25 @@ describe('Run', () => {
       expect(run.runUpgrades.damage).toEqual({ level: 2, cost: 40 });
     });
 
+    it('rounds every cost up to a whole number of ATP, so a cost can be paid exactly', () => {
+      const fractionalGrowth = { baseCost: 5, costGrowth: 1.15, effectPerLevel: 1, maxLevel: Infinity };
+      const run = createRun(
+        withConfig({
+          startingAtp: 13,
+          runUpgrades: { ...upgradeConfig.runUpgrades, damage: fractionalGrowth },
+        }),
+        1,
+      );
+
+      purchaseRunUpgrade(run, 'damage');
+      expect(run.runUpgrades.damage.cost).toBe(6); // 5 × 1.15 = 5.75 → 6
+      expect(run.atp).toBe(8);
+
+      purchaseRunUpgrade(run, 'damage');
+      expect(run.runUpgrades.damage.cost).toBe(7); // 5 × 1.15² = 6.61 → 7
+      expect(run.atp).toBe(2);
+    });
+
     const raisedStat: [RunUpgradeId, (run: ReturnType<typeof createRun>) => number, number][] = [
       ['damage', (run) => run.lymphNode.damage, 11],
       ['attackSpeed', (run) => run.lymphNode.attacksPerSecond, 2],
@@ -281,7 +302,8 @@ describe('Run', () => {
   });
 
   describe('Lymph Node HP', () => {
-    // One Pathogen reaches contact at t = 100 + 350/50 = 107 and deals 2 HP/s.
+    // The first Pathogen spawns at once, reaches contact at t ≈ 350/50 = 7 and deals 2 HP/s.
+    // The next one only spawns at t = 100.
     const contactConfig = withConfig({
       battlefield: { radius: 400 },
       lymphNode: { ...passiveLymphNode, radius: 40, maxHp: 100, regenerationPerSecond: 1 },
@@ -293,24 +315,24 @@ describe('Run', () => {
 
     it('regenerates over time, never above max HP', () => {
       const run = createRun(contactConfig, 1);
-      advanceRun(run, 117); // 10 s of contact: −2/s damage, +1/s regeneration
+      advanceRun(run, 17 + contactConfig.simStepSeconds); // spawned on step 1: 10 s of contact, −2/s damage, +1/s regeneration
       expect(run.lymphNode.hp).toBeCloseTo(90, 6);
       expect(run.lymphNode.maxHp).toBe(100);
 
       const healthy = createRun(contactConfig, 1);
-      advanceRun(healthy, 50);
+      advanceRun(healthy, 5); // before contact
       expect(healthy.lymphNode.hp).toBe(100);
     });
 
     it('Collapses at 0 HP: the Run ends with a summary and stops advancing', () => {
       const run = createRun(withConfig({ ...contactConfig, lymphNode: { ...contactConfig.lymphNode, regenerationPerSecond: 0 } }), 1);
-      advanceRun(run, 160); // 100 HP at 2 HP/s → Collapse at t = 157
+      advanceRun(run, 60); // 100 HP at 2 HP/s → Collapse at t ≈ 57
       expect(run.lymphNode.hp).toBe(0);
       expect(run.runEnd).not.toBeNull();
       expect(run.runEnd!.reason).toBe('collapse');
-      expect(run.runEnd!.waveReached).toBe(6); // t = 157 with 30 s Waves
+      expect(run.runEnd!.waveReached).toBe(2); // t ≈ 57 with 30 s Waves
       expect(run.runEnd!.pathogensDestroyed).toBe(0);
-      expect(run.runEnd!.durationSeconds).toBeCloseTo(157, 1);
+      expect(run.runEnd!.durationSeconds).toBeCloseTo(57, 1);
 
       const frozen = JSON.stringify(run);
       advanceRun(run, 100);

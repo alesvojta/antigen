@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { config, runUpgradeIds } from '../data/config';
-import { purchaseRunUpgrade, type Run } from './run';
+import { advanceRun, createRun, purchaseRunUpgrade, type Run } from './run';
 import { simulateRun, type Strategy } from './headless';
 
 const noPurchases: Strategy = { decisionIntervalSeconds: 1, decide: () => {} };
@@ -23,6 +23,12 @@ const greedy: Strategy = {
 const TEN_MINUTES = 600;
 
 describe('headless Run (smoke)', () => {
+  it('the first Pathogen is destroyed within 3 s, without purchases', () => {
+    const run = createRun(config, 1);
+    advanceRun(run, 3);
+    expect(run.pathogensDestroyed).toBeGreaterThanOrEqual(1);
+  });
+
   it('a Run without purchases Collapses around Wave 3–5 within about 1–2 minutes', () => {
     const summary = simulateRun(config, 1, noPurchases, TEN_MINUTES);
     expect(summary.reason).toBe('collapse');

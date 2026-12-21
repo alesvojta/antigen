@@ -3,6 +3,7 @@ import {
   type GameConfig,
   type LymphNodeConfig,
   type PathogenTypeId,
+  type RunUpgradeConfig,
   type RunUpgradeId,
 } from '../data/config';
 import type { DamageType } from './damage';
@@ -12,6 +13,8 @@ import { createRng, type Rng } from './rng';
 const TIME_EPSILON = 1e-9;
 /** Tolerance for float drift in positions, in battlefield units. */
 const DISTANCE_EPSILON = 1e-6;
+/** Tolerance for float noise in exponential costs before rounding up to whole ATP. */
+const COST_EPSILON = 1e-9;
 
 /** Current Lymph Node stats: config base values plus Run Upgrades. */
 export interface LymphNode {
@@ -58,8 +61,8 @@ export type PurchaseResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'insufficientAtp' | 'maxLevel' | 'runEnded' };
 
-/** Which Lymph Node stat each Run Upgrade raises. */
-const upgradedStat = {
+/** Which Lymph Node stat each Run Upgrade raises (also read by the UI to show the current value). */
+export const runUpgradeStat = {
   damage: 'damage',
   attackSpeed: 'attacksPerSecond',
   range: 'range',
@@ -144,16 +147,23 @@ export function createRun(config: GameConfig, seed: number): Run {
     projectiles: [],
     pathogensDestroyed: 0,
     runUpgrades: Object.fromEntries(
-      runUpgradeIds.map((id) => [id, { level: 0, cost: config.runUpgrades[id].baseCost }]),
+      runUpgradeIds.map((id) => [id, { level: 0, cost: runUpgradeCost(config.runUpgrades[id], 0) }]),
     ) as RunState['runUpgrades'],
     secondsUntilAttack: 0,
     runEnd: null,
     rng: createRng(seed),
     nextEntityId: 1,
     unsimulatedSeconds: 0,
-    secondsSinceSpawn: 0,
+    // A full interval already "elapsed", so the first Pathogen spawns on the first step.
+    secondsSinceSpawn: config.waves.spawnIntervalSeconds,
   };
   return state;
+}
+
+/** Whole ATP, rounded up, so the cost shown (and the ATP shown, rounded down) match what is purchasable. */
+function runUpgradeCost(upgradeConfig: RunUpgradeConfig, level: number): number {
+  // The epsilon keeps float noise (e.g. 20.000000000000004) from adding a whole ATP.
+  return Math.ceil(upgradeConfig.baseCost * upgradeConfig.costGrowth ** level - COST_EPSILON);
 }
 
 /** Buys the next level of a Run Upgrade if the Run has enough ATP. */
@@ -167,9 +177,9 @@ export function purchaseRunUpgrade(run: Run, upgradeId: RunUpgradeId): PurchaseR
 
   state.atp -= upgrade.cost;
   upgrade.level++;
-  upgrade.cost = upgradeConfig.baseCost * upgradeConfig.costGrowth ** upgrade.level;
+  upgrade.cost = runUpgradeCost(upgradeConfig, upgrade.level);
 
-  const stat = upgradedStat[upgradeId];
+  const stat = runUpgradeStat[upgradeId];
   const previous = state.lymphNode[stat];
   state.lymphNode[stat] = state.config.lymphNode[stat] + upgradeConfig.effectPerLevel * upgrade.level;
   if (stat === 'maxHp') state.lymphNode.hp += state.lymphNode.maxHp - previous;
