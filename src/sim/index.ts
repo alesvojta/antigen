@@ -2,6 +2,7 @@
 // Pure TypeScript only: no pixi.js, preact, DOM, Math.random or wall-clock time.
 export {
   advanceRun,
+  apoptosisRefund,
   createRun,
   immuneCellLevelStats,
   nextMilestoneLevel,
@@ -10,10 +11,13 @@ export {
   purchaseRunUpgrade,
   retreat,
   runUpgradeStat,
+  triggerApoptosis,
+  type ApoptosisResult,
   type ImmuneCell,
   type ImmuneCellLevelStats,
   type LevelPurchaseResult,
   type LymphNode,
+  type Mutation,
   type Opsonization,
   type Pathogen,
   type PlacementResult,
@@ -47,7 +51,7 @@ export {
   type RunEndRecord,
   type RunModifiers,
 } from './metaProgress';
-export type { DamageType } from './damage';
+export { resistedDamageTypes, type DamageType, type ResistanceValues, type ResistedDamageType } from './damage';
 export {
   greedyStrategy,
   simulateMetaProgression,

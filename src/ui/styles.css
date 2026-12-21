@@ -90,6 +90,20 @@ button {
   cursor: pointer;
 }
 
+/* Fast clicking must not select text: buttons, toggle groups and the whole battlefield (canvas, Slots, Slot menu, notices). */
+button,
+[role='button'],
+summary,
+.toggle-group,
+.controls,
+.battlefield,
+.battlefield *,
+.slot-menu,
+.slot-menu * {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
 button:hover:not(:disabled) {
   background: var(--button-hover);
 }
@@ -302,6 +316,29 @@ button:focus-visible {
 
 .digesting {
   color: var(--immune-cell);
+}
+
+.apoptosis-action {
+  justify-content: center;
+  font-size: 0.8rem;
+  padding: 0.25rem 0.7rem;
+  color: var(--muted);
+  background: transparent;
+  border-style: dashed;
+}
+
+.apoptosis-action:hover:not(:disabled) {
+  color: var(--danger);
+  border-color: rgb(224 96 90 / 60%);
+  background: transparent;
+}
+
+.apoptosis-action.confirming,
+.apoptosis-action.confirming:hover:not(:disabled) {
+  color: var(--danger);
+  border-style: solid;
+  border-color: var(--danger);
+  background: rgb(224 96 90 / 12%);
 }
 
 .slot-cost {
@@ -593,4 +630,120 @@ button:focus-visible {
 .immune-cell-stats dd.milestone {
   color: var(--highlight);
   font-weight: 600;
+}
+
+/* Resistance indicators (HUD). Damage Type colours from the Okabe–Ito palette
+   (deuteranopia-safe); each Damage Type also has its own icon shape. */
+/* The indicators get a full row under their label, one third each, so arrows never shift them. */
+.hud dd.resistance-row {
+  grid-column: 1 / -1;
+}
+
+.resistance-indicators {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+/* Icon and value on the first line, the last Mutation's change under the value. */
+.resistance-indicator {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 0.3rem;
+  white-space: nowrap;
+}
+
+.damage-type-icon {
+  flex: none;
+  fill: currentColor;
+}
+
+.damage-type-phagocytosis {
+  color: #e69f00;
+}
+
+.damage-type-chemical {
+  color: #cc79a7;
+}
+
+.damage-type-targeted {
+  color: #56b4e9;
+}
+
+.resistance-trend {
+  grid-column: 2;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* A rise is bad news for the player: brighter than a drop (the arrow shape tells them apart). */
+.resistance-trend-up {
+  color: inherit;
+}
+
+/* Notices: a title and a detail line above the battlefield for a few seconds. */
+.notice-area {
+  position: absolute;
+  top: 3.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100% - 2rem);
+  pointer-events: none;
+}
+
+/* Only the notice itself takes the pointer (hover names, paused timer); the empty area lets clicks through. */
+.notice {
+  pointer-events: auto;
+}
+
+.notice {
+  padding: 0.5rem 1.1rem;
+  border-radius: 0.6rem;
+  background: rgb(21 27 38 / 90%);
+  border: 1px solid var(--border);
+  text-align: center;
+  animation: notice-in 0.2s ease-out;
+}
+
+.notice-title {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.notice-detail {
+  margin-top: 0.15rem;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+/* Mutation notice: each Resistance increase as a Damage Type icon and change; the name is the hover hint. */
+.mutation-changes {
+  display: inline-flex;
+  gap: 0.7rem;
+  margin: 0 0 0 0.4rem;
+  padding: 0;
+  list-style: none;
+  vertical-align: bottom;
+}
+
+.mutation-change {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  white-space: nowrap;
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
+@keyframes notice-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.4rem);
+  }
 }

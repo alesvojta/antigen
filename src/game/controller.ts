@@ -10,7 +10,9 @@ import {
   purchaseRunUpgrade,
   recordRunEnd,
   retreat,
+  triggerApoptosis,
   type AdaptationPurchaseResult,
+  type ApoptosisResult,
   type LevelPurchaseResult,
   type MetaProgress,
   type PlacementResult,
@@ -100,15 +102,6 @@ export class GameController {
   /** Memory Payout and Best Wave outcome of the current Run, once it has ended. */
   get runEndRecord(): RunEndRecord | null {
     return this.currentRunEndRecord;
-  }
-
-  /**
-   * Number of the current Run (1 = first). After Run End it stays the number of
-   * the Run that just ended, so the Run End overlay matches what the HUD showed.
-   */
-  get runNumber(): number {
-    const { runsCompleted } = this.currentProgress;
-    return this.currentRunEndRecord ? runsCompleted : runsCompleted + 1;
   }
 
   /** Fastest game speed the player may pick (Acceleration). */
@@ -234,6 +227,13 @@ export class GameController {
   /** Buys the next Level of the Immune Cell in a Slot. */
   purchaseImmuneCellLevel(slotIndex: number): LevelPurchaseResult {
     const result = purchaseImmuneCellLevel(this.currentRun, slotIndex);
+    if (result.ok) this.notify();
+    return result;
+  }
+
+  /** Apoptosis of the Immune Cell in a Slot: the Slot is freed and part of the ATP invested comes back. */
+  triggerApoptosis(slotIndex: number): ApoptosisResult {
+    const result = triggerApoptosis(this.currentRun, slotIndex);
     if (result.ok) this.notify();
     return result;
   }

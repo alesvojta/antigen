@@ -172,6 +172,12 @@ export interface ImmuneCellLevelConfig {
   readonly milestoneDamageMultiplier: number;
 }
 
+/** GLOSSARY: Apoptosis. The player removes an Immune Cell during a Run to free its Slot. */
+export interface ApoptosisConfig {
+  /** Fraction of the ATP invested in the Immune Cell (placement and Levels) given back, rounded down. */
+  readonly refundFraction: number;
+}
+
 export interface PathogenTypeConfig {
   readonly radius: number;
   /** HP in Wave 1; scaled by `waves.hpGrowth` per Wave. */
@@ -256,6 +262,21 @@ export interface AdaptationConfig {
   readonly maxLevel: number;
 }
 
+/**
+ * GLOSSARY: Mutation. At the start of every Wave from the 2nd on, Resistance
+ * changes by the share of HP each Damage Type removed in the previous Wave
+ * (Neutral counts in the total, overkill does not).
+ */
+export interface MutationConfig {
+  /** Resistance gained per unit of share: + resistancePerShare × share (0.06 = 6 percentage points for a share of 1). */
+  readonly resistancePerShare: number;
+  /** A Damage Type with a share below `decayBelowShare` loses this much Resistance instead (never below 0). */
+  readonly decay: number;
+  readonly decayBelowShare: number;
+  /** Highest Resistance of any Damage Type (0.6 = 60 %). */
+  readonly maxResistance: number;
+}
+
 export interface MemoryPayoutConfig {
   /** payout = ⌊base × waveReached^exponent × Immunological Memory multiplier⌋ */
   readonly base: number;
@@ -272,10 +293,13 @@ export interface GameConfig {
   readonly slots: SlotConfig;
   readonly immuneCellTypes: Readonly<Record<ImmuneCellTypeId, ImmuneCellTypeConfig>>;
   readonly immuneCellLevels: ImmuneCellLevelConfig;
+  readonly apoptosis: ApoptosisConfig;
   readonly pathogenTypes: Readonly<Record<PathogenTypeId, PathogenTypeConfig>>;
   readonly waves: WaveConfig;
   /** Each Run Upgrade raises the Lymph Node stat of the same name. */
   readonly runUpgrades: Readonly<Record<RunUpgradeId, RunUpgradeConfig>>;
+  /** Resistance changes at Wave starts; on only with two non-Neutral Immune Cell Types unlocked. */
+  readonly mutation: MutationConfig;
   /** Memory earned at Run End. */
   readonly memoryPayout: MemoryPayoutConfig;
   /** Permanent Memory Tree purchases that shape every new Run. */
@@ -345,6 +369,8 @@ export const config: GameConfig = {
     milestoneInterval: 10,
     milestoneDamageMultiplier: 2,
   },
+  // DESIGN.md "Rozhodnutí M2c-1": losing half the investment keeps a lineup change a decision.
+  apoptosis: { refundFraction: 0.5 },
   pathogenTypes: {
     streptococcus: {
       radius: 10,
@@ -401,6 +427,12 @@ export const config: GameConfig = {
     maxHp: { baseCost: 5, costGrowth: 1.12, effectPerLevel: 20, maxLevel: Infinity },
     regeneration: { baseCost: 8, costGrowth: 1.12, effectPerLevel: 0.5, maxLevel: Infinity },
     atpGain: { baseCost: 15, costGrowth: 1.15, effectPerLevel: 0.1, maxLevel: Infinity },
+  },
+  mutation: {
+    resistancePerShare: 0.06,
+    decay: 0.02,
+    decayBelowShare: 1 / 3,
+    maxResistance: 0.6,
   },
   memoryPayout: {
     base: 1.5,

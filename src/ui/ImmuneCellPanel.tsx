@@ -4,13 +4,14 @@ import { formatNumber, getLanguage, t } from '../i18n';
 import type { ImmuneCell, Slot } from '../sim';
 import { CollapsibleSection } from './CollapsibleSection';
 import { immuneCellStatRows, milestoneProgressText } from './immuneCellView';
+import { ApoptosisButton } from './ApoptosisButton';
 import { LevelUpButton } from './LevelUpButton';
 
 /**
  * Slots and their Immune Cells during a Run. Appears only once an Immune Cell
  * Type is unlocked (progressive reveal). Selecting a Slot here or on the
  * battlefield expands it: place an Immune Cell into an empty Slot, or see the
- * Immune Cell's stats and buy its next Level. The heading collapses the whole
+ * Immune Cell's stats, buy its next Level or trigger its Apoptosis. The heading collapses the whole
  * section (a saved UI preference, collapsed by default) to keep the panel short.
  */
 export function ImmuneCellPanel({
@@ -110,7 +111,12 @@ function SlotItem({
 
       {immuneCell && <LevelUpButton controller={controller} immuneCell={immuneCell} disabled={ended} />}
 
-      {selected && immuneCell && <ImmuneCellStats controller={controller} immuneCell={immuneCell} />}
+      {selected && immuneCell && (
+        <>
+          <ImmuneCellStats controller={controller} immuneCell={immuneCell} />
+          <ApoptosisButton controller={controller} immuneCell={immuneCell} disabled={ended} />
+        </>
+      )}
     </li>
   );
 }

@@ -141,16 +141,6 @@ describe('GameController', () => {
       expect(saved).toEqual([controller.progress]);
     });
 
-    it('numbers the current Run from the Runs completed, keeping the number through its Run End', () => {
-      const controller = createController({ progress: { ...newMetaProgress(), runsCompleted: 7 } });
-      expect(controller.runNumber).toBe(8);
-      controller.retreat();
-      expect(controller.progress.runsCompleted).toBe(8);
-      expect(controller.runNumber).toBe(8);
-      controller.newRun();
-      expect(controller.runNumber).toBe(9);
-    });
-
     it('also records a Collapse detected during a frame', () => {
       const saved: MetaProgress[] = [];
       const controller = createController({ config: fragileConfig, onProgressChange: (p) => saved.push(p) });
@@ -213,6 +203,22 @@ describe('GameController', () => {
 
       expect(controller.purchaseImmuneCellLevel(0)).toEqual({ ok: false, reason: 'emptySlot' });
       expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('triggers Apoptosis of an Immune Cell, freeing its Slot for ATP back, notifying the UI', () => {
+      const controller = createController({ progress: macrophageUnlocked, config: richConfig });
+      controller.placeImmuneCell(1, 'macrophage');
+      const atpBefore = controller.run.atp;
+      const listener = vi.fn();
+      controller.subscribe(listener);
+
+      expect(controller.triggerApoptosis(1)).toEqual({ ok: true });
+      expect(controller.run.slots[1]!.immuneCell).toBeNull();
+      expect(controller.run.atp).toBe(atpBefore + Math.floor(config.immuneCellTypes.macrophage.placementCost / 2));
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      expect(controller.triggerApoptosis(1)).toEqual({ ok: false, reason: 'emptySlot' });
+      expect(listener).toHaveBeenCalledTimes(1);
     });
 
     it('selects a Slot (for the panel and the range shown on the battlefield), only an unlocked one', () => {

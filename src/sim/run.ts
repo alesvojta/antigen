@@ -8,7 +8,7 @@ import {
   type ImmuneCellTypeConfig,
   type RunUpgradeId,
 } from '../data/config';
-import type { DamageType } from './damage';
+import { resistedDamageTypes, type DamageType, type ResistanceValues, type ResistedDamageType } from './damage';
 import { noAdaptations, runModifiers, type AdaptationLevels, type LymphNodeMultipliers } from './metaProgress';
 import { createRng, type Rng } from './rng';
 
@@ -105,7 +105,7 @@ export interface Slot {
   readonly immuneCell: ImmuneCell | null;
 }
 
-/** An Immune Cell placed in a Slot for the rest of the Run (GLOSSARY: Immune Cell). */
+/** An Immune Cell placed in a Slot until the Run ends or its Apoptosis (GLOSSARY: Immune Cell). */
 export interface ImmuneCell {
   readonly id: number;
   readonly immuneCellTypeId: ImmuneCellTypeId;
@@ -122,6 +122,8 @@ export interface ImmuneCell {
   readonly range: number;
   /** ATP price of the next Level. */
   readonly levelCost: number;
+  /** ATP the player has spent on it: placement plus every Level bought (Apoptosis returns a share). */
+  readonly investedAtp: number;
   /** Seconds of Digestion left after an Engulf; 0 when ready to attack. */
   readonly digestionSeconds: number;
   /** The latest attack, for rendering (where it struck, whether it was an Engulf, and when). */
@@ -167,6 +169,10 @@ export type LevelPurchaseResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'insufficientAtp' | 'emptySlot' | 'runEnded' };
 
+export type ApoptosisResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'emptySlot' | 'runEnded' };
+
 export type RunEndReason = 'collapse' | 'retreat';
 
 export interface RunEndSummary {
@@ -174,6 +180,16 @@ export interface RunEndSummary {
   readonly waveReached: number;
   readonly pathogensDestroyed: number;
   readonly durationSeconds: number;
+  /** Resistance when the Run ended. */
+  readonly resistance: ResistanceValues;
+}
+
+/** The result of a Mutation (GLOSSARY: Mutation), for the UI to show. */
+export interface Mutation {
+  /** The Wave it ran at the start of. */
+  readonly wave: number;
+  /** How much each Resistance changed (0.04 = +4 percentage points; negative for a drop). */
+  readonly changes: ResistanceValues;
 }
 
 /**
@@ -181,7 +197,8 @@ export interface RunEndSummary {
  * renderers can read it every frame without copying. Re-read collections each
  * frame (the arrays may be replaced between steps); entity `id`s are stable
  * and unique within a Run, for matching sprites. Change it only through
- * `advanceRun`, `purchaseRunUpgrade` and `retreat`.
+ * `advanceRun`, the player actions (`placeImmuneCell`, `purchaseImmuneCellLevel`,
+ * `triggerApoptosis`, `purchaseRunUpgrade`) and `retreat`.
  */
 export interface Run {
   readonly config: GameConfig;
@@ -200,6 +217,12 @@ export interface Run {
   readonly unlockedImmuneCellTypes: readonly ImmuneCellTypeId[];
   readonly pathogensDestroyed: number;
   readonly runUpgrades: Readonly<Record<RunUpgradeId, RunUpgradeState>>;
+  /** Whether Mutation runs in this Run (fixed at the start, from the unlocked Immune Cell Types). */
+  readonly mutationEnabled: boolean;
+  /** Resistance per non-Neutral Damage Type, global for all Pathogens (ADR 0003); 0.25 = 25 % less damage. */
+  readonly resistance: ResistanceValues;
+  /** The latest Mutation, or null before the first one (and always without Mutation). */
+  readonly lastMutation: Mutation | null;
   /** Set once the Run has ended (Collapse or Retreat); the Run no longer advances. */
   readonly runEnd: RunEndSummary | null;
 }
@@ -242,6 +265,9 @@ interface RunState extends Mutable<Run> {
   lymphNodeBase: LymphNodeConfig;
   lymphNodeMultipliers: LymphNodeMultipliers;
   runUpgradeCostMultiplier: number;
+  resistance: Record<ResistedDamageType, number>;
+  /** HP actually removed in the current Wave per Damage Type (no overkill), for the next Mutation. */
+  waveDamage: Record<DamageType, number>;
 }
 
 const internal = (run: Run) => run as RunState;
@@ -284,6 +310,10 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     lymphNodeBase: start,
     lymphNodeMultipliers: modifiers.lymphNodeMultipliers,
     runUpgradeCostMultiplier: modifiers.runUpgradeCostMultiplier,
+    mutationEnabled: modifiers.mutationEnabled,
+    resistance: { phagocytosis: 0, chemical: 0, targeted: 0 },
+    lastMutation: null,
+    waveDamage: noWaveDamage(),
     secondsUntilAttack: 0,
     runEnd: null,
     rng: createRng(seed),
@@ -294,6 +324,10 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     pendingSpawn: null,
   };
   return state;
+}
+
+function noWaveDamage(): Record<DamageType, number> {
+  return { phagocytosis: 0, chemical: 0, targeted: 0, neutral: 0 };
 }
 
 /** Unit directions of the Slots in unlock (coverage) order: N, S, E, W, NE, SW, NW, SE. */
@@ -332,7 +366,7 @@ function wholeAtpCost(exactCost: number): number {
 
 /**
  * Places an unlocked Immune Cell Type into an empty unlocked Slot for its
- * placement cost. It starts at Level 1 and stays for the rest of the Run.
+ * placement cost. It starts at Level 1 and stays until the Run ends or its Apoptosis.
  */
 export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: ImmuneCellTypeId): PlacementResult {
   const state = internal(run);
@@ -357,6 +391,7 @@ export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: I
     attacksPerSecond: 0,
     range: 0,
     levelCost: 0,
+    investedAtp: placementCost,
     digestionSeconds: 0,
     lastStrike: null,
     secondsUntilAttack: 0,
@@ -375,9 +410,37 @@ export function purchaseImmuneCellLevel(run: Run, slotIndex: number): LevelPurch
   if (state.atp < immuneCell.levelCost) return { ok: false, reason: 'insufficientAtp' };
 
   state.atp -= immuneCell.levelCost;
+  immuneCell.investedAtp += immuneCell.levelCost;
   immuneCell.level++;
   applyLevel(state, immuneCell);
   return { ok: true };
+}
+
+/**
+ * GLOSSARY: Apoptosis. The Immune Cell in a Slot dies at once: the Slot is
+ * empty and can take another Immune Cell, and the player gets back
+ * `apoptosisRefund`. Its antibodies already in flight still land; everything
+ * else it had (Digestion, attack timer) goes with it.
+ */
+export function triggerApoptosis(run: Run, slotIndex: number): ApoptosisResult {
+  const state = internal(run);
+  const slot = state.slots[slotIndex];
+  if (state.runEnd) return { ok: false, reason: 'runEnded' };
+  if (!slot?.immuneCell) return { ok: false, reason: 'emptySlot' };
+  state.atp += apoptosisRefund(run, slotIndex);
+  slot.immuneCell = null;
+  return { ok: true };
+}
+
+/**
+ * ATP that Apoptosis of the Immune Cell in a Slot would return (0 for an empty
+ * Slot): the refund fraction of all ATP invested in it, rounded down to whole
+ * ATP like the ATP shown.
+ */
+export function apoptosisRefund(run: Run, slotIndex: number): number {
+  const immuneCell = run.slots[slotIndex]?.immuneCell;
+  if (!immuneCell) return 0;
+  return Math.floor(immuneCell.investedAtp * run.config.apoptosis.refundFraction + COST_EPSILON);
 }
 
 /** Stats of an Immune Cell Type at a Level, before any other modifier. */
@@ -469,13 +532,19 @@ function endRun(state: RunState, reason: RunEndReason): void {
     waveReached: state.wave,
     pathogensDestroyed: state.pathogensDestroyed,
     durationSeconds: state.elapsedSeconds,
+    resistance: { ...state.resistance },
   };
 }
 
 function step(state: RunState, dt: number): void {
   state.stepCount++;
   state.elapsedSeconds = state.stepCount * dt;
-  state.wave = 1 + Math.floor(state.elapsedSeconds / state.config.waves.durationSeconds + TIME_EPSILON);
+  const wave = 1 + Math.floor(state.elapsedSeconds / state.config.waves.durationSeconds + TIME_EPSILON);
+  if (wave > state.wave) {
+    state.wave = wave;
+    if (state.mutationEnabled) mutate(state);
+    state.waveDamage = noWaveDamage();
+  }
   dealContactDamage(state, dt);
   if (state.lymphNode.hp <= 0) {
     endRun(state, 'collapse');
@@ -488,6 +557,31 @@ function step(state: RunState, dt: number): void {
   immuneCellsAttack(state, dt);
   moveProjectiles(state, dt);
   spawnPathogens(state, dt);
+}
+
+/**
+ * GLOSSARY: Mutation. Each non-Neutral Damage Type's share of the non-Neutral
+ * HP removed in the previous Wave raises its Resistance by
+ * `resistancePerShare` × share; a share below `decayBelowShare` lowers it by
+ * `decay` instead. Resistance stays within 0 and `maxResistance`. A Wave
+ * without non-Neutral damage changes nothing.
+ */
+function mutate(state: RunState): void {
+  const { resistancePerShare, decay, decayBelowShare, maxResistance } = state.config.mutation;
+  const total = resistedDamageTypes.reduce((sum, damageType) => sum + state.waveDamage[damageType], 0);
+  const changes = {} as Record<ResistedDamageType, number>;
+  for (const damageType of resistedDamageTypes) {
+    if (total <= 0) {
+      changes[damageType] = 0;
+      continue;
+    }
+    const share = state.waveDamage[damageType] / total;
+    const previous = state.resistance[damageType];
+    const next = share < decayBelowShare ? previous - decay : previous + resistancePerShare * share;
+    state.resistance[damageType] = Math.min(maxResistance, Math.max(0, next));
+    changes[damageType] = state.resistance[damageType] - previous;
+  }
+  state.lastMutation = { wave: state.wave, changes };
 }
 
 function lymphNodeAttack(state: RunState, dt: number): void {
@@ -563,6 +657,7 @@ function immuneCellsAttack(state: RunState, dt: number): void {
     const hitDestroys = damageTaken(state, target, immuneCell.damage, typeConfig.damageType) >= target.hp;
     const engulf = !hitDestroys && target.hp <= target.maxHp * (typeConfig.engulfThreshold ?? 0);
     if (engulf) {
+      state.waveDamage[typeConfig.damageType] += target.hp;
       destroyPathogen(state, target);
       immuneCell.digestionSeconds = typeConfig.digestionSeconds ?? 0;
     } else {
@@ -647,7 +742,11 @@ function moveProjectiles(state: RunState, dt: number): void {
   state.pathogens = state.pathogens.filter((p) => p.hp > 0);
 }
 
-/** Single entry point for damage to Pathogens; modifiers (Opsonization, later Resistance) apply in `damageTaken`. */
+/**
+ * Single entry point for damage to Pathogens; modifiers (Resistance,
+ * Opsonization) apply in `damageTaken`. Records the HP actually removed
+ * (without overkill) for the next Mutation.
+ */
 function damagePathogen(
   state: RunState,
   pathogen: PathogenState,
@@ -655,18 +754,21 @@ function damagePathogen(
   damageType: DamageType,
 ): void {
   if (pathogen.hp <= 0) return;
-  pathogen.hp -= damageTaken(state, pathogen, amount, damageType);
+  const taken = damageTaken(state, pathogen, amount, damageType);
+  state.waveDamage[damageType] += Math.min(taken, pathogen.hp);
+  pathogen.hp -= taken;
   if (pathogen.hp <= 0) destroyPathogen(state, pathogen);
 }
 
 /**
  * HP a Pathogen loses from a hit of `amount` of `damageType`, after every
- * damage modifier: Opsonization adds its share whatever the source (Resistance
- * will hook in here too). Engulf asks it whether a hit would destroy the
- * Pathogen anyway.
+ * damage modifier: Resistance to the Damage Type first (never to Neutral),
+ * then Opsonization adds its share whatever the source; both multiply.
+ * Engulf asks it whether a hit would destroy the Pathogen anyway.
  */
-function damageTaken(_state: RunState, pathogen: Pathogen, amount: number, _damageType: DamageType): number {
-  return amount * (1 + (pathogen.opsonization?.strength ?? 0));
+function damageTaken(state: RunState, pathogen: Pathogen, amount: number, damageType: DamageType): number {
+  const resistance = damageType === 'neutral' ? 0 : state.resistance[damageType];
+  return amount * (1 - resistance) * (1 + (pathogen.opsonization?.strength ?? 0));
 }
 
 /**

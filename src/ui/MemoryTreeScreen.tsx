@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'preact/hooks';
 import type { AdaptationId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
@@ -10,6 +11,9 @@ export function MemoryTreeScreen({ controller, onNewRun }: { controller: GameCon
   const { config } = controller.run;
   const language = getLanguage();
   const branches = memoryTreeBranchesShown(config, progress.adaptations);
+  // Focus New Run for keyboard players without scrolling to it: the screen opens at the top, title visible.
+  const newRunButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => newRunButton.current?.focus({ preventScroll: true }), []);
 
   return (
     <div class="overlay memory-tree" role="dialog" aria-modal="true" aria-labelledby="memory-tree-title">
@@ -36,7 +40,7 @@ export function MemoryTreeScreen({ controller, onNewRun }: { controller: GameCon
             </ul>
           </section>
         ))}
-        <button type="button" class="primary" onClick={onNewRun} autofocus>
+        <button type="button" class="primary" onClick={onNewRun} ref={newRunButton}>
           {t('memoryTree.newRun')}
         </button>
       </div>

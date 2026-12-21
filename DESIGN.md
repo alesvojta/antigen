@@ -144,16 +144,38 @@ M2c se dělí na tři kroky. Po každém se hraje a commituje:
   - Strop Resistance je 60 %.
 - **Resistance snižuje jen poškození.** Engulf, Slow a Opsonization fungují beze změny. Engulf tím získá hodnotu proti Pathogenům s vysokou Resistance vůči Phagocytosis a Opsonization funguje bez ohledu na Resistance.
 - **Mutation** proběhne na začátku každé Wave podle podílu poškození v předchozí Wave:
-  - Počítá se jen skutečně ubrané HP, bez overkillu. Neutral se počítá do jmenovatele.
+  - Počítá se jen skutečně ubrané HP, bez overkillu, a Engulf se počítá celým zbývajícím HP. Podíl se bere jen z poškození ne-Neutral Damage Types. Původně byl ve jmenovateli i Neutral, ale Lymph Node pak „rozředil“ podíly natolik, že Mutation téměř nenastávala (Resistance na konci Runu 10 byla 0–8 %).
+  - Wave bez ne-Neutral poškození Resistance nemění (žádný nárůst ani pokles).
   - Resistance každého Damage Type vzroste o 6 procentních bodů × jeho podíl.
   - Damage Type s podílem pod třetinou naopak ztratí 2 p. b. (nejníž na 0). Střídání sestavy se tak vyplatí a Resistance neroste jen ke stropu.
 - **Zapnutí:** Mutation běží až od chvíle, kdy má hráč odemčené aspoň dva Immune Cell Types s ne-Neutral Damage Type, tedy po odemčení Neutrophilu. Dřív by trestala hráče, který nemá jak reagovat. Do té doby jsou ukazatele skryté.
 - **UI:**
   - V horní liště jsou tři ukazatele Resistance (kromě Neutral). Každý ukazuje ikonu Damage Type (barva i tvar), procento a šipku ▲/▼ se změnou z poslední Mutation.
-  - Při nárůstu se nad bojištěm asi na 3 s zobrazí jednořádková hláška se všemi nárůsty, např. „Patogeny zmutovaly: Chemical +4 %, Phagocytosis +2 %“. Pokles ukazuje jen šipka.
+  - Při nárůstu se nad bojištěm asi na 3 s zobrazí dvouřádková hláška: „Patogeny zmutovaly“ a pod ní „Rezistence: chemické poškození +4 %, fagocytóza +2 %“. Pokles ukazuje jen šipka.
   - Hláška používá obecnou komponentu pro oznámení, kterou později využije i Boss Wave a odemčení.
 - **Balanc:** strategie headless bota se nemění. Tabulka `META_TABLE` navíc ukáže průměrnou Resistance na konci Runu pro každý Damage Type. Cíl zůstává Run 10 na Wave 16–20.
-- **Počítadlo Runů:** meta progrese počítá dokončené Runy (`runsCompleted`). Horní lišta ukazuje číslo aktuálního Runu, Run End a Memory Tree ho ukazují vedle Best Wave. Save přechází na verzi 2 a migrace nastaví 0.
+  - **Výsledek balancu:** výchozí čísla vyhověla. Rekordní Wave v Runech 1–10 jsou 7, 9, 10, 12, 12, 13, 14, 15, 14, 16, Run 10 je tedy na spodní hranici cíle. Na konci Runů 7–10 má Chemical Resistance kolem 30 % a Phagocytosis 0–25 %. Targeted zůstává 0, protože bot kupuje B Cell až v Runu 10.
+- **Počítadlo Runů:** meta progrese počítá dokončené Runy (`runsCompleted`). Počet se ukazuje jen na obrazovce Memory Tree („Odehrané runy“), ne během Runu ani v souhrnu Run End. Save přechází na verzi 2 a migrace nastaví 0.
+- **Apoptosis (změna sestavy během Runu):** při hraní se ukázalo, že na Mutation nejde reagovat. Umístěná Immune Cell zůstane ve Slotu až do konce Runu, takže hráč nemá jak se Resistance vyhnout.
+  - Hráč proto může u obsazeného Slotu vyvolat Apoptosis. Immune Cell zanikne, Slot se hned uvolní a hráč dostane zpět 50 % všech ATP, které do ní vložil (umístění i Levely).
+  - Nemá cooldown. Ztráta poloviny investice stačí, aby změna sestavy byla rozhodnutí, a ne rutina.
+  - Kvůli nechtěným klikům vyžaduje potvrzení druhým klikem („Potvrdit: +15 ATP“). Je v nabídce Slotu na bojišti a na rozbalené kartě Immune Cell v panelu.
+  - Headless bot Apoptosis nepoužívá.
+  - Další způsoby reakce přijdou později: Vaccination (snižuje Resistance) a Differentiation (mění Damage Type nebo efekt).
+- **Přehled poškození** (podnět z hraní, po M2c-1):
+  - Ukazatele Resistance dostanou vlastní sbalitelnou sekci panelu „Rezistence a poškození“, stejnou jako ostatní sekce (`CollapsibleSection`, stav se ukládá do `collapsedPanelSections`).
+    - Ve sbaleném stavu ukazuje jen ukazatele Resistance.
+    - V rozbaleném stavu je pod nimi přehled poškození. V jeho hlavičce je celkové poškození a počet zničených Pathogenů.
+    - Výchozí stav je sbalený. Dokud Mutation neběží, ukazatele chybí. Sekce je i tak vidět a po rozbalení ukáže přehled poškození, takže slouží i Runům bez Mutation.
+  - Řádky jsou po Immune Cell Types s počtem kusů („Neutrophil ×2“) plus jeden řádek pro Lymph Node. Řádek má ikonu a barvu Damage Type, pruh podílu, hodnotu a procento. Řadí se sestupně.
+  - Přepínač „Run / Minulá vlna“. „Minulá vlna“ ukazuje stejná data, ze kterých počítá Mutation, a značkou ▲ označí Damage Types s podílem nad prahem růstu Resistance. Hráč tak vidí, proč Resistance roste.
+  - Počítá se skutečně ubrané HP (bez overkillu, Engulf zbývajícím HP), stejně jako u Mutation. Poškození Immune Cells zaniklých přes Apoptosis v součtu za Run zůstává.
+- **Legenda Pathogenů** (po přehledu poškození, před M2c-2):
+  - Je to malé okno v levém horním rohu bojiště a ukazuje Pathogen Types, které se objevují v aktuální Wave.
+  - U každého typu je ikona (stejná kresba jako na bojišti) a jméno, pod nimi menším písmem krátký popis, např. „Roj: rychlá, slabá, chodí v pětici“.
+  - Okno je poloprůhledné a sbalitelné, protože z okrajů bojiště přicházejí Pathogeny.
+  - Typ, který se v Runu objeví poprvé, se krátce zvýrazní.
+  - Pathogen Types tím dostanou jména v i18n, která později využije Immunopedia.
 - **Slabá B Cell** zůstává otevřená až do M2c-2 (Plasma Cell) a M2d (boss). Resistance proti Phagocytosis a Chemical ji nepřímo posílí.
 
 ## Meta progrese

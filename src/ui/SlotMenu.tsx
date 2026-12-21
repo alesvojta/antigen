@@ -4,6 +4,7 @@ import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { battlefieldToScreen, SLOT_HIT_RADIUS, type BattlefieldTransform } from '../render/geometry';
 import { milestoneProgressText } from './immuneCellView';
+import { ApoptosisButton } from './ApoptosisButton';
 import { LevelUpButton } from './LevelUpButton';
 
 /** Gap between a Slot's hit circle and its menu, in CSS pixels. */
@@ -13,7 +14,7 @@ const MENU_GAP_PX = 6;
  * Small menu next to a Slot tapped on the battlefield, as an HTML overlay over
  * the canvas (accessible and translatable): place an unlocked Immune Cell Type
  * into an empty Slot with one click, or buy the next Level of the Immune Cell
- * in it. Hovering or focusing a placement option previews that Immune Cell
+ * in it or trigger its Apoptosis (the menu stays open on the freed Slot). Hovering or focusing a placement option previews that Immune Cell
  * Type's range on the battlefield. Escape or a click elsewhere closes it.
  */
 export function SlotMenu({
@@ -116,6 +117,7 @@ export function SlotMenu({
         <>
           <p class="milestone-progress">{milestoneProgressText(run.config, immuneCell.level)}</p>
           <LevelUpButton controller={controller} immuneCell={immuneCell} disabled={false} />
+          <ApoptosisButton controller={controller} immuneCell={immuneCell} disabled={false} />
         </>
       )}
     </div>

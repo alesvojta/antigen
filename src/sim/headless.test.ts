@@ -8,7 +8,12 @@ import {
   spendMemoryGreedily,
   type Strategy,
 } from './headless';
+import { resistedDamageTypes, type ResistedDamageType } from './damage';
 import { adaptationCost, memoryPayout, newMetaProgress, noAdaptations, runModifiers } from './metaProgress';
+
+/** Resistance as whole-ish percentages for the META_TABLE. */
+const resistanceColumns = (resistance: Readonly<Record<ResistedDamageType, number>>) =>
+  Object.fromEntries(resistedDamageTypes.map((damageType) => [`res% ${damageType}`, Math.round(resistance[damageType] * 1000) / 10]));
 
 const noPurchases: Strategy = { decisionIntervalSeconds: 1, decide: () => {} };
 
@@ -193,7 +198,15 @@ describe('meta progression (balancing)', () => {
         memoryPayout: r.memoryPayout,
         bought: r.adaptationsBought.join(', '),
         memoryLeft: r.progress.memory,
+        ...resistanceColumns(r.resistance),
       })),
+    );
+    const mutating = runs.filter((r) => r.mutationEnabled);
+    const average = (damageType: ResistedDamageType) =>
+      mutating.reduce((sum, r) => sum + r.resistance[damageType], 0) / Math.max(1, mutating.length);
+    console.log(
+      `Average Resistance at Run End over the ${mutating.length} Runs with Mutation:`,
+      resistanceColumns({ phagocytosis: average('phagocytosis'), chemical: average('chemical'), targeted: average('targeted') }),
     );
   }
 

@@ -34,6 +34,10 @@ _Avoid_: Rank, Tier, Upgrade
 Pravidelně se opakující Level (např. každý desátý), jehož dosažení znásobí poškození Immune Cell nad rámec běžného přírůstku za Level.
 _Avoid_: Breakpoint, Tier, Threshold
 
+**Apoptosis** (cz: Apoptóza):
+Hráčem vyvolaný zánik Immune Cell během Runu. Uvolní její Slot a vrátí část ATP, které do ní hráč vložil. Slouží ke změně sestavy, třeba v reakci na Mutation.
+_Avoid_: Sell, Remove, Delete, Recycle, Prodat
+
 **Differentiation** (cz: Diferenciace):
 Jednorázová volba při dosažení určitého Levelu, kterou se Immune Cell promění v jeden ze dvou Differentiated Types.
 _Avoid_: Specialization, Branch, Evolution

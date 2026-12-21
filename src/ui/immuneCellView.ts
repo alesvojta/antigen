@@ -1,5 +1,5 @@
 import type { GameConfig, ImmuneCellTypeId } from '../data/config';
-import { formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
+import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import { immuneCellLevelStats, nextMilestoneLevel, type ImmuneCell } from '../sim';
 
 /** Attack speed shows two decimals, so its small per-Level gains stay visible. */
@@ -130,4 +130,22 @@ export function immuneCellStatRows(
     });
   }
   return rows;
+}
+
+export interface ApoptosisButtonText {
+  /** "Apoptosis", or, waiting for the confirming second click, the ATP it returns. */
+  readonly label: string;
+  /** Explains Apoptosis and the share of the invested ATP it returns. */
+  readonly hint: string;
+}
+
+/** Texts of the Apoptosis button (GLOSSARY: Apoptosis), before and while asking for confirmation. */
+export function apoptosisButtonText(config: GameConfig, refund: number, confirming: boolean): ApoptosisButtonText {
+  const language = getLanguage();
+  return {
+    label: confirming
+      ? t('immuneCells.apoptosisConfirm', { refund: formatNumber(refund, language) })
+      : t('immuneCells.apoptosis'),
+    hint: t('immuneCells.apoptosisHint', { percent: formatStat(config.apoptosis.refundFraction * 100, language) }),
+  };
 }

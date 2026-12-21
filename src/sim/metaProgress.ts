@@ -73,6 +73,11 @@ export interface RunModifiers {
   readonly unlockedSlotCount: number;
   /** In `immuneCellTypeIds` order. */
   readonly unlockedImmuneCellTypes: readonly ImmuneCellTypeId[];
+  /**
+   * Mutation runs only once at least two unlocked Immune Cell Types deal
+   * non-Neutral damage, so the player can answer it by switching Damage Types.
+   */
+  readonly mutationEnabled: boolean;
 }
 
 /** The Adaptation that unlocks each Immune Cell Type. */
@@ -102,6 +107,7 @@ export function runModifiers(config: GameConfig, adaptations: AdaptationLevels):
   ][]) {
     lymphNodeMultipliers[stat] = 1 + adaptationEffect(config, id, adaptations[id]);
   }
+  const unlockedImmuneCellTypes = immuneCellTypeIds.filter((id) => adaptations[immuneCellTypeUnlockedBy[id]] > 0);
   return {
     lymphNodeBase,
     lymphNodeMultipliers,
@@ -111,7 +117,8 @@ export function runModifiers(config: GameConfig, adaptations: AdaptationLevels):
       config.slots.count,
       slotAdaptations.reduce((sum, id) => sum + adaptationEffect(config, id, adaptations[id]), 0),
     ),
-    unlockedImmuneCellTypes: immuneCellTypeIds.filter((id) => adaptations[immuneCellTypeUnlockedBy[id]] > 0),
+    unlockedImmuneCellTypes,
+    mutationEnabled: unlockedImmuneCellTypes.filter((id) => config.immuneCellTypes[id].damageType !== 'neutral').length >= 2,
   };
 }
 

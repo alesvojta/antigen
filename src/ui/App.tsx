@@ -6,6 +6,9 @@ import { Battlefield } from './Battlefield';
 import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
+import { Notice, type NoticeContent } from './Notice';
+import { MutationNoticeDetail, ResistanceIndicators } from './ResistanceIndicators';
+import { mutationNotice } from './resistanceView';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
 import { useGameUpdates } from './useGame';
@@ -70,11 +73,16 @@ export function App({
   const unlockedSpeeds = speeds.filter((speed) => speed <= controller.maxSpeed);
   // Memory appears after the first Run End.
   const showMemory = progress.bestWave > 0 || progress.memory > 0;
+  const mutationText = mutationNotice(run.lastMutation);
+  const notice: NoticeContent | null = mutationText
+    ? { id: run.lastMutation, title: mutationText.title, detail: <MutationNoticeDetail text={mutationText} /> }
+    : null;
 
   return (
     <div class="layout">
       <main class="battlefield">
         <Battlefield controller={controller} />
+        {screen === 'run' && !run.runEnd && <Notice notice={notice} />}
         {controller.paused && !ended && (
           <div class="paused-badge" aria-live="polite">
             {t('controls.paused')}
@@ -101,8 +109,6 @@ export function App({
         </header>
 
         <dl class="hud">
-          <dt>{t('hud.runLabel')}</dt>
-          <dd>{formatNumber(controller.runNumber, language)}</dd>
           <dt>{t('hud.waveLabel')}</dt>
           <dd>{formatNumber(run.wave, language)}</dd>
           <dt>{t('hud.atp')}</dt>
@@ -121,6 +127,7 @@ export function App({
           </dd>
           <dt>{t('hud.elapsed')}</dt>
           <dd>{formatClock(run.elapsedSeconds)}</dd>
+          <ResistanceIndicators run={run} />
         </dl>
 
         <div class="controls">

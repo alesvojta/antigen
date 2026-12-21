@@ -3,6 +3,7 @@ import { adaptationIds, config, runUpgradeIds, type AdaptationConfig, type GameC
 import { noAdaptations, type AdaptationLevels } from './metaProgress';
 import {
   advanceRun,
+  apoptosisRefund,
   createRun,
   immuneCellLevelStats,
   nextMilestoneLevel,
@@ -10,6 +11,7 @@ import {
   purchaseImmuneCellLevel,
   purchaseRunUpgrade,
   retreat,
+  triggerApoptosis,
 } from './run';
 
 type ConfigOverrides = {
@@ -435,6 +437,7 @@ describe('Run', () => {
       waveReached: 3,
       pathogensDestroyed: run.pathogensDestroyed,
       durationSeconds: run.elapsedSeconds,
+      resistance: { phagocytosis: 0, chemical: 0, targeted: 0 },
     });
     expect(run.elapsedSeconds).toBeCloseTo(45, 6);
     advanceRun(run, 10);
@@ -664,6 +667,72 @@ describe('Immune Cell Levels', () => {
     expect(run.atp).toBe(9);
     retreat(run);
     expect(purchaseImmuneCellLevel(run, 0)).toEqual({ ok: false, reason: 'runEnded' });
+  });
+});
+
+describe('Apoptosis', () => {
+  const levels = (partial: Partial<AdaptationLevels>): AdaptationLevels => ({ ...noAdaptations, ...partial });
+  const apoptosisConfig = withConfig({
+    startingAtp: 1000,
+    immuneCellTypes: {
+      ...config.immuneCellTypes,
+      macrophage: { ...config.immuneCellTypes.macrophage, placementCost: 20 },
+      neutrophil: { ...config.immuneCellTypes.neutrophil, placementCost: 30 },
+    },
+    immuneCellLevels: { ...config.immuneCellLevels, baseCost: 10, costGrowth: 1.5 },
+    apoptosis: { refundFraction: 0.5 },
+  });
+  const twoTypes = levels({ macrophage: 1, neutrophil: 1 });
+
+  it('frees the Slot and returns half the ATP invested in the Immune Cell: placement and every Level', () => {
+    const run = createRun(apoptosisConfig, 1, twoTypes);
+    placeImmuneCell(run, 0, 'macrophage'); // 20
+    purchaseImmuneCellLevel(run, 0); // 10
+    purchaseImmuneCellLevel(run, 0); // 15
+    expect(run.atp).toBe(955);
+    expect(apoptosisRefund(run, 0)).toBe(22); // 45 / 2 = 22.5, rounded down
+
+    expect(triggerApoptosis(run, 0)).toEqual({ ok: true });
+    expect(run.slots[0]!.immuneCell).toBeNull();
+    expect(run.atp).toBe(977);
+  });
+
+  it('lets the freed Slot take another Immune Cell at the usual cost, with a fresh investment', () => {
+    const run = createRun(apoptosisConfig, 1, twoTypes);
+    placeImmuneCell(run, 0, 'macrophage');
+    purchaseImmuneCellLevel(run, 0);
+    triggerApoptosis(run, 0);
+    expect(placeImmuneCell(run, 0, 'neutrophil')).toEqual({ ok: true });
+    expect(run.slots[0]!.immuneCell).toMatchObject({ immuneCellTypeId: 'neutrophil', level: 1 });
+    expect(apoptosisRefund(run, 0)).toBe(15);
+  });
+
+  it('refuses an empty Slot and a Run that has ended, changing nothing', () => {
+    const run = createRun(apoptosisConfig, 1, twoTypes);
+    expect(apoptosisRefund(run, 0)).toBe(0);
+    expect(triggerApoptosis(run, 0)).toEqual({ ok: false, reason: 'emptySlot' });
+    placeImmuneCell(run, 0, 'macrophage');
+    retreat(run);
+    expect(triggerApoptosis(run, 0)).toEqual({ ok: false, reason: 'runEnded' });
+    expect(run.slots[0]!.immuneCell).not.toBeNull();
+    expect(run.atp).toBe(980);
+  });
+
+  it("leaves a removed B Cell's antibodies in flight to land; the Run goes on without errors", () => {
+    const cfg = withConfig({
+      ...apoptosisConfig,
+      lymphNode: passiveLymphNode,
+      pathogenTypes: { ...config.pathogenTypes, streptococcus: { ...config.pathogenTypes.streptococcus, speed: 0, hp: 1000 } },
+      battlefield: { radius: 150 },
+    });
+    const run = createRun(cfg, 1, levels({ bCell: 1, macrophage: 1 }));
+    placeImmuneCell(run, 0, 'bCell');
+    advanceRun(run, cfg.simStepSeconds * 2);
+    expect(run.projectiles.length).toBeGreaterThan(0);
+    triggerApoptosis(run, 0);
+    advanceRun(run, 2);
+    expect(run.projectiles).toEqual([]);
+    expect(run.pathogens[0]!.hp).toBeLessThan(run.pathogens[0]!.maxHp);
   });
 });
 
@@ -1268,5 +1337,215 @@ describe('B Cell', () => {
     expect(run.pathogensDestroyed).toBe(1);
     expect(run.slots[1]!.immuneCell!.lastStrike).toMatchObject({ engulf: false });
     expect(run.slots[1]!.immuneCell!.digestionSeconds).toBe(0);
+  });
+});
+
+describe('Resistance and Mutation', () => {
+  const twoDamageTypes = { ...noAdaptations, macrophage: 1, neutrophil: 1, lymphVessel: 2 };
+  /**
+   * All Slots at the Lymph Node centre, a passive Lymph Node and still
+   * Streptococci 100 away, one every `spawnIntervalSeconds`; Waves last 2 s.
+   */
+  const arena = (overrides: {
+    macrophage?: Partial<GameConfig['immuneCellTypes']['macrophage']>;
+    neutrophil?: Partial<GameConfig['immuneCellTypes']['neutrophil']>;
+    lymphNode?: Partial<GameConfig['lymphNode']>;
+    pathogen?: Partial<GameConfig['pathogenTypes']['streptococcus']>;
+    mutation?: Partial<GameConfig['mutation']>;
+    spawnIntervalSeconds?: number;
+    waveSeconds?: number;
+  }) =>
+    withConfig({
+      startingAtp: 100,
+      battlefield: { radius: 100 },
+      slots: { count: 8, ringRadius: 0 },
+      lymphNode: { ...passiveLymphNode, radius: 40, atpGainMultiplier: 1, maxHp: 1e9, projectileSpeed: 500, ...overrides.lymphNode },
+      immuneCellTypes: {
+        macrophage: {
+          damageType: 'phagocytosis',
+          placementCost: 0,
+          damage: 10,
+          attacksPerSecond: 1,
+          range: 170,
+          engulfThreshold: 0,
+          ...overrides.macrophage,
+        },
+        neutrophil: {
+          damageType: 'chemical',
+          placementCost: 0,
+          damage: 10,
+          attacksPerSecond: 1,
+          range: 170,
+          ...overrides.neutrophil,
+        },
+      },
+      pathogenTypes: {
+        streptococcus: { radius: 10, hp: 1e6, speed: 0, contactDamagePerSecond: 0, atpReward: 0, spawnWeight: 1, ...overrides.pathogen },
+      },
+      waves: {
+        durationSeconds: overrides.waveSeconds ?? 2,
+        spawnIntervalSeconds: overrides.spawnIntervalSeconds ?? 1000,
+        spawnRateGrowth: 1,
+        hpGrowth: 1,
+        firstThemedWave: 1000,
+      },
+      mutation: { ...config.mutation, ...overrides.mutation },
+    });
+
+  const withImmuneCells = (cfg: GameConfig, ...types: ('macrophage' | 'neutrophil')[]) => {
+    const run = createRun(cfg, 1, twoDamageTypes);
+    types.forEach((type, slotIndex) => placeImmuneCell(run, slotIndex, type));
+    return run;
+  };
+
+  it('is on only with two Immune Cell Types of a non-Neutral Damage Type unlocked', () => {
+    expect(createRun(config, 1).mutationEnabled).toBe(false);
+    expect(createRun(config, 1, { ...noAdaptations, macrophage: 1 }).mutationEnabled).toBe(false);
+    expect(createRun(config, 1, { ...noAdaptations, macrophage: 1, neutrophil: 1 }).mutationEnabled).toBe(true);
+    expect(createRun(config, 1, { ...noAdaptations, macrophage: 1, bCell: 1 }).mutationEnabled).toBe(true);
+  });
+
+  it('starts every Run with no Resistance and no Mutation yet', () => {
+    const run = createRun(config, 1, twoDamageTypes);
+    expect(run.resistance).toEqual({ phagocytosis: 0, chemical: 0, targeted: 0 });
+    expect(run.lastMutation).toBeNull();
+  });
+
+  it('at the start of Wave 2, raises Resistance by 6 percentage points × the Damage Type share of the previous Wave', () => {
+    // Wave 1: only the Macrophage deals damage (two strikes), so Phagocytosis has a share of 1.
+    const run = withImmuneCells(arena({}), 'macrophage');
+    advanceRun(run, 1.9);
+    expect(run.resistance.phagocytosis).toBe(0);
+    advanceRun(run, 0.105); // Wave 2 starts at t = 2
+    expect(run.wave).toBe(2);
+    expect(run.resistance).toEqual({ phagocytosis: 0.06, chemical: 0, targeted: 0 });
+    expect(run.lastMutation).toEqual({ wave: 2, changes: { phagocytosis: 0.06, chemical: 0, targeted: 0 } });
+  });
+
+  it('counts only HP actually removed, without overkill', () => {
+    // One 40 HP Pathogen in Wave 1. The Macrophage (Slot 0) strikes first for 30, then the Neutrophil's 30 removes only 10.
+    // Wave 1: Phagocytosis 30 and Chemical 10 of 40 HP removed, shares 0.75 and 0.25.
+    const cfg = arena({
+      macrophage: { damage: 30, attacksPerSecond: 0.1 },
+      neutrophil: { damage: 30, attacksPerSecond: 0.1 },
+      pathogen: { hp: 40 },
+    });
+    const run = withImmuneCells(cfg, 'macrophage', 'neutrophil');
+    advanceRun(run, 2.005);
+    expect(run.resistance.phagocytosis).toBeCloseTo(0.06 * 0.75, 12);
+    expect(run.resistance.chemical).toBe(0);
+  });
+
+  it('leaves Neutral damage out of the shares', () => {
+    // Wave 1: the Lymph Node deals far more Neutral damage than the Macrophage, yet Phagocytosis has a share of 1.
+    const cfg = arena({ lymphNode: { range: 200, damage: 1000, attacksPerSecond: 1 } });
+    const run = withImmuneCells(cfg, 'macrophage');
+    advanceRun(run, 2.005);
+    expect(run.resistance.phagocytosis).toBeCloseTo(0.06, 12);
+  });
+
+  it('changes nothing after a Wave with only Neutral damage', () => {
+    // The Macrophage strikes once at the start (then waits 10 s); in Wave 2 only the Lymph Node deals damage.
+    const cfg = arena({ macrophage: { attacksPerSecond: 0.1 }, lymphNode: { range: 200, damage: 10, attacksPerSecond: 1 } });
+    const run = withImmuneCells(cfg, 'macrophage');
+    advanceRun(run, 2.005);
+    expect(run.resistance.phagocytosis).toBeCloseTo(0.06, 12);
+    advanceRun(run, 2);
+    expect(run.wave).toBe(3);
+    expect(run.resistance.phagocytosis).toBeCloseTo(0.06, 12);
+    expect(run.lastMutation).toEqual({ wave: 3, changes: { phagocytosis: 0, chemical: 0, targeted: 0 } });
+  });
+
+  it('a Damage Type with a share below a third loses 2 percentage points instead, never below 0', () => {
+    // Wave 1: Macrophage only. Wave 2: a Neutrophil 100× as strong joins, so Phagocytosis falls below a third:
+    // two strikes of 1 × 0.94 (resisted) against two bursts of 100.
+    const run = withImmuneCells(arena({ macrophage: { damage: 1 }, neutrophil: { damage: 100 } }), 'macrophage');
+    advanceRun(run, 2.005);
+    expect(run.resistance).toEqual({ phagocytosis: 0.06, chemical: 0, targeted: 0 });
+    placeImmuneCell(run, 1, 'neutrophil');
+    advanceRun(run, 2);
+    expect(run.wave).toBe(3);
+    expect(run.resistance.phagocytosis).toBeCloseTo(0.04, 12);
+    expect(run.resistance.chemical).toBeCloseTo(0.06 * (200 / 201.88), 12);
+    expect(run.resistance.targeted).toBe(0);
+    expect(run.lastMutation!.wave).toBe(3);
+    expect(run.lastMutation!.changes.phagocytosis).toBeCloseTo(-0.02, 12);
+    expect(run.lastMutation!.changes.chemical).toBeCloseTo(0.06 * (200 / 201.88), 12);
+    expect(run.lastMutation!.changes.targeted).toBe(0);
+  });
+
+  it('caps Resistance at 60 %', () => {
+    const run = withImmuneCells(arena({ mutation: { resistancePerShare: 0.5 } }), 'macrophage');
+    advanceRun(run, 2.005);
+    expect(run.resistance.phagocytosis).toBe(0.5);
+    advanceRun(run, 2);
+    expect(run.resistance.phagocytosis).toBe(0.6);
+    expect(run.lastMutation!.changes.phagocytosis).toBeCloseTo(0.1, 12);
+  });
+
+  it('stays off without two non-Neutral Immune Cell Types: Resistance stays 0', () => {
+    const run = createRun(arena({}), 1, { ...noAdaptations, macrophage: 1 });
+    placeImmuneCell(run, 0, 'macrophage');
+    advanceRun(run, 6.005);
+    expect(run.wave).toBe(4);
+    expect(run.resistance).toEqual({ phagocytosis: 0, chemical: 0, targeted: 0 });
+    expect(run.lastMutation).toBeNull();
+  });
+
+  it('Resistance cuts the damage of its Damage Type; Neutral damage is never resisted', () => {
+    // Wave 1: Macrophage strikes of 10 (all damage); Phagocytosis Resistance 6 % from Wave 2.
+    const run = withImmuneCells(arena({}), 'macrophage');
+    advanceRun(run, 2.005);
+    const before = run.pathogens[0]!.hp;
+    advanceRun(run, 1);
+    expect(run.pathogens[0]!.hp).toBeCloseTo(before - 10 * 0.94, 9);
+
+    const withLymphNode = withImmuneCells(arena({ macrophage: { range: 0 }, lymphNode: { range: 200, damage: 10, attacksPerSecond: 1 } }), 'macrophage');
+    advanceRun(withLymphNode, 4.5);
+    expect(withLymphNode.pathogens[0]!.hp).toBeCloseTo(1e6 - 50, 6);
+  });
+
+  it('Resistance applies before Opsonization, and both multiply', () => {
+    // A harmless antibody Opsonizes the Pathogen (+75 %) for good at t ≈ 0.1. Neutrophil bursts of 10 at
+    // t ≈ 0.03 and 1.03 build Chemical Resistance 6 % for Wave 2 (from 1.5 s); the burst at t ≈ 2.03 deals 10 × 0.94 × 1.75.
+    const cfg = arena({ neutrophil: { slow: { strength: 0, durationSeconds: 0 } }, waveSeconds: 1.5 });
+    const withBCell = withConfig({
+      ...cfg,
+      immuneCellTypes: {
+        ...cfg.immuneCellTypes,
+        bCell: { ...config.immuneCellTypes.bCell, placementCost: 0, damage: 0, attacksPerSecond: 0.1, projectileSpeed: 1000, opsonization: { strength: 0.75, durationSeconds: 100 } },
+      },
+    });
+    const run = createRun(withBCell, 1, { ...twoDamageTypes, bCell: 1 });
+    placeImmuneCell(run, 0, 'neutrophil');
+    placeImmuneCell(run, 1, 'bCell');
+    advanceRun(run, 1.505);
+    expect(run.resistance.chemical).toBe(0.06);
+    const hp = run.pathogens[0]!.hp;
+    advanceRun(run, 0.6);
+    expect(run.pathogens[0]!.hp).toBeCloseTo(hp - 10 * 0.94 * 1.75, 9);
+  });
+
+  it('Engulf asks whether the resisted hit would destroy the Pathogen', () => {
+    // 19.7 HP, Macrophage strikes of 10 with Engulf at 50 %: 9.7 HP after the first strike in Wave 1 (1 s).
+    // In Wave 2 the strike deals 10 × 0.94 = 9.4 < 9.7, so it Engulfs; without Mutation, 10 kills normally.
+    const cfg = arena({ macrophage: { engulfThreshold: 0.5, digestionSeconds: 1 }, pathogen: { hp: 19.7 }, waveSeconds: 1 });
+    const run = withImmuneCells(cfg, 'macrophage');
+    advanceRun(run, 1.1);
+    expect(run.slots[0]!.immuneCell!.lastStrike).toMatchObject({ engulf: true });
+    expect(run.pathogensDestroyed).toBe(1);
+
+    const withoutMutation = createRun(cfg, 1, { ...noAdaptations, macrophage: 1 });
+    placeImmuneCell(withoutMutation, 0, 'macrophage');
+    advanceRun(withoutMutation, 1.1);
+    expect(withoutMutation.slots[0]!.immuneCell!.lastStrike).toMatchObject({ engulf: false });
+    expect(withoutMutation.pathogensDestroyed).toBe(1);
+  });
+
+  it('reports the Resistance at Run End', () => {
+    const run = withImmuneCells(arena({}), 'macrophage');
+    advanceRun(run, 2.005);
+    retreat(run);
+    expect(run.runEnd!.resistance).toEqual({ phagocytosis: 0.06, chemical: 0, targeted: 0 });
   });
 });

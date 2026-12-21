@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config, type GameConfig, type ImmuneCellTypeId } from '../data/config';
 import { setLanguage } from '../i18n';
 import { immuneCellLevelStats } from '../sim';
-import { immuneCellStatRows, milestoneProgressText, nextLevelPreview } from './immuneCellView';
+import { apoptosisButtonText, immuneCellStatRows, milestoneProgressText, nextLevelPreview } from './immuneCellView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -100,5 +100,21 @@ describe('immuneCellStatRows', () => {
     const rows = immuneCellStatRows(config, at('neutrophil', 10));
     expect(rows.find((row) => row.label === 'Milestone bonus')?.value).toBe('×2 damage');
     expect(immuneCellStatRows(config, at('neutrophil', 9)).find((row) => row.label === 'Next Level')?.milestone).toBe(true);
+  });
+});
+
+describe('apoptosisButtonText', () => {
+  it('names Apoptosis, then asks to confirm with the ATP refund; the hint gives the refund share', () => {
+    expect(apoptosisButtonText(cfg, 23, false)).toEqual({
+      label: 'Apoptosis',
+      hint: 'The Immune Cell dies and frees its Slot. Returns 50% of the ATP invested.',
+    });
+    expect(apoptosisButtonText(cfg, 1234, true).label).toBe('Confirm: +1.23K ATP');
+    setLanguage('cs');
+    expect(apoptosisButtonText(cfg, 1234, true)).toEqual({
+      label: 'Potvrdit: +1,23K ATP',
+      hint: 'Imunitní buňka zanikne a uvolní svou Pozici. Vrátí 50 % vložených ATP.',
+    });
+    expect(apoptosisButtonText(cfg, 23, false).label).toBe('Apoptóza');
   });
 });

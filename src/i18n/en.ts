@@ -11,7 +11,6 @@ export const en = {
   hud: {
     wave: 'Wave {wave}',
     waveLabel: 'Wave',
-    runLabel: 'Run',
     atp: 'ATP',
     memory: 'Memory',
     lymphNodeHp: 'Lymph Node',
@@ -21,6 +20,28 @@ export const en = {
     pathogenCount: {
       one: '{count} Pathogen',
       other: '{count} Pathogens',
+    },
+  },
+  resistance: {
+    title: 'Resistance',
+    percent: '{value}%',
+    label: '{name}: {value}',
+    labelWithChange: '{name}: {value} ({change})',
+    names: {
+      phagocytosis: 'Phagocytosis Resistance',
+      chemical: 'Chemical Resistance',
+      targeted: 'Targeted Resistance',
+    },
+  },
+  notices: {
+    mutationTitle: 'Pathogens mutated',
+    mutationLabel: 'Resistance:',
+    mutationChange: '{damageType} {change}',
+    /** Damage Type names in the Mutation notice's Resistance list. */
+    mutationDamageTypes: {
+      phagocytosis: 'Phagocytosis',
+      chemical: 'Chemical',
+      targeted: 'Targeted',
     },
   },
   controls: {
@@ -70,6 +91,9 @@ export const en = {
     closeMenu: 'Close',
     cost: '{cost} ATP',
     digesting: 'Digesting',
+    apoptosis: 'Apoptosis',
+    apoptosisConfirm: 'Confirm: +{refund} ATP',
+    apoptosisHint: 'The Immune Cell dies and frees its Slot. Returns {percent}% of the ATP invested.',
     occupiedSummary: '{occupied}/{total} occupied',
     hints: {
       engulf:
@@ -129,7 +153,6 @@ export const en = {
     waveReached: 'Wave reached',
     memoryPayout: 'Memory Payout',
     memoryPayoutValue: '+{memory}',
-    run: 'Run',
     bestWave: 'Best Wave',
     newBestWave: 'New Best Wave!',
     pathogensDestroyed: {

@@ -118,7 +118,7 @@ describe('recording a Run End', () => {
     memoryPayout: { base: 2, exponent: 1.5 },
     adaptations: { immunologicalMemory: { effectPerLevel: 0.5 } },
   });
-  const runEnd = (waveReached: number) => ({ reason: 'collapse' as const, waveReached, pathogensDestroyed: 0, durationSeconds: 0 });
+  const runEnd = (waveReached: number) => ({ reason: 'collapse' as const, waveReached, pathogensDestroyed: 0, durationSeconds: 0, resistance: { phagocytosis: 0, chemical: 0, targeted: 0 } });
 
   it('adds the Memory Payout to Memory and sets a new Best Wave', () => {
     const progress: MetaProgress = { memory: 3, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0 };

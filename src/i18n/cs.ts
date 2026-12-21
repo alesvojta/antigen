@@ -8,7 +8,6 @@ export const cs: Dictionary = {
   hud: {
     wave: 'Vlna {wave}',
     waveLabel: 'Vlna',
-    runLabel: 'Run',
     atp: 'ATP',
     memory: 'Paměť',
     lymphNodeHp: 'Uzlina',
@@ -20,6 +19,27 @@ export const cs: Dictionary = {
       few: '{count} patogeny',
       many: '{count} patogenu',
       other: '{count} patogenů',
+    },
+  },
+  resistance: {
+    title: 'Rezistence',
+    percent: '{value} %',
+    label: '{name}: {value}',
+    labelWithChange: '{name}: {value} ({change})',
+    names: {
+      phagocytosis: 'Rezistence vůči fagocytóze',
+      chemical: 'Rezistence vůči chemickému poškození',
+      targeted: 'Rezistence vůči cílenému poškození',
+    },
+  },
+  notices: {
+    mutationTitle: 'Patogeny zmutovaly',
+    mutationLabel: 'Rezistence:',
+    mutationChange: '{damageType} {change}',
+    mutationDamageTypes: {
+      phagocytosis: 'fagocytóza',
+      chemical: 'chemické poškození',
+      targeted: 'cílené poškození',
     },
   },
   controls: {
@@ -69,6 +89,9 @@ export const cs: Dictionary = {
     closeMenu: 'Zavřít',
     cost: '{cost} ATP',
     digesting: 'Tráví',
+    apoptosis: 'Apoptóza',
+    apoptosisConfirm: 'Potvrdit: +{refund} ATP',
+    apoptosisHint: 'Imunitní buňka zanikne a uvolní svou Pozici. Vrátí {percent} % vložených ATP.',
     occupiedSummary: 'obsazeno {occupied}/{total}',
     hints: {
       engulf:
@@ -128,7 +151,6 @@ export const cs: Dictionary = {
     waveReached: 'Dosažená vlna',
     memoryPayout: 'Výplata paměti',
     memoryPayoutValue: '+{memory}',
-    run: 'Run',
     bestWave: 'Rekordní vlna',
     newBestWave: 'Nová rekordní vlna!',
     pathogensDestroyed: {

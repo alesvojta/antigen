@@ -164,6 +164,10 @@ export interface MetaProgressionRun {
   readonly seed: number;
   readonly adaptationsAtStart: AdaptationLevels;
   readonly waveReached: number;
+  /** Resistance at Run End (all 0 in Runs without Mutation). */
+  readonly resistance: RunEndSummary['resistance'];
+  /** Whether Mutation ran in this Run. */
+  readonly mutationEnabled: boolean;
   readonly memoryPayout: number;
   /** Adaptations bought with the Memory available after this Run End. */
   readonly adaptationsBought: readonly AdaptationId[];
@@ -192,6 +196,8 @@ export function simulateMetaProgression(
       seed,
       adaptationsAtStart,
       waveReached: runEnd.waveReached,
+      resistance: runEnd.resistance,
+      mutationEnabled: runModifiers(config, adaptationsAtStart).mutationEnabled,
       memoryPayout: record.memoryPayout,
       adaptationsBought: spent.bought,
       progress,
