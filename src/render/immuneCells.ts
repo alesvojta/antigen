@@ -2,15 +2,15 @@ import { Circle, Container, Graphics } from 'pixi.js';
 import type { ImmuneCellTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import type { ImmuneCell, Run, Slot } from '../sim';
-import { idUnit } from './geometry';
+import { idUnit, SLOT_HIT_RADIUS } from './geometry';
 import { palette } from './palette';
 
 /**
  * Slots and Immune Cells on the battlefield (in battlefield units). Redrawn
  * every frame: there are at most a handful of Immune Cells, and they move
  * constantly. Slots are the only interactive part of the battlefield: a tap
- * selects one (the panel then offers placement or Levels), hovering shows the
- * range.
+ * selects one and opens its Slot menu (an HTML overlay: placement or a quick
+ * Level up; the panel shows the details), hovering shows the range.
  */
 export interface ImmuneCellLayer {
   /** Drawn under the Pathogens: Slot markers, range, Immune Cells, strikes. */
@@ -19,8 +19,6 @@ export interface ImmuneCellLayer {
   destroy(): void;
 }
 
-/** Hit radius of a Slot, in battlefield units. */
-const SLOT_HIT_RADIUS = 20;
 const SLOT_MARKER_RADIUS = 12;
 const MACROPHAGE_RADIUS = 17;
 const OUTLINE_POINTS = 48;
@@ -46,10 +44,7 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
       const index = hitTargets.length;
       const target = new Container();
       target.hitArea = new Circle(0, 0, SLOT_HIT_RADIUS);
-      target.on('pointertap', () => {
-        const selected = controller.selectedSlotIndex === index;
-        controller.selectSlot(selected ? null : index);
-      });
+      target.on('pointertap', () => controller.tapSlot(index));
       target.on('pointerover', () => (hoveredSlotIndex = index));
       target.on('pointerout', () => {
         if (hoveredSlotIndex === index) hoveredSlotIndex = null;

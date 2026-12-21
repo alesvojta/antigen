@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { adaptationIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig, type RunUpgradeId } from '../data/config';
 import { noAdaptations, type AdaptationLevels } from './metaProgress';
-import { advanceRun, createRun, placeImmuneCell, purchaseImmuneCellLevel, purchaseRunUpgrade, retreat } from './run';
+import {
+  advanceRun,
+  createRun,
+  immuneCellLevelStats,
+  nextMilestoneLevel,
+  placeImmuneCell,
+  purchaseImmuneCellLevel,
+  purchaseRunUpgrade,
+  retreat,
+} from './run';
 
 type ConfigOverrides = {
   [K in keyof GameConfig]?: GameConfig[K] extends number ? number : Partial<GameConfig[K]>;
@@ -312,8 +321,8 @@ describe('Run', () => {
       ) as GameConfig['runUpgrades'],
       adaptations: {
         ...(Object.fromEntries(adaptationIds.map((id) => [id, adaptation])) as GameConfig['adaptations']),
-        strongerLymphNode: { ...adaptation, effectPerLevel: 2 },
-        resilience: { ...adaptation, effectPerLevel: 20 },
+        strongerLymphNode: { ...adaptation, effectPerLevel: 0.5 },
+        resilience: { ...adaptation, effectPerLevel: 0.2 },
         healing: { ...adaptation, effectPerLevel: 0.5 },
         atpReserve: { ...adaptation, effectPerLevel: 10 },
         efficientMetabolism: { ...adaptation, effectPerLevel: 0.1 },
@@ -330,27 +339,33 @@ describe('Run', () => {
       expect(run.runUpgrades.damage.cost).toBe(10);
     });
 
-    it('raise the starting Lymph Node stats and starting ATP by effect × level', () => {
-      const run = createRun(
-        adaptationConfig,
-        1,
-        levels({ strongerLymphNode: 2, resilience: 1, healing: 3, atpReserve: 2, efficientMetabolism: 2 }),
-      );
-      expect(run.lymphNode.damage).toBe(14);
-      expect(run.lymphNode.maxHp).toBe(120);
-      expect(run.lymphNode.hp).toBe(120);
+    it('raise the starting Lymph Node regeneration, ATP gain and starting ATP by effect × level', () => {
+      const run = createRun(adaptationConfig, 1, levels({ healing: 3, atpReserve: 2, efficientMetabolism: 2 }));
       expect(run.lymphNode.regenerationPerSecond).toBe(1.5);
       expect(run.lymphNode.atpGainMultiplier).toBeCloseTo(1.2, 9);
       expect(run.atp).toBe(25);
     });
 
-    it('Run Upgrades add on top of the Adaptation bonus', () => {
-      const run = createRun(adaptationConfig, 1, levels({ strongerLymphNode: 2, resilience: 1, atpReserve: 10 }));
+    it('Stronger Lymph Node and Resilience multiply the Lymph Node damage and max HP by a percentage', () => {
+      const run = createRun(adaptationConfig, 1, levels({ strongerLymphNode: 1, resilience: 1 }));
+      expect(run.lymphNode.damage).toBe(15); // 10 × 1.5
+      expect(run.lymphNode.maxHp).toBe(120); // 100 × 1.2
+      expect(run.lymphNode.hp).toBe(120);
+    });
+
+    it('the percentage compounds per level, so each level adds the same share of the current value', () => {
+      const run = createRun(adaptationConfig, 1, levels({ strongerLymphNode: 2, resilience: 3 }));
+      expect(run.lymphNode.damage).toBe(22.5); // 10 × 1.5²
+      expect(run.lymphNode.maxHp).toBeCloseTo(172.8, 9); // 100 × 1.2³
+    });
+
+    it('the percentage applies to Run Upgrades too: (base + Run Upgrades) × Adaptation', () => {
+      const run = createRun(adaptationConfig, 1, levels({ strongerLymphNode: 1, resilience: 1, atpReserve: 10 }));
       purchaseRunUpgrade(run, 'damage');
       purchaseRunUpgrade(run, 'maxHp');
-      expect(run.lymphNode.damage).toBe(15);
-      expect(run.lymphNode.maxHp).toBe(121);
-      expect(run.lymphNode.hp).toBe(121);
+      expect(run.lymphNode.damage).toBe(16.5); // (10 + 1) × 1.5
+      expect(run.lymphNode.maxHp).toBeCloseTo(121.2, 9); // (100 + 1) × 1.2
+      expect(run.lymphNode.hp).toBeCloseTo(121.2, 9);
     });
 
     it('Cheaper Synthesis multiplies Run Upgrade costs per level, keeping them whole ATP', () => {
@@ -571,7 +586,7 @@ describe('Immune Cell Levels', () => {
     immuneCellTypes: {
       macrophage: { ...config.immuneCellTypes.macrophage, placementCost: 20, damage: 20, attacksPerSecond: 1, range: 90 },
     },
-    immuneCellLevels: { baseCost: 10, costGrowth: 1.5, damagePerLevel: 0.25, attackSpeedPerLevel: 0.1 },
+    immuneCellLevels: { baseCost: 10, costGrowth: 1.5, damagePerLevel: 0.25, attackSpeedPerLevel: 0.1, milestoneInterval: 10, milestoneDamageMultiplier: 2 },
     adaptations: { ...config.adaptations, cheaperSynthesis: { ...adaptation, effectPerLevel: 0.2 } },
   });
   const oneSlot = levels({ macrophage: 1 });
@@ -592,6 +607,31 @@ describe('Immune Cell Levels', () => {
     expect(immuneCell.damage).toBe(30);
     expect(immuneCell.attacksPerSecond).toBeCloseTo(1.2, 9);
     expect(immuneCell.levelCost).toBe(23); // 10 × 1.5² = 22.5 → 23
+  });
+
+  it('every milestone Level multiplies damage on top of the per-Level gains, compounding', () => {
+    const cfg = withConfig({
+      ...levelConfig,
+      immuneCellLevels: { ...levelConfig.immuneCellLevels, costGrowth: 1, milestoneInterval: 3, milestoneDamageMultiplier: 2 },
+    });
+    const run = createRun(cfg, 1, oneSlot);
+    placeImmuneCell(run, 0, 'macrophage');
+    const damageAt = (level: number) => {
+      while (run.slots[0]!.immuneCell!.level < level) purchaseImmuneCellLevel(run, 0);
+      return run.slots[0]!.immuneCell!;
+    };
+    expect(damageAt(2)).toMatchObject({ damage: 25, damageMultiplier: 1 });
+    expect(damageAt(3)).toMatchObject({ damage: 60, damageMultiplier: 2 }); // (20 + 2 × 5) × 2
+    expect(damageAt(5)).toMatchObject({ damage: 80, damageMultiplier: 2 });
+    expect(damageAt(6)).toMatchObject({ damage: 180, damageMultiplier: 4 }); // (20 + 5 × 5) × 4
+    expect(damageAt(6).attacksPerSecond).toBeCloseTo(1.5, 9); // attack speed has no milestones
+  });
+
+  it('the next milestone Level follows the milestone interval, and previews match bought Levels', () => {
+    expect(nextMilestoneLevel(levelConfig, 1)).toBe(10);
+    expect(nextMilestoneLevel(levelConfig, 9)).toBe(10);
+    expect(nextMilestoneLevel(levelConfig, 10)).toBe(20);
+    expect(immuneCellLevelStats(levelConfig, 'macrophage', 10)).toMatchObject({ damage: 130, damageMultiplier: 2 }); // (20 + 9 × 5) × 2
   });
 
   it('Level costs honour Cheaper Synthesis like Run Upgrades do', () => {

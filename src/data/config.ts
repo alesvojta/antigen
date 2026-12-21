@@ -125,6 +125,13 @@ export interface ImmuneCellLevelConfig {
   readonly damagePerLevel: number;
   /** Each Level above 1 adds this fraction of the Level 1 attack speed. */
   readonly attackSpeedPerLevel: number;
+  /** Every this many Levels (10, 20, 30, … for 10) is a milestone Level. */
+  readonly milestoneInterval: number;
+  /**
+   * Each milestone Level reached multiplies damage by this, on top of the
+   * per-Level gains: damage × milestoneDamageMultiplier^⌊Level / milestoneInterval⌋.
+   */
+  readonly milestoneDamageMultiplier: number;
 }
 
 export interface PathogenTypeConfig {
@@ -170,7 +177,9 @@ export interface AdaptationConfig {
   /**
    * Effect of each level; its meaning depends on the Adaptation:
    * a flat bonus to a starting Lymph Node stat or starting ATP, a fraction
-   * (0.1 = +10 %) for ATP gain and Memory Payout, a per-level cost factor
+   * (0.1 = +10 %) for ATP gain and Memory Payout, a compounding fraction
+   * per level for Stronger Lymph Node and Resilience (Lymph Node damage and
+   * max HP × (1 + effect)^level, applied after Run Upgrades), a per-level cost factor
    * reduction for Cheaper Synthesis (cost × (1 − effect)^level), extra
    * game speed steps for Acceleration, or unlocked Slots for Macrophage
    * (which also unlocks the Macrophage Immune Cell Type) and Lymph Vessel.
@@ -236,14 +245,17 @@ export const config: GameConfig = {
       attacksPerSecond: 0.8,
       range: 90,
       engulfThreshold: 0.3,
-      digestionSeconds: 1.5,
+      digestionSeconds: 1,
     },
   },
   immuneCellLevels: {
     baseCost: 10,
-    costGrowth: 1.15,
+    // Gentler than Run Upgrades (1.15), so the Level 10 milestone is within reach of a mid-game Run.
+    costGrowth: 1.1,
     damagePerLevel: 0.25,
     attackSpeedPerLevel: 0.05,
+    milestoneInterval: 10,
+    milestoneDamageMultiplier: 2,
   },
   pathogenTypes: {
     streptococcus: {
@@ -277,8 +289,9 @@ export const config: GameConfig = {
     macrophage: { branch: 'innate', baseCost: 12, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     // Up to 7 more Slots: with the Macrophage's first Slot, all 8.
     lymphVessel: { branch: 'body', requires: 'macrophage', baseCost: 15, costGrowth: 1.5, effectPerLevel: 1, maxLevel: 7 },
-    strongerLymphNode: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 3, maxLevel: Infinity },
-    resilience: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 25, maxLevel: Infinity },
+    // Percentage Adaptations: × 1.25 per level, compounding, on (base + Run Upgrades).
+    strongerLymphNode: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 0.25, maxLevel: Infinity },
+    resilience: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 0.25, maxLevel: Infinity },
     healing: { branch: 'body', baseCost: 12, costGrowth: 1.45, effectPerLevel: 0.3, maxLevel: Infinity },
     atpReserve: { branch: 'body', baseCost: 10, costGrowth: 1.45, effectPerLevel: 10, maxLevel: Infinity },
     efficientMetabolism: { branch: 'body', baseCost: 15, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },

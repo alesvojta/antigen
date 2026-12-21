@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cocciChainLength, fitScale, idUnit, lerpColor } from './geometry';
+import { battlefieldToScreen, battlefieldTransform, cocciChainLength, fitScale, idUnit, lerpColor } from './geometry';
 
 describe('fitScale', () => {
   it('fits the battlefield circle into the smaller canvas side', () => {
@@ -9,6 +9,24 @@ describe('fitScale', () => {
 
   it('returns 0 for an empty canvas', () => {
     expect(fitScale(0, 800, 400)).toBe(0);
+  });
+});
+
+describe('battlefieldTransform', () => {
+  it('centres the battlefield in the canvas at the fitted scale', () => {
+    const transform = battlefieldTransform(1000, 800, 400);
+    expect(transform.x).toBe(500);
+    expect(transform.y).toBe(400);
+    expect(transform.scale).toBeCloseTo(0.95, 5);
+  });
+
+  it('maps battlefield units (Lymph Node at the origin, north = −y) to canvas pixels', () => {
+    const transform = battlefieldTransform(1000, 800, 400);
+    expect(battlefieldToScreen(transform, { x: 0, y: 0 })).toEqual({ x: 500, y: 400 });
+    const north = battlefieldToScreen(transform, { x: 0, y: -100 });
+    expect(north.x).toBe(500);
+    expect(north.y).toBeCloseTo(305, 5);
+    expect(battlefieldToScreen(transform, { x: 200, y: 0 }).x).toBeCloseTo(690, 5);
   });
 });
 

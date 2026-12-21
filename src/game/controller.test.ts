@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { config, type GameConfig } from '../data/config';
-import { memoryPayout, newMetaProgress, noAdaptations, type MetaProgress } from '../sim';
+import { createRun, memoryPayout, newMetaProgress, noAdaptations, type MetaProgress } from '../sim';
 import { GameController, MAX_FRAME_SECONDS, type FrameScheduler } from './controller';
 
 const manualScheduler = (): FrameScheduler & { fire(timeMs: number): void } => {
@@ -170,7 +170,8 @@ describe('GameController', () => {
       controller.retreat();
       controller.newRun();
       expect(controller.runEndRecord).toBeNull();
-      expect(controller.run.lymphNode.maxHp).toBe(config.lymphNode.maxHp + config.adaptations.resilience.effectPerLevel);
+      expect(controller.run.lymphNode.maxHp).toBeGreaterThan(config.lymphNode.maxHp);
+      expect(controller.run.lymphNode).toEqual(createRun(config, 1, controller.progress.adaptations).lymphNode);
     });
 
     it('fails an Adaptation purchase cleanly without enough Memory', () => {
@@ -220,15 +221,53 @@ describe('GameController', () => {
       expect(controller.selectedSlotIndex).toBeNull();
     });
 
+    it('tapping a Slot on the battlefield selects it and opens its Slot menu; tapping it again closes both', () => {
+      const controller = createController({ progress: macrophageUnlocked });
+      const listener = vi.fn();
+      controller.subscribe(listener);
+      expect(controller.slotMenuSlotIndex).toBeNull();
+
+      controller.tapSlot(1);
+      expect(controller.selectedSlotIndex).toBe(1);
+      expect(controller.slotMenuSlotIndex).toBe(1);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      controller.tapSlot(0); // another Slot: the menu moves there
+      expect(controller.selectedSlotIndex).toBe(0);
+      expect(controller.slotMenuSlotIndex).toBe(0);
+
+      controller.tapSlot(0);
+      expect(controller.selectedSlotIndex).toBeNull();
+      expect(controller.slotMenuSlotIndex).toBeNull();
+
+      controller.tapSlot(5); // locked
+      expect(controller.slotMenuSlotIndex).toBeNull();
+    });
+
+    it('closing the Slot menu keeps the selection; selecting another Slot in the panel closes it', () => {
+      const controller = createController({ progress: macrophageUnlocked });
+      controller.tapSlot(1);
+      controller.closeSlotMenu();
+      expect(controller.slotMenuSlotIndex).toBeNull();
+      expect(controller.selectedSlotIndex).toBe(1);
+
+      controller.tapSlot(1);
+      controller.selectSlot(1); // same Slot: the menu stays
+      expect(controller.slotMenuSlotIndex).toBe(1);
+      controller.selectSlot(0);
+      expect(controller.slotMenuSlotIndex).toBeNull();
+    });
+
     it('a New Run starts with every Slot empty and nothing selected', () => {
       const controller = createController({ progress: macrophageUnlocked, config: richConfig });
       controller.placeImmuneCell(0, 'macrophage');
-      controller.selectSlot(0);
+      controller.tapSlot(0);
       controller.retreat();
       controller.newRun();
       expect(controller.run.slots.every((slot) => slot.immuneCell === null)).toBe(true);
       expect(controller.run.slots.filter((slot) => slot.unlocked)).toHaveLength(2);
       expect(controller.selectedSlotIndex).toBeNull();
+      expect(controller.slotMenuSlotIndex).toBeNull();
     });
 
     it('refuses buying Lymph Vessel before Macrophage', () => {

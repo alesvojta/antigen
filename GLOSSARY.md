@@ -30,6 +30,10 @@ _Avoid_: Tower, Turret, Defender, Unit, Cell (samostatně)
 Úroveň Immune Cell v aktuálním Runu, zvyšovaná za ATP.
 _Avoid_: Rank, Tier, Upgrade
 
+**Milestone** (cz: Milník):
+Pravidelně se opakující Level (např. každý desátý), jehož dosažení znásobí poškození Immune Cell nad rámec běžného přírůstku za Level.
+_Avoid_: Breakpoint, Tier, Threshold
+
 **Differentiation** (cz: Diferenciace):
 Jednorázová volba při dosažení určitého Levelu, kterou se Immune Cell promění v jeden ze dvou Differentiated Types.
 _Avoid_: Specialization, Branch, Evolution

@@ -56,12 +56,16 @@ export const en = {
   },
   immuneCells: {
     title: 'Immune Cells',
-    hint: 'Select a Slot on the battlefield or here, then place an Immune Cell in it.',
+    hint: 'Click a Slot on the battlefield to place an Immune Cell there, or select a Slot here.',
     slot: 'Slot {number}',
     empty: 'Empty',
     place: 'Place {name}',
     level: 'Lv {level}',
     levelUp: 'Level up',
+    milestoneProgress: 'Level {level} — {count} to ×{multiplier}',
+    milestoneBadge: '×{multiplier}',
+    slotMenu: 'Slot {number} actions',
+    closeMenu: 'Close',
     cost: '{cost} ATP',
     digesting: 'Digesting',
     stats: {
@@ -70,6 +74,8 @@ export const en = {
       range: 'Range',
       engulf: 'Engulf',
       digestion: 'Digestion',
+      damageMultiplier: 'Milestone bonus',
+      nextLevel: 'Next Level',
     },
     values: {
       damage: '{value} ({damageType})',
@@ -77,6 +83,9 @@ export const en = {
       range: '{value}',
       engulf: 'below {value}% HP',
       digestion: '{value} s',
+      damageMultiplier: '×{value} damage',
+      nextLevelDamage: '{current} → {next} damage',
+      nextLevelMilestone: '{current} → {next} damage (milestone ×{multiplier})',
     },
     names: {
       macrophage: 'Macrophage',
@@ -146,8 +155,8 @@ export const en = {
     descriptions: {
       macrophage: 'Unlocks the Macrophage Immune Cell and the first Slot',
       lymphVessel: 'One more Slot for Immune Cells per level',
-      strongerLymphNode: 'Lymph Node damage at the start of a Run',
-      resilience: 'Lymph Node max HP at the start of a Run',
+      strongerLymphNode: 'Multiplies Lymph Node damage, Run Upgrades included',
+      resilience: 'Multiplies Lymph Node max HP, Run Upgrades included',
       healing: 'Lymph Node regeneration at the start of a Run',
       atpReserve: 'ATP at the start of a Run',
       efficientMetabolism: 'ATP gained from destroyed Pathogens',
@@ -156,8 +165,8 @@ export const en = {
       immunologicalMemory: 'Memory Payout at Run End',
     },
     effects: {
-      strongerLymphNode: '+{value} damage',
-      resilience: '+{value} HP',
+      strongerLymphNode: '+{value}% damage',
+      resilience: '+{value}% max HP',
       healing: '+{value} HP/s',
       atpReserve: '+{value} ATP',
       efficientMetabolism: '+{value}%',

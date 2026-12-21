@@ -170,9 +170,13 @@ describe('meta progression (balancing)', () => {
     expect(lymphVesselRun).toBeLessThanOrEqual(macrophageRun + 3);
   });
 
-  it('with Immune Cells, the plateau moves beyond Wave 11: Wave 13–15 by Run 10', () => {
-    expect(runs[9]!.waveReached).toBeGreaterThanOrEqual(13);
-    expect(runs[9]!.waveReached).toBeLessThanOrEqual(15);
+  it('Level milestones and percentage Adaptations carry Runs to Wave 16–20 by Run 10', () => {
+    expect(runs[9]!.waveReached).toBeGreaterThanOrEqual(16);
+    expect(runs[9]!.waveReached).toBeLessThanOrEqual(20);
+  });
+
+  it('has no hard plateau: Run 10 gets at least 2 Waves further than Run 6', () => {
+    expect(runs[9]!.waveReached).toBeGreaterThanOrEqual(runs[5]!.waveReached + 2);
   });
 
   it('costs stay in reach: the cheapest Adaptation never costs more than a Run pays', () => {

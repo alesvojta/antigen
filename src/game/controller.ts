@@ -79,6 +79,7 @@ export class GameController {
   private currentProgress: MetaProgress;
   private currentRunEndRecord: RunEndRecord | null = null;
   private currentSelectedSlotIndex: number | null = null;
+  private currentSlotMenuSlotIndex: number | null = null;
   private readonly onProgressChange: (progress: MetaProgress) => void;
 
   constructor(options: GameControllerOptions) {
@@ -112,6 +113,11 @@ export class GameController {
   /** The Slot the player selected (on the battlefield or in the panel), or null. */
   get selectedSlotIndex(): number | null {
     return this.currentSelectedSlotIndex;
+  }
+
+  /** The Slot whose menu is open on the battlefield (placement, quick Level up), or null. */
+  get slotMenuSlotIndex(): number | null {
+    return this.currentSlotMenuSlotIndex;
   }
 
   get speed(): GameSpeed {
@@ -190,11 +196,34 @@ export class GameController {
     return result;
   }
 
-  /** Selects an unlocked Slot (null clears the selection); locked Slots are ignored. */
+  /**
+   * Selects an unlocked Slot (null clears the selection); locked Slots are
+   * ignored. Selecting another Slot closes the Slot menu.
+   */
   selectSlot(slotIndex: number | null): void {
     if (slotIndex !== null && !this.currentRun.slots[slotIndex]?.unlocked) return;
     if (this.currentSelectedSlotIndex === slotIndex) return;
     this.currentSelectedSlotIndex = slotIndex;
+    if (this.currentSlotMenuSlotIndex !== slotIndex) this.currentSlotMenuSlotIndex = null;
+    this.notify();
+  }
+
+  /**
+   * A tap on a Slot on the battlefield: selects it and opens its Slot menu, or,
+   * if that menu is already open, closes it and clears the selection.
+   */
+  tapSlot(slotIndex: number): void {
+    if (!this.currentRun.slots[slotIndex]?.unlocked) return;
+    const open = this.currentSlotMenuSlotIndex === slotIndex;
+    this.currentSelectedSlotIndex = open ? null : slotIndex;
+    this.currentSlotMenuSlotIndex = open ? null : slotIndex;
+    this.notify();
+  }
+
+  /** Closes the Slot menu; the Slot stays selected. */
+  closeSlotMenu(): void {
+    if (this.currentSlotMenuSlotIndex === null) return;
+    this.currentSlotMenuSlotIndex = null;
     this.notify();
   }
 
@@ -219,6 +248,7 @@ export class GameController {
     this.currentRun = this.createRun();
     this.currentRunEndRecord = null;
     this.currentSelectedSlotIndex = null;
+    this.currentSlotMenuSlotIndex = null;
     this.isPaused = false;
     this.notify();
   }

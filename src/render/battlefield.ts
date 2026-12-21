@@ -3,7 +3,7 @@ import type { PathogenTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import type { LymphNode, Pathogen, Projectile, Run } from '../sim';
 import { createImmuneCellLayer } from './immuneCells';
-import { cocciChainLength, fitScale, idUnit, lerpColor, MAX_COCCI_CHAIN, MIN_COCCI_CHAIN } from './geometry';
+import { battlefieldTransform, cocciChainLength, idUnit, lerpColor, MAX_COCCI_CHAIN, MIN_COCCI_CHAIN } from './geometry';
 import { palette } from './palette';
 
 /**
@@ -69,6 +69,12 @@ export async function createBattlefield(
   const projectileLayer = new Container();
   world.addChild(slide, rangeRing, lymphNodeBody, hpRing, immuneCellLayer.container, pathogenLayer, projectileLayer);
   app.stage.addChild(background, world);
+  // A tap on the battlefield outside any Slot closes the Slot menu (Slot taps bubble here too).
+  app.stage.eventMode = 'static';
+  app.stage.hitArea = app.screen;
+  app.stage.on('pointertap', (event) => {
+    if (event.target === app.stage) controller.closeSlotMenu();
+  });
 
   const cocciContexts = createCocciContexts();
   const projectileContext = createProjectileContext();
@@ -92,8 +98,9 @@ export async function createBattlefield(
     if (width === lastWidth && height === lastHeight) return;
     lastWidth = width;
     lastHeight = height;
-    world.position.set(width / 2, height / 2);
-    world.scale.set(fitScale(width, height, run.config.battlefield.radius));
+    const transform = battlefieldTransform(width, height, run.config.battlefield.radius);
+    world.position.set(transform.x, transform.y);
+    world.scale.set(transform.scale);
     drawBackground(background, width, height);
   };
 

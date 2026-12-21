@@ -1,10 +1,16 @@
-import { useEffect, useRef } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import type { GameController } from '../game/controller';
 import { createBattlefield } from '../render/battlefield';
+import { battlefieldTransform } from '../render/geometry';
+import { SlotMenu } from './SlotMenu';
 
-/** Hosts the PixiJS canvas; the renderer owns everything inside the container. */
+/**
+ * Hosts the PixiJS canvas (the renderer owns everything inside its container)
+ * and the HTML overlays positioned over it, such as the Slot menu.
+ */
 export function Battlefield({ controller }: { controller: GameController }) {
   const container = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     const element = container.current;
@@ -20,5 +26,21 @@ export function Battlefield({ controller }: { controller: GameController }) {
     };
   }, [controller]);
 
-  return <div class="battlefield-canvas" ref={container} />;
+  useEffect(() => {
+    const element = container.current;
+    if (!element) return;
+    const measure = () => setSize({ width: element.clientWidth, height: element.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  const transform = battlefieldTransform(size.width, size.height, controller.run.config.battlefield.radius);
+  return (
+    <>
+      <div class="battlefield-canvas" ref={container} />
+      <SlotMenu controller={controller} transform={transform} canvasHost={container} />
+    </>
+  );
 }

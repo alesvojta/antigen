@@ -40,6 +40,8 @@ Incremental tower defense v prohlížeči. Hráč brání Lymph Node před Patho
 - Utrácí se za **Run Upgrades** (statistiky Lymph Node: poškození, rychlost útoku, dosah, HP, regenerace, zisk ATP) a za **Levely** Immune Cells.
 - Ceny rostou exponenciálně: `základ × růst^úroveň`, růst ~1,07–1,15.
 - Hlavní napětí: vylepšit Lymph Node, nebo Immune Cell?
+- **Milníky Levelů:** každý Level přidává Immune Cell poškození lineárně, pravidelné milníkové Levely ho navíc násobí. Lineární růst proti exponenciálním cenám by jinak vedl k tvrdému stropu; milník dává skokové posílení, ke kterému má hráč viditelný cíl („ještě 3 do ×2“), a odměňuje soustředit ATP do jedné Immune Cell místo rozdrobení. UI ukazuje postup k dalšímu milníku a náhled dalšího Levelu milník zvýrazní.
+- **Umístění na bojišti:** klik na prázdný Slot otevře hned vedle něj malou nabídku Immune Cell Types s cenou, klik na obsazený Slot nabídne rychlé zvýšení Levelu. Panel zůstává pro podrobnosti a jako alternativní cesta.
 
 ### Differentiation
 
@@ -107,6 +109,7 @@ Odemykají se v Memory Tree a mají cooldown. Auto-cast je pozdější Adaptatio
   - **Innate:** Macrophage, Neutrophil, Dendritic Cell a jejich vylepšení.
   - **Adaptive:** B Cell, později T Cells, Vaccination, zpomalení Mutation.
   - **Body:** HP a regenerace Lymph Node, zisk ATP, Slots, Fever a Inflammation.
+- **Procentní Adaptations:** statistiky Lymph Node (poškození, max. HP) posilují Adaptations procentem, které se s každou úrovní násobí, a ne pevnou hodnotou. Procento se uplatní až na součet základu a Run Upgrades, takže Adaptations neztrácejí váhu ani v pozdní části Runu, kdy většinu síly tvoří Run Upgrades. Pevný bonus by se vedle rostoucích Run Upgrades brzy ztratil.
 - **Tempo odemykání:** první Run je jen Lymph Node. Hned po něm jde levně odemknout Macrophage a první Slot. Další Slots (maximálně 8) mají exponenciálně rostoucí cenu.
 - **Pořadí odhalování:** statistiky a Immune Cell Types → Slots → Habits.
 

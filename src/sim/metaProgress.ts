@@ -25,30 +25,46 @@ export function memoryPayout(config: GameConfig, waveReached: number, adaptation
 const FLOOR_EPSILON = 1e-9;
 
 /**
- * Total effect of an Adaptation at `level`: the flat bonus for stat and ATP
- * Adaptations, the fraction for Efficient Metabolism and Immunological
- * Memory, the Run Upgrade cost reduction fraction (1 − (1 − effect)^level)
- * for Cheaper Synthesis, extra speed steps for Acceleration, and unlocked
- * Slots for Macrophage and Lymph Vessel.
+ * Total effect of an Adaptation at `level`: the flat bonus for Healing and
+ * ATP Reserve, the fraction for Efficient Metabolism and Immunological
+ * Memory, the compounding fraction ((1 + effect)^level − 1) for the
+ * percentage Adaptations Stronger Lymph Node and Resilience, the Run Upgrade
+ * cost reduction fraction (1 − (1 − effect)^level) for Cheaper Synthesis,
+ * extra speed steps for Acceleration, and unlocked Slots for Macrophage and
+ * Lymph Vessel.
  */
 export function adaptationEffect(config: GameConfig, id: AdaptationId, level: number): number {
   const { effectPerLevel } = config.adaptations[id];
   if (id === 'cheaperSynthesis') return 1 - Math.max(0, 1 - effectPerLevel) ** level;
+  if (id in percentageAdaptationStat) return (1 + effectPerLevel) ** level - 1;
   return effectPerLevel * level;
 }
 
-/** Which starting Lymph Node stat each stat Adaptation raises (added to the configured value). */
-export const adaptationStat = {
-  strongerLymphNode: 'damage',
-  resilience: 'maxHp',
+/** Which Lymph Node stat each flat stat Adaptation raises (added to the configured value). */
+const flatAdaptationStat = {
   healing: 'regenerationPerSecond',
   efficientMetabolism: 'atpGainMultiplier',
 } as const satisfies Partial<Record<AdaptationId, keyof LymphNodeConfig>>;
 
+/**
+ * Which Lymph Node stat each percentage Adaptation multiplies. The multiplier
+ * applies after Run Upgrades — (base + Run Upgrades) × (1 + effect) — so these
+ * Adaptations keep their weight late in a Run, when Run Upgrades dominate.
+ */
+const percentageAdaptationStat = {
+  strongerLymphNode: 'damage',
+  resilience: 'maxHp',
+} as const satisfies Partial<Record<AdaptationId, keyof LymphNodeConfig>>;
+
+/** Lymph Node stats that percentage Adaptations multiply. */
+export type LymphNodeMultipliers = Readonly<Partial<Record<keyof LymphNodeConfig, number>>>;
+
 /** How Adaptations shape a new Run. */
 export interface RunModifiers {
-  /** Lymph Node stats at the start of the Run (config values plus Adaptations). */
-  readonly lymphNode: LymphNodeConfig;
+  /** Lymph Node base stats for the Run: config values plus flat Adaptations, before multipliers. */
+  readonly lymphNodeBase: LymphNodeConfig;
+  /** Multipliers from percentage Adaptations, applied to (base + Run Upgrades); a missing stat is × 1. */
+  readonly lymphNodeMultipliers: LymphNodeMultipliers;
   readonly startingAtp: number;
   /** Applied to every Run Upgrade and Level cost before rounding up (never below 1 ATP). */
   readonly runUpgradeCostMultiplier: number;
@@ -66,12 +82,20 @@ const immuneCellTypeUnlocks = {
 const slotAdaptations = ['macrophage', 'lymphVessel'] as const satisfies readonly AdaptationId[];
 
 export function runModifiers(config: GameConfig, adaptations: AdaptationLevels): RunModifiers {
-  const lymphNode = { ...config.lymphNode };
-  for (const [id, stat] of Object.entries(adaptationStat) as [keyof typeof adaptationStat, keyof LymphNodeConfig][]) {
-    lymphNode[stat] += adaptationEffect(config, id, adaptations[id]);
+  const lymphNodeBase = { ...config.lymphNode };
+  for (const [id, stat] of Object.entries(flatAdaptationStat) as [keyof typeof flatAdaptationStat, keyof LymphNodeConfig][]) {
+    lymphNodeBase[stat] += adaptationEffect(config, id, adaptations[id]);
+  }
+  const lymphNodeMultipliers: Partial<Record<keyof LymphNodeConfig, number>> = {};
+  for (const [id, stat] of Object.entries(percentageAdaptationStat) as [
+    keyof typeof percentageAdaptationStat,
+    keyof LymphNodeConfig,
+  ][]) {
+    lymphNodeMultipliers[stat] = 1 + adaptationEffect(config, id, adaptations[id]);
   }
   return {
-    lymphNode,
+    lymphNodeBase,
+    lymphNodeMultipliers,
     startingAtp: config.startingAtp + adaptationEffect(config, 'atpReserve', adaptations.atpReserve),
     runUpgradeCostMultiplier: 1 - adaptationEffect(config, 'cheaperSynthesis', adaptations.cheaperSynthesis),
     unlockedSlotCount: Math.min(

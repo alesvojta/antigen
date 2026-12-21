@@ -55,12 +55,16 @@ export const cs: Dictionary = {
   },
   immuneCells: {
     title: 'Imunitní buňky',
-    hint: 'Vyber pozici na bojišti nebo tady a umísti do ní imunitní buňku.',
+    hint: 'Klikni na pozici na bojišti a umísti do ní imunitní buňku, nebo pozici vyber tady.',
     slot: 'Pozice {number}',
     empty: 'Prázdná',
     place: 'Umístit: {name}',
     level: 'Úr. {level}',
     levelUp: 'Zvýšit úroveň',
+    milestoneProgress: 'Úroveň {level} — ještě {count} do ×{multiplier}',
+    milestoneBadge: '×{multiplier}',
+    slotMenu: 'Akce pro pozici {number}',
+    closeMenu: 'Zavřít',
     cost: '{cost} ATP',
     digesting: 'Tráví',
     stats: {
@@ -69,6 +73,8 @@ export const cs: Dictionary = {
       range: 'Dosah',
       engulf: 'Pohlcení',
       digestion: 'Trávení',
+      damageMultiplier: 'Bonus milníků',
+      nextLevel: 'Další úroveň',
     },
     values: {
       damage: '{value} ({damageType})',
@@ -76,6 +82,9 @@ export const cs: Dictionary = {
       range: '{value}',
       engulf: 'pod {value} % HP',
       digestion: '{value} s',
+      damageMultiplier: '×{value} poškození',
+      nextLevelDamage: '{current} → {next} poškození',
+      nextLevelMilestone: '{current} → {next} poškození (milník ×{multiplier})',
     },
     names: {
       macrophage: 'Makrofág',
@@ -149,8 +158,8 @@ export const cs: Dictionary = {
     descriptions: {
       macrophage: 'Odemyká imunitní buňku makrofág a první pozici',
       lymphVessel: 'Každá úroveň přidá jednu pozici pro imunitní buňky',
-      strongerLymphNode: 'Poškození uzliny na začátku runu',
-      resilience: 'Maximální HP uzliny na začátku runu',
+      strongerLymphNode: 'Násobí poškození uzliny včetně vylepšení',
+      resilience: 'Násobí maximální HP uzliny včetně vylepšení',
       healing: 'Regenerace uzliny na začátku runu',
       atpReserve: 'ATP na začátku runu',
       efficientMetabolism: 'Zisk ATP ze zničených patogenů',
@@ -159,8 +168,8 @@ export const cs: Dictionary = {
       immunologicalMemory: 'Výplata paměti na konci runu',
     },
     effects: {
-      strongerLymphNode: '+{value} poškození',
-      resilience: '+{value} HP',
+      strongerLymphNode: '+{value} % poškození',
+      resilience: '+{value} % max. HP',
       healing: '+{value} HP/s',
       atpReserve: '+{value} ATP',
       efficientMetabolism: '+{value} %',

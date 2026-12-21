@@ -8,7 +8,7 @@ import {
   type RunUpgradeId,
 } from '../data/config';
 import type { DamageType } from './damage';
-import { noAdaptations, runModifiers, type AdaptationLevels } from './metaProgress';
+import { noAdaptations, runModifiers, type AdaptationLevels, type LymphNodeMultipliers } from './metaProgress';
 import { createRng, type Rng } from './rng';
 
 /** Tolerance for comparing accumulated float time against fixed step boundaries. */
@@ -77,6 +77,8 @@ export interface ImmuneCell {
   readonly level: number;
   /** Current stats at this Level. */
   readonly damage: number;
+  /** Product of the milestone Levels reached so far (1 below the first milestone); already part of `damage`. */
+  readonly damageMultiplier: number;
   readonly attacksPerSecond: number;
   readonly range: number;
   /** ATP price of the next Level. */
@@ -187,8 +189,9 @@ interface RunState extends Mutable<Run> {
   /** Real time handed to `advanceRun` not yet consumed by a fixed step. */
   unsimulatedSeconds: number;
   secondsSinceSpawn: number;
-  /** Lymph Node stats before Run Upgrades: config plus Adaptations. */
-  startingLymphNode: LymphNodeConfig;
+  /** Lymph Node stats before Run Upgrades and multipliers: config plus flat Adaptations. */
+  lymphNodeBase: LymphNodeConfig;
+  lymphNodeMultipliers: LymphNodeMultipliers;
   runUpgradeCostMultiplier: number;
 }
 
@@ -197,7 +200,8 @@ const internal = (run: Run) => run as RunState;
 /** Starts a Run shaped by the player's Adaptations (none by default). */
 export function createRun(config: GameConfig, seed: number, adaptations: AdaptationLevels = noAdaptations): Run {
   const modifiers = runModifiers(config, adaptations);
-  const start = modifiers.lymphNode;
+  const start = modifiers.lymphNodeBase;
+  const multiplied = (stat: keyof LymphNodeConfig) => start[stat] * (modifiers.lymphNodeMultipliers[stat] ?? 1);
   const state: RunState = {
     config,
     seed,
@@ -209,13 +213,13 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
       x: 0,
       y: 0,
       radius: start.radius,
-      hp: start.maxHp,
-      maxHp: start.maxHp,
-      damage: start.damage,
-      attacksPerSecond: start.attacksPerSecond,
-      range: start.range,
-      regenerationPerSecond: start.regenerationPerSecond,
-      atpGainMultiplier: start.atpGainMultiplier,
+      hp: multiplied('maxHp'),
+      maxHp: multiplied('maxHp'),
+      damage: multiplied('damage'),
+      attacksPerSecond: multiplied('attacksPerSecond'),
+      range: multiplied('range'),
+      regenerationPerSecond: multiplied('regenerationPerSecond'),
+      atpGainMultiplier: multiplied('atpGainMultiplier'),
     },
     pathogens: [],
     projectiles: [],
@@ -228,7 +232,8 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
         { level: 0, cost: runUpgradeCost(config.runUpgrades[id], 0, modifiers.runUpgradeCostMultiplier) },
       ]),
     ) as RunState['runUpgrades'],
-    startingLymphNode: start,
+    lymphNodeBase: start,
+    lymphNodeMultipliers: modifiers.lymphNodeMultipliers,
     runUpgradeCostMultiplier: modifiers.runUpgradeCostMultiplier,
     secondsUntilAttack: 0,
     runEnd: null,
@@ -298,6 +303,7 @@ export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: I
     y: slot.y,
     level: 1,
     damage: 0,
+    damageMultiplier: 1,
     attacksPerSecond: 0,
     range: 0,
     levelCost: 0,
@@ -324,15 +330,44 @@ export function purchaseImmuneCellLevel(run: Run, slotIndex: number): LevelPurch
   return { ok: true };
 }
 
+/** Stats of an Immune Cell Type at a Level, before any other modifier. */
+export interface ImmuneCellLevelStats {
+  readonly damage: number;
+  /** Milestone multiplier included in `damage`. */
+  readonly damageMultiplier: number;
+  readonly attacksPerSecond: number;
+  readonly range: number;
+}
+
+/**
+ * Stats at `level`: each Level above 1 adds a share of the Level 1 damage and
+ * attack speed; each milestone Level reached then multiplies the damage.
+ * The UI uses it to preview the next Level.
+ */
+export function immuneCellLevelStats(config: GameConfig, immuneCellTypeId: ImmuneCellTypeId, level: number): ImmuneCellLevelStats {
+  const typeConfig = config.immuneCellTypes[immuneCellTypeId];
+  const levels = config.immuneCellLevels;
+  const levelsAbove1 = level - 1;
+  const damageMultiplier = levels.milestoneDamageMultiplier ** Math.floor(level / levels.milestoneInterval);
+  return {
+    damage: typeConfig.damage * (1 + levels.damagePerLevel * levelsAbove1) * damageMultiplier,
+    damageMultiplier,
+    attacksPerSecond: typeConfig.attacksPerSecond * (1 + levels.attackSpeedPerLevel * levelsAbove1),
+    range: typeConfig.range,
+  };
+}
+
+/** The first milestone Level above `level` (GLOSSARY: Level). */
+export function nextMilestoneLevel(config: GameConfig, level: number): number {
+  const interval = config.immuneCellLevels.milestoneInterval;
+  return (Math.floor(level / interval) + 1) * interval;
+}
+
 /** Sets an Immune Cell's stats and next Level cost from its Immune Cell Type and Level. */
 function applyLevel(state: RunState, immuneCell: ImmuneCellState): void {
-  const typeConfig = state.config.immuneCellTypes[immuneCell.immuneCellTypeId];
   const levels = state.config.immuneCellLevels;
-  const levelsAbove1 = immuneCell.level - 1;
-  immuneCell.damage = typeConfig.damage * (1 + levels.damagePerLevel * levelsAbove1);
-  immuneCell.attacksPerSecond = typeConfig.attacksPerSecond * (1 + levels.attackSpeedPerLevel * levelsAbove1);
-  immuneCell.range = typeConfig.range;
-  immuneCell.levelCost = wholeAtpCost(levels.baseCost * levels.costGrowth ** levelsAbove1 * state.runUpgradeCostMultiplier);
+  Object.assign(immuneCell, immuneCellLevelStats(state.config, immuneCell.immuneCellTypeId, immuneCell.level));
+  immuneCell.levelCost = wholeAtpCost(levels.baseCost * levels.costGrowth ** (immuneCell.level - 1) * state.runUpgradeCostMultiplier);
 }
 
 /** Buys the next level of a Run Upgrade if the Run has enough ATP. */
@@ -350,7 +385,8 @@ export function purchaseRunUpgrade(run: Run, upgradeId: RunUpgradeId): PurchaseR
 
   const stat = runUpgradeStat[upgradeId];
   const previous = state.lymphNode[stat];
-  state.lymphNode[stat] = state.startingLymphNode[stat] + upgradeConfig.effectPerLevel * upgrade.level;
+  state.lymphNode[stat] =
+    (state.lymphNodeBase[stat] + upgradeConfig.effectPerLevel * upgrade.level) * (state.lymphNodeMultipliers[stat] ?? 1);
   if (stat === 'maxHp') state.lymphNode.hp += state.lymphNode.maxHp - previous;
   return { ok: true };
 }

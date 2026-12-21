@@ -9,13 +9,22 @@ const percentAdaptations: ReadonlySet<AdaptationId> = new Set([
   'immunologicalMemory',
 ]);
 
-/** The total effect of an Adaptation at `level`, as shown in the Memory Tree (e.g. "+50 HP", "−9.75%", "2×"). */
+/** Percentage Adaptations that compound per level; their total is shown rounded to whole percent. */
+const compoundingPercentAdaptations: ReadonlySet<AdaptationId> = new Set(['strongerLymphNode', 'resilience']);
+
+/** The total effect of an Adaptation at `level`, as shown in the Memory Tree (e.g. "+56% max HP", "−9.75%", "2×"). */
 export function adaptationEffectText(config: GameConfig, id: AdaptationId, level: number): string {
   const effect = adaptationEffect(config, id, level);
   if (id === 'macrophage') return level > 0 ? t('memoryTree.unlocked') : t('memoryTree.locked');
   if (id === 'lymphVessel') return t('memoryTree.slotCount', { count: effect });
   // Acceleration's effect is extra speed steps; players see the resulting top speed.
-  const value = percentAdaptations.has(id) ? effect * 100 : id === 'acceleration' ? 1 + effect : effect;
+  const value = compoundingPercentAdaptations.has(id)
+    ? Math.round(effect * 100)
+    : percentAdaptations.has(id)
+      ? effect * 100
+      : id === 'acceleration'
+        ? 1 + effect
+        : effect;
   return t(`memoryTree.effects.${id}`, { value: formatNumber(value, getLanguage()) });
 }
 

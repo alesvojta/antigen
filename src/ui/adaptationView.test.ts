@@ -11,7 +11,9 @@ const cfg: GameConfig = {
   ...config,
   adaptations: {
     ...config.adaptations,
-    resilience: { ...config.adaptations.resilience, effectPerLevel: 25 },
+    resilience: { ...config.adaptations.resilience, effectPerLevel: 0.25 },
+    strongerLymphNode: { ...config.adaptations.strongerLymphNode, effectPerLevel: 0.1 },
+    atpReserve: { ...config.adaptations.atpReserve, effectPerLevel: 10 },
     cheaperSynthesis: { ...config.adaptations.cheaperSynthesis, effectPerLevel: 0.05 },
     immunologicalMemory: { ...config.adaptations.immunologicalMemory, effectPerLevel: 0.1 },
     acceleration: { ...config.adaptations.acceleration, effectPerLevel: 1 },
@@ -20,17 +22,24 @@ const cfg: GameConfig = {
 
 describe('adaptationEffectText', () => {
   it('shows the total bonus at a level, in the unit of the Adaptation', () => {
-    expect(adaptationEffectText(cfg, 'resilience', 2)).toBe('+50 HP');
+    expect(adaptationEffectText(cfg, 'atpReserve', 2)).toBe('+20 ATP');
     expect(adaptationEffectText(cfg, 'immunologicalMemory', 3)).toBe('+30%');
     expect(adaptationEffectText(cfg, 'cheaperSynthesis', 2)).toBe('−9.75%'); // 1 − 0.95²
     expect(adaptationEffectText(cfg, 'acceleration', 0)).toBe('1×');
     expect(adaptationEffectText(cfg, 'acceleration', 1)).toBe('2×');
   });
 
+  it('shows percentage Adaptations as the compounded total, rounded to whole percent', () => {
+    expect(adaptationEffectText(cfg, 'strongerLymphNode', 0)).toBe('+0% damage');
+    expect(adaptationEffectText(cfg, 'strongerLymphNode', 1)).toBe('+10% damage');
+    expect(adaptationEffectText(cfg, 'strongerLymphNode', 2)).toBe('+21% damage'); // 1.1² = 1.21
+    expect(adaptationEffectText(cfg, 'resilience', 2)).toBe('+56% max HP'); // 1.25² = 1.5625
+  });
+
   it('uses Czech number formatting and spacing', () => {
     setLanguage('cs');
     expect(adaptationEffectText(cfg, 'cheaperSynthesis', 2)).toBe('−9,75 %');
-    expect(adaptationEffectText(cfg, 'resilience', 1)).toBe('+25 HP');
+    expect(adaptationEffectText(cfg, 'resilience', 1)).toBe('+25 % max. HP');
   });
 });
 

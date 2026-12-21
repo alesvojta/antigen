@@ -489,3 +489,53 @@ button:focus-visible {
     border-top: 1px solid var(--border);
   }
 }
+
+/* Slot menu: an HTML overlay next to a Slot on the battlefield. */
+.slot-menu {
+  position: absolute;
+  z-index: 1;
+  transform: translateY(-50%);
+  min-width: 13rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.45rem;
+  border-radius: 8px;
+  background: rgb(21 27 38 / 94%);
+  border: 1px solid var(--immune-cell);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
+}
+
+.slot-menu-left {
+  transform: translate(-100%, -50%);
+}
+
+.slot-menu-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding-left: 0.2rem;
+}
+
+.slot-menu-close {
+  padding: 0 0.45rem;
+  line-height: 1.4;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+
+.milestone-progress {
+  margin: 0;
+  padding: 0 0.35rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.milestone-badge,
+.immune-cell-stats dd.milestone {
+  color: var(--highlight);
+  font-weight: 600;
+}

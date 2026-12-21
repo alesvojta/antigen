@@ -1,6 +1,8 @@
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import type { ImmuneCell, Slot } from '../sim';
+import { milestoneProgressText, nextLevelPreview } from './immuneCellView';
+import { LevelUpButton } from './LevelUpButton';
 
 /**
  * Slots and their Immune Cells during a Run. Appears only once an Immune Cell
@@ -87,17 +89,7 @@ function SlotItem({
           );
         })}
 
-      {immuneCell && (
-        <button
-          type="button"
-          class="slot-action"
-          disabled={ended || run.atp < immuneCell.levelCost}
-          onClick={() => controller.purchaseImmuneCellLevel(slot.index)}
-        >
-          <span>{t('immuneCells.levelUp')}</span>
-          <span class="slot-cost">{t('immuneCells.cost', { cost: formatNumber(immuneCell.levelCost, language) })}</span>
-        </button>
-      )}
+      {immuneCell && <LevelUpButton controller={controller} immuneCell={immuneCell} disabled={ended} />}
 
       {selected && immuneCell && <ImmuneCellStats controller={controller} immuneCell={immuneCell} />}
     </li>
@@ -106,29 +98,42 @@ function SlotItem({
 
 function ImmuneCellStats({ controller, immuneCell }: { controller: GameController; immuneCell: ImmuneCell }) {
   const language = getLanguage();
-  const typeConfig = controller.run.config.immuneCellTypes[immuneCell.immuneCellTypeId];
+  const { config } = controller.run;
+  const typeConfig = config.immuneCellTypes[immuneCell.immuneCellTypeId];
   const number = (value: number) => formatNumber(value, language);
+  const preview = nextLevelPreview(config, immuneCell.immuneCellTypeId, immuneCell.level);
   return (
-    <dl class="immune-cell-stats">
-      <dt>{t('immuneCells.stats.damage')}</dt>
-      <dd>
-        {t('immuneCells.values.damage', {
-          value: number(immuneCell.damage),
-          damageType: t(`immuneCells.damageTypes.${typeConfig.damageType}`),
-        })}
-      </dd>
-      <dt>{t('immuneCells.stats.attackSpeed')}</dt>
-      <dd>{t('immuneCells.values.attackSpeed', { value: number(immuneCell.attacksPerSecond) })}</dd>
-      <dt>{t('immuneCells.stats.range')}</dt>
-      <dd>{t('immuneCells.values.range', { value: number(immuneCell.range) })}</dd>
-      {typeConfig.engulfThreshold > 0 && (
-        <>
-          <dt>{t('immuneCells.stats.engulf')}</dt>
-          <dd>{t('immuneCells.values.engulf', { value: number(typeConfig.engulfThreshold * 100) })}</dd>
-          <dt>{t('immuneCells.stats.digestion')}</dt>
-          <dd>{t('immuneCells.values.digestion', { value: number(typeConfig.digestionSeconds) })}</dd>
-        </>
-      )}
-    </dl>
+    <>
+      <p class="milestone-progress">{milestoneProgressText(config, immuneCell.level)}</p>
+      <dl class="immune-cell-stats">
+        <dt>{t('immuneCells.stats.damage')}</dt>
+        <dd>
+          {t('immuneCells.values.damage', {
+            value: number(immuneCell.damage),
+            damageType: t(`immuneCells.damageTypes.${typeConfig.damageType}`),
+          })}
+        </dd>
+        {immuneCell.damageMultiplier > 1 && (
+          <>
+            <dt>{t('immuneCells.stats.damageMultiplier')}</dt>
+            <dd>{t('immuneCells.values.damageMultiplier', { value: number(immuneCell.damageMultiplier) })}</dd>
+          </>
+        )}
+        <dt>{t('immuneCells.stats.nextLevel')}</dt>
+        <dd class={preview.milestone ? 'milestone' : undefined}>{preview.text}</dd>
+        <dt>{t('immuneCells.stats.attackSpeed')}</dt>
+        <dd>{t('immuneCells.values.attackSpeed', { value: number(immuneCell.attacksPerSecond) })}</dd>
+        <dt>{t('immuneCells.stats.range')}</dt>
+        <dd>{t('immuneCells.values.range', { value: number(immuneCell.range) })}</dd>
+        {typeConfig.engulfThreshold > 0 && (
+          <>
+            <dt>{t('immuneCells.stats.engulf')}</dt>
+            <dd>{t('immuneCells.values.engulf', { value: number(typeConfig.engulfThreshold * 100) })}</dd>
+            <dt>{t('immuneCells.stats.digestion')}</dt>
+            <dd>{t('immuneCells.values.digestion', { value: number(typeConfig.digestionSeconds) })}</dd>
+          </>
+        )}
+      </dl>
+    </>
   );
 }
