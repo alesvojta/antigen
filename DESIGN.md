@@ -100,6 +100,31 @@ Odemykají se v Memory Tree a mají cooldown. Auto-cast je pozdější Adaptatio
 | Prion | – | Imunní vůči Phagocytosis | později |
 | Biofilm | – | Štít pro okolní Pathogeny | později |
 
+### Rozhodnutí M2b (Neutrophil, B Cell, Influenza, Candida)
+
+Všechna čísla jsou výchozí. Při balancování se smějí posunout nejvýš o ±30 % a každou změnu je potřeba nahlásit.
+
+- **Neutrophil** (Chemical) stojí 30 ATP. Má 10 poškození, 1,0 útoku/s a dosah 80. Oxidační výbuch zasáhne nejbližší Pathogen a všechny Pathogeny v okruhu 35 kolem něj. Zasažené Pathogeny zpomalí o 40 % na 1,5 s. Zpomalení se nesčítá: platí nejsilnější a opakovaný zásah jen obnoví trvání. Poškození v čase a NETs přijdou až s Differentiation (M2c).
+- **B Cell** (Targeted) stojí 35 ATP. Má 5 poškození, 1,25 útoku/s a dosah 170. Protilátky letí jako projektily. Míří na nejbližší Pathogen v dosahu, který ještě není Opsonized. Když žádný takový není, obnoví Opsonization tomu nejbližšímu.
+- **Opsonization:** Opsonized Pathogen dostává víc poškození ze všech zdrojů včetně Lymph Node a Oxidative Burst. Bonus je +75 %. Původních +30 % se při balancování zvedlo na +75 %, protože při +30 % B Cell neobhájí svůj Slot. Trvá 4 s. Zásah, který Opsonization způsobí, ještě zesílený není. Opakovaný zásah ji nesčítá, jen obnoví trvání. Synergie s Engulf přijde až s Differentiation.
+- **Protilátky** letí rychlostí 400. B Cell nemíří na Pathogen, ke kterému už letí protilátka, aby zásahy rozložila na víc cílů.
+- **Levely:** Neutrophil a B Cell používají stejný vzorec Levelů a Milestones jako Macrophage. Splash, zpomalení a Opsonization s Levelem nerostou.
+- **Influenza** se spawnuje ve skupinách po 5 na jednom místě okraje s malým rozptylem. Má 3 HP, rychlost 65, poloměr 6, kontaktní poškození 0,5/s a dává 1 ATP.
+- **Candida** má 40 HP, rychlost 22, poloměr 16, kontaktní poškození 3/s a dává 5 ATP. Po zničení se rozpadne na 3 Candida Spores, které mají 6 HP, rychlost 50, poloměr 5, kontaktní poškození 0,5/s a dávají 1 ATP.
+- **Tematické Waves:**
+  - Waves 1–5 jsou jen Streptococcus.
+  - Od Wave 6 se opakuje cyklus Influenza → Streptococcus → Candida. Hlavní typ tvoří 70 % spawnu, zbytek je Streptococcus.
+  - Pathogen Types se zavádějí podle čísla Wave, ne podle toho, co má hráč odemčeno.
+  - Váha ve spawnu: skupina Influenzy se počítá jako 2 Streptococcy a Candida jako 4.
+- **Adaptations:** Neutrophil v Innate stojí 60 Memory a B Cell v Adaptive 90 Memory (původně 120, kvůli tempu sníženo). Obě vyžadují Macrophage. Odemčení Immune Cell Type nepřidává Slot.
+- **Vizuál:**
+  - Neutrophil má trojlaločné jádro a zrníčka. Jeho výbuch je rozpínající se kruh.
+  - B Cell má velké jádro a střílí protilátky ve tvaru Y.
+  - Influenza je kulička s výběžky. Candida je pučící ovál a spora malý ovál.
+  - Opsonized Pathogen má na obvodu malá Y a zpomalený jemnou síťku. Oba stavy jsou poznat podle tvaru, ne jen podle barvy.
+- **Otevřená otázka (M2c/M2d): slabá B Cell.** Ve sestavě se 4 Sloty a Adaptations po Runu 10 dojde Macrophage, Neutrophil, Neutrophil, B Cell průměrně do Wave 15,95. Se stejnými Adaptations dojde Macrophage, Neutrophil, Neutrophil, Macrophage do Wave 17,1, i když má Opsonization +75 %. Proti rojům vyhrává plošné poškození. Hodnota Opsonization se má ukázat proti odolným jednotlivým cílům, tedy proti bossovi (M2d) a s Differentiation (Plasma Cell, M2c). Pokud se ani tam neprosadí, zvážit změnu mechaniky, například aby Opsonized Pathogeny zpomalovala nebo aby protilátky zasahovaly víc cílů. Před úpravou počkat na dojmy z hraní.
+- **Cíl balancu:** zachovat tempo podle headless testů (Run 10 dojde do Wave 16–20). Nový obsah má měnit, jak hráč hraje, ne jak daleko dojde.
+
 ## Meta progrese
 
 ### Memory a Memory Tree

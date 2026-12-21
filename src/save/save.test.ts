@@ -17,11 +17,14 @@ const someProgress: MetaProgress = {
   bestWave: 9,
 };
 
+/** Default panel layout: Run Upgrades expanded, Immune Cells collapsed. */
+const defaultCollapsed = { runUpgrades: false, immuneCells: true };
+
 describe('SaveStore', () => {
   it('starts fresh when nothing is saved', () => {
     const store = new SaveStore(memoryStorage());
     expect(store.load()).toEqual({ status: 'empty' });
-    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, immuneCellsCollapsed: false });
+    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed });
   });
 
   it('round-trips Memory, Adaptation levels, Best Wave and language through storage', () => {
@@ -30,7 +33,7 @@ describe('SaveStore', () => {
 
     const reloaded = new SaveStore(storage);
     expect(reloaded.load()).toEqual({ status: 'loaded' });
-    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', immuneCellsCollapsed: false });
+    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed });
   });
 
   it('writes JSON with a version number', () => {
@@ -45,31 +48,52 @@ describe('SaveStore', () => {
     store.update({ language: 'cs' });
     store.update({ progress: someProgress });
     store.load();
-    expect(store.data).toEqual({ progress: someProgress, language: 'cs', immuneCellsCollapsed: false });
+    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed });
   });
 
-  it('round-trips whether the Immune Cells section is collapsed, expanded by default', () => {
+  it('starts with Run Upgrades expanded and Immune Cells collapsed', () => {
+    expect(new SaveStore(memoryStorage()).data.collapsedPanelSections).toEqual({ runUpgrades: false, immuneCells: true });
+  });
+
+  it('round-trips which panel sections are collapsed', () => {
     const storage = memoryStorage();
     const store = new SaveStore(storage);
-    expect(store.data.immuneCellsCollapsed).toBe(false);
-    store.update({ immuneCellsCollapsed: true });
+    store.update({ collapsedPanelSections: { runUpgrades: true, immuneCells: false } });
     store.update({ language: 'cs' });
 
     const reloaded = new SaveStore(storage);
     reloaded.load();
-    expect(reloaded.data.immuneCellsCollapsed).toBe(true);
+    expect(reloaded.data.collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false });
   });
 
-  it('loads a save from before the collapse preference as expanded, and ignores an unreadable preference', () => {
-    const before = JSON.stringify({ version: 1, memory: 3, adaptations: {}, bestWave: 5, language: 'cs' });
-    const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
+  it('ignores the old immuneCellsCollapsed preference, so its saved default does not keep Immune Cells expanded', () => {
+    const old = JSON.stringify({ version: 1, memory: 3, adaptations: {}, bestWave: 5, language: 'cs', immuneCellsCollapsed: false });
+    const storage = memoryStorage({ [SAVE_KEY]: old });
+    const store = new SaveStore(storage);
     expect(store.load()).toEqual({ status: 'loaded' });
-    expect(store.data).toMatchObject({ language: 'cs', immuneCellsCollapsed: false });
+    expect(store.data).toMatchObject({ language: 'cs', collapsedPanelSections: defaultCollapsed });
 
-    const odd = JSON.stringify({ version: 1, memory: 3, adaptations: {}, bestWave: 5, language: null, immuneCellsCollapsed: 'yes' });
+    store.update({ language: 'en' });
+    expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).not.toHaveProperty('immuneCellsCollapsed');
+  });
+
+  it('falls back to the default for a missing or unreadable section preference instead of discarding progress', () => {
+    const odd = JSON.stringify({
+      version: 1,
+      memory: 3,
+      adaptations: {},
+      bestWave: 5,
+      language: null,
+      collapsedPanelSections: { runUpgrades: 'yes', removedSection: true },
+    });
     const oddStore = new SaveStore(memoryStorage({ [SAVE_KEY]: odd }));
     expect(oddStore.load()).toEqual({ status: 'loaded' });
-    expect(oddStore.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, immuneCellsCollapsed: false });
+    expect(oddStore.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, collapsedPanelSections: defaultCollapsed });
+
+    const notRecord = JSON.stringify({ version: 1, memory: 3, adaptations: {}, bestWave: 5, language: null, collapsedPanelSections: [true] });
+    const notRecordStore = new SaveStore(memoryStorage({ [SAVE_KEY]: notRecord }));
+    expect(notRecordStore.load()).toEqual({ status: 'loaded' });
+    expect(notRecordStore.data.collapsedPanelSections).toEqual(defaultCollapsed);
   });
 
   describe('a corrupt or unknown save', () => {
@@ -87,7 +111,7 @@ describe('SaveStore', () => {
       const storage = memoryStorage({ [SAVE_KEY]: raw });
       const store = new SaveStore(storage);
       expect(store.load()).toEqual({ status: 'corrupt' });
-      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, immuneCellsCollapsed: false });
+      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed });
       expect(storage.entries.get(BACKUP_KEY)).toBe(raw);
       expect(storage.entries.get(SAVE_KEY)).toBe(raw);
 

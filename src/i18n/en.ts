@@ -34,6 +34,7 @@ export const en = {
   },
   runUpgrades: {
     title: 'Run Upgrades',
+    affordableSummary: '{affordable} affordable',
     level: 'Lv {level}',
     maxLevel: 'Max',
     cost: '{cost} ATP',
@@ -73,6 +74,10 @@ export const en = {
       engulf:
         'Engulf: an attack on a Pathogen with this much HP left or less destroys it at once, but only if the hit alone would not. Every Engulf starts Digestion.',
       digestion: 'Digestion: after an Engulf, the Immune Cell digests the Pathogen and does not attack for this long.',
+      splashRadius: 'Oxidative burst: every attack also hits all Pathogens within this distance of its target.',
+      slow: 'Slow: every Pathogen hit moves this much slower for a while. Slows do not stack: a repeat hit only refreshes the duration.',
+      opsonization:
+        'Opsonization: antibodies stick to the Pathogen they hit and mark it for the immune system. While Opsonized (small Y shapes on its edge), it takes this much more damage from everything, the Lymph Node included. A repeat hit only refreshes the duration.',
     },
     stats: {
       damage: 'Damage',
@@ -80,6 +85,9 @@ export const en = {
       range: 'Range',
       engulf: 'Engulf',
       digestion: 'Digestion',
+      splashRadius: 'Splash Radius',
+      slow: 'Slow',
+      opsonization: 'Opsonization',
       damageMultiplier: 'Milestone bonus',
       nextLevel: 'Next Level',
     },
@@ -87,14 +95,19 @@ export const en = {
       damage: '{value} ({damageType})',
       attackSpeed: '{value}/s',
       range: '{value}',
-      engulf: 'below {value}% HP',
+      engulf: 'at most {value}% HP',
       digestion: '{value} s',
+      splashRadius: '{value}',
+      slow: '−{value}% for {seconds} s',
+      opsonization: '+{value}% damage for {seconds} s',
       damageMultiplier: '×{value} damage',
       nextLevelDamage: '{current} → {next} damage',
       nextLevelMilestone: '{current} → {next} damage (milestone ×{multiplier})',
     },
     names: {
       macrophage: 'Macrophage',
+      neutrophil: 'Neutrophil',
+      bCell: 'B Cell',
     },
     damageTypes: {
       phagocytosis: 'Phagocytosis',
@@ -148,6 +161,8 @@ export const en = {
     },
     names: {
       macrophage: 'Macrophage',
+      neutrophil: 'Neutrophil',
+      bCell: 'B Cell',
       lymphVessel: 'Lymph Vessel',
       strongerLymphNode: 'Stronger Lymph Node',
       resilience: 'Resilience',
@@ -160,6 +175,8 @@ export const en = {
     },
     descriptions: {
       macrophage: 'Unlocks the Macrophage Immune Cell and the first Slot',
+      neutrophil: 'Unlocks the Neutrophil Immune Cell: an oxidative burst that hits and slows Pathogens around its target',
+      bCell: 'Unlocks the B Cell Immune Cell: long-range antibodies Opsonize Pathogens, so they take more damage from everything',
       lymphVessel: 'One more Slot for Immune Cells per level',
       strongerLymphNode: 'Multiplies Lymph Node damage, Run Upgrades included',
       resilience: 'Multiplies Lymph Node max HP, Run Upgrades included',

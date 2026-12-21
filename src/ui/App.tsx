@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { GameController, GameSpeed } from '../game/controller';
 import { formatNumber, getLanguage, setLanguage, t, type Language } from '../i18n';
+import { defaultCollapsedPanelSections, type CollapsedPanelSections, type PanelSectionId } from '../save';
 import { Battlefield } from './Battlefield';
-import { formatClock } from './format';
+import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
 import { RunEndOverlay } from './RunEndOverlay';
@@ -20,23 +21,23 @@ export interface AppProps {
   readonly initialScreen?: Screen;
   /** Called after the player picks a language (to save it). */
   readonly onLanguageChange?: (language: Language) => void;
-  /** Whether the Immune Cells section starts collapsed (saved UI preference). */
-  readonly initialImmuneCellsCollapsed?: boolean;
-  /** Called after the player collapses or expands the Immune Cells section (to save it). */
-  readonly onImmuneCellsCollapsedChange?: (collapsed: boolean) => void;
+  /** Which panel sections start collapsed (saved UI preference). */
+  readonly initialCollapsedPanelSections?: CollapsedPanelSections;
+  /** Called after the player collapses or expands a panel section (to save it). */
+  readonly onCollapsedPanelSectionsChange?: (sections: CollapsedPanelSections) => void;
 }
 
 export function App({
   controller,
   initialScreen = 'run',
   onLanguageChange,
-  initialImmuneCellsCollapsed = false,
-  onImmuneCellsCollapsedChange,
+  initialCollapsedPanelSections = defaultCollapsedPanelSections,
+  onCollapsedPanelSectionsChange,
 }: AppProps) {
   useGameUpdates(controller);
   const [language, setLanguageState] = useState(getLanguage());
   const [screen, setScreen] = useState<Screen>(initialScreen);
-  const [immuneCellsCollapsed, setImmuneCellsCollapsed] = useState(initialImmuneCellsCollapsed);
+  const [collapsedSections, setCollapsedSections] = useState(initialCollapsedPanelSections);
   useKeyboardShortcuts(controller, screen === 'run');
 
   useEffect(() => {
@@ -49,9 +50,10 @@ export function App({
     onLanguageChange?.(next);
   };
 
-  const changeImmuneCellsCollapsed = (collapsed: boolean) => {
-    setImmuneCellsCollapsed(collapsed);
-    onImmuneCellsCollapsedChange?.(collapsed);
+  const setSectionCollapsed = (id: PanelSectionId) => (collapsed: boolean) => {
+    const next = { ...collapsedSections, [id]: collapsed };
+    setCollapsedSections(next);
+    onCollapsedPanelSectionsChange?.(next);
   };
 
   const startNewRun = () => {
@@ -112,7 +114,7 @@ export function App({
           )}
           <dt>{t('hud.lymphNodeHp')}</dt>
           <dd>
-            {t('hud.hpValue', { hp: Math.ceil(lymphNode.hp), maxHp: lymphNode.maxHp })}
+            {formatLymphNodeHp(lymphNode.hp, lymphNode.maxHp)}
             <meter min={0} max={lymphNode.maxHp} low={lymphNode.maxHp * 0.3} high={lymphNode.maxHp * 0.6} optimum={lymphNode.maxHp} value={lymphNode.hp} />
           </dd>
           <dt>{t('hud.elapsed')}</dt>
@@ -140,14 +142,19 @@ export function App({
           )}
         </div>
 
+        <RunUpgradeList
+          controller={controller}
+          disabled={ended}
+          collapsed={collapsedSections.runUpgrades}
+          onCollapsedChange={setSectionCollapsed('runUpgrades')}
+        />
+
         <ImmuneCellPanel
           controller={controller}
           disabled={ended}
-          collapsed={immuneCellsCollapsed}
-          onCollapsedChange={changeImmuneCellsCollapsed}
+          collapsed={collapsedSections.immuneCells}
+          onCollapsedChange={setSectionCollapsed('immuneCells')}
         />
-
-        <RunUpgradeList controller={controller} disabled={ended} />
 
         <button type="button" class="retreat" disabled={ended} onClick={() => controller.retreat()}>
           {t('controls.retreat')}

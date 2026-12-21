@@ -1,6 +1,6 @@
 import { adaptationIds, memoryTreeBranches, type AdaptationId, type GameConfig, type MemoryTreeBranch } from '../data/config';
 import { formatNumber, getLanguage, t } from '../i18n';
-import { adaptationEffect, isAdaptationAvailable, type AdaptationLevels } from '../sim';
+import { adaptationEffect, isAdaptationAvailable, unlockedImmuneCellType, type AdaptationLevels } from '../sim';
 
 /** Adaptations whose effect is a fraction, shown as a percentage. */
 const percentAdaptations: ReadonlySet<AdaptationId> = new Set([
@@ -12,10 +12,14 @@ const percentAdaptations: ReadonlySet<AdaptationId> = new Set([
 /** Percentage Adaptations that compound per level; their total is shown rounded to whole percent. */
 const compoundingPercentAdaptations: ReadonlySet<AdaptationId> = new Set(['strongerLymphNode', 'resilience']);
 
+/** Adaptations whose effect is a number with a unit (`memoryTree.effects`). */
+type EffectAdaptationId = Exclude<AdaptationId, 'macrophage' | 'neutrophil' | 'bCell' | 'lymphVessel'>;
+
 /** The total effect of an Adaptation at `level`, as shown in the Memory Tree (e.g. "+56% max HP", "−9.75%", "2×"). */
 export function adaptationEffectText(config: GameConfig, id: AdaptationId, level: number): string {
+  // Unlocking an Immune Cell Type (Macrophage's first Slot is in its description).
+  if (unlockedImmuneCellType(id)) return level > 0 ? t('memoryTree.unlocked') : t('memoryTree.locked');
   const effect = adaptationEffect(config, id, level);
-  if (id === 'macrophage') return level > 0 ? t('memoryTree.unlocked') : t('memoryTree.locked');
   if (id === 'lymphVessel') return t('memoryTree.slotCount', { count: effect });
   // Acceleration's effect is extra speed steps; players see the resulting top speed.
   const value = compoundingPercentAdaptations.has(id)
@@ -25,7 +29,7 @@ export function adaptationEffectText(config: GameConfig, id: AdaptationId, level
       : id === 'acceleration'
         ? 1 + effect
         : effect;
-  return t(`memoryTree.effects.${id}`, { value: formatNumber(value, getLanguage()) });
+  return t(`memoryTree.effects.${id as EffectAdaptationId}`, { value: formatNumber(value, getLanguage()) });
 }
 
 export interface MemoryTreeBranchView {

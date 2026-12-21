@@ -1,4 +1,4 @@
-import { adaptationIds, runUpgradeIds, type AdaptationId, type GameConfig } from '../data/config';
+import { adaptationIds, runUpgradeIds, type AdaptationId, type GameConfig, type ImmuneCellTypeId } from '../data/config';
 import {
   adaptationCost,
   isAdaptationAvailable,
@@ -6,6 +6,8 @@ import {
   noAdaptations,
   purchaseAdaptation,
   recordRunEnd,
+  runModifiers,
+  unlockedImmuneCellType,
   type AdaptationLevels,
   type MetaProgress,
 } from './metaProgress';
@@ -35,18 +37,19 @@ interface Purchase {
 }
 
 /**
- * Each second: while a Slot is empty, save ATP to place the first unlocked
- * Immune Cell Type there (Slots in unlock order). With every unlocked Slot
- * filled, repeatedly buy the cheapest affordable Run Upgrade or Level.
+ * Each second: while a Slot is empty, save ATP to place an Immune Cell there
+ * (Slots in unlock order, Immune Cell Type from `immuneCellTypeForSlot`).
+ * With every unlocked Slot filled, repeatedly buy the cheapest affordable Run
+ * Upgrade or Level.
  */
 export const greedyStrategy: Strategy = {
   decisionIntervalSeconds: 1,
   decide: (run: Run) => {
-    const immuneCellTypeId = run.unlockedImmuneCellTypes[0];
-    if (immuneCellTypeId) {
+    const types = run.unlockedImmuneCellTypes;
+    if (types.length > 0) {
       for (const slot of run.slots) {
         if (!slot.unlocked || slot.immuneCell) continue;
-        if (!placeImmuneCell(run, slot.index, immuneCellTypeId).ok) return;
+        if (!placeImmuneCell(run, slot.index, immuneCellTypeForSlot(slot.index, types)).ok) return;
       }
     }
     for (;;) {
@@ -57,6 +60,27 @@ export const greedyStrategy: Strategy = {
     }
   },
 };
+
+/** Placement order of the first Slots; B Cell is left out so both Neutrophils keep their splash. */
+const openingSlotOrder: readonly ImmuneCellTypeId[] = ['macrophage', 'neutrophil', 'neutrophil'];
+/** Placement order from the 4th Slot on, repeated. */
+const laterSlotOrder: readonly ImmuneCellTypeId[] = ['bCell', 'macrophage', 'neutrophil'];
+
+/**
+ * Greedy strategy's Immune Cell Type for Slot `slotIndex` (0-based). The first
+ * three Slots cycle Macrophage, Neutrophil, Neutrophil; from the 4th Slot on
+ * they cycle B Cell, Macrophage, Neutrophil. Locked types are left out of both
+ * cycles, so Macrophage alone fills every Slot, Macrophage + Neutrophil gives
+ * Macrophage, Neutrophil, Neutrophil and then alternates, and B Cell never
+ * comes before the 4th Slot.
+ */
+export function immuneCellTypeForSlot(slotIndex: number, unlocked: readonly ImmuneCellTypeId[]): ImmuneCellTypeId {
+  const opening = slotIndex < openingSlotOrder.length;
+  const order = (opening ? openingSlotOrder : laterSlotOrder).filter((id) => unlocked.includes(id));
+  const cycle = order.length > 0 ? order : unlocked;
+  const position = opening ? slotIndex : slotIndex - openingSlotOrder.length;
+  return cycle[position % cycle.length]!;
+}
 
 function purchases(run: Run): Purchase[] {
   const runUpgrades = runUpgradeIds
@@ -92,8 +116,25 @@ export function simulateRun(
 }
 
 /**
- * Repeatedly buys the cheapest affordable Adaptation (ties: Memory Tree order)
- * until none is affordable. Adaptations whose requirement is unmet are skipped.
+ * Whether the greedy strategy would place the Immune Cell Type that `id`
+ * unlocks, in some Slot unlocked once `id` is bought (by `immuneCellTypeForSlot`).
+ */
+function wouldPlaceUnlockedType(config: GameConfig, adaptations: AdaptationLevels, id: AdaptationId): boolean {
+  const type = unlockedImmuneCellType(id);
+  if (type === undefined) return false;
+  const { unlockedSlotCount, unlockedImmuneCellTypes } = runModifiers(config, { ...adaptations, [id]: adaptations[id] + 1 });
+  return Array.from({ length: unlockedSlotCount }, (_, slotIndex) => slotIndex).some(
+    (slotIndex) => immuneCellTypeForSlot(slotIndex, unlockedImmuneCellTypes) === type,
+  );
+}
+
+/**
+ * Repeatedly buys an affordable Adaptation until none is affordable: one that
+ * unlocks an Immune Cell Type first (new content beats small stat gains),
+ * otherwise the cheapest (ties: Memory Tree order). Adaptations whose
+ * requirement is unmet are skipped, and so are Immune Cell Type unlocks the
+ * greedy strategy would not place in any unlocked Slot yet (B Cell before the
+ * 4th Slot).
  */
 export function spendMemoryGreedily(
   config: GameConfig,
@@ -102,17 +143,20 @@ export function spendMemoryGreedily(
   const bought: AdaptationId[] = [];
   let current = progress;
   for (;;) {
-    const cheapest = adaptationIds
+    const affordable = adaptationIds
       .filter((id) => current.adaptations[id] < config.adaptations[id].maxLevel)
       .filter((id) => isAdaptationAvailable(config, current.adaptations, id))
+      .filter((id) => unlockedImmuneCellType(id) === undefined || wouldPlaceUnlockedType(config, current.adaptations, id))
       .map((id) => ({ id, cost: adaptationCost(config, id, current.adaptations[id]) }))
-      .filter(({ cost }) => cost <= current.memory)
-      .reduce<{ id: AdaptationId; cost: number } | undefined>((best, next) => (!best || next.cost < best.cost ? next : best), undefined);
-    if (!cheapest) return { progress: current, bought };
-    const result = purchaseAdaptation(config, current, cheapest.id);
+      .filter(({ cost }) => cost <= current.memory);
+    const choice =
+      affordable.find(({ id }) => unlockedImmuneCellType(id) !== undefined) ??
+      affordable.reduce<{ id: AdaptationId; cost: number } | undefined>((best, next) => (!best || next.cost < best.cost ? next : best), undefined);
+    if (!choice) return { progress: current, bought };
+    const result = purchaseAdaptation(config, current, choice.id);
     if (!result.ok) return { progress: current, bought };
     current = result.progress;
-    bought.push(cheapest.id);
+    bought.push(choice.id);
   }
 }
 

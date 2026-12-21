@@ -1,5 +1,6 @@
 import {
   adaptationIds,
+  immuneCellTypeIds,
   type AdaptationId,
   type GameConfig,
   type ImmuneCellTypeId,
@@ -70,13 +71,21 @@ export interface RunModifiers {
   readonly runUpgradeCostMultiplier: number;
   /** How many Slots are unlocked, in the fixed unlock order (Macrophage's first Slot plus Lymph Vessel). */
   readonly unlockedSlotCount: number;
+  /** In `immuneCellTypeIds` order. */
   readonly unlockedImmuneCellTypes: readonly ImmuneCellTypeId[];
 }
 
-/** Which Immune Cell Type each unlocking Adaptation makes available. */
-const immuneCellTypeUnlocks = {
+/** The Adaptation that unlocks each Immune Cell Type. */
+const immuneCellTypeUnlockedBy = {
   macrophage: 'macrophage',
-} as const satisfies Partial<Record<AdaptationId, ImmuneCellTypeId>>;
+  neutrophil: 'neutrophil',
+  bCell: 'bCell',
+} as const satisfies Record<ImmuneCellTypeId, AdaptationId>;
+
+/** The Immune Cell Type an Adaptation unlocks, if it is an unlocking Adaptation. */
+export function unlockedImmuneCellType(id: AdaptationId): ImmuneCellTypeId | undefined {
+  return immuneCellTypeIds.find((immuneCellTypeId) => immuneCellTypeUnlockedBy[immuneCellTypeId] === id);
+}
 
 /** Adaptations whose effect is a number of unlocked Slots. */
 const slotAdaptations = ['macrophage', 'lymphVessel'] as const satisfies readonly AdaptationId[];
@@ -102,9 +111,7 @@ export function runModifiers(config: GameConfig, adaptations: AdaptationLevels):
       config.slots.count,
       slotAdaptations.reduce((sum, id) => sum + adaptationEffect(config, id, adaptations[id]), 0),
     ),
-    unlockedImmuneCellTypes: (Object.entries(immuneCellTypeUnlocks) as [AdaptationId, ImmuneCellTypeId][])
-      .filter(([id]) => adaptations[id] > 0)
-      .map(([, immuneCellTypeId]) => immuneCellTypeId),
+    unlockedImmuneCellTypes: immuneCellTypeIds.filter((id) => adaptations[immuneCellTypeUnlockedBy[id]] > 0),
   };
 }
 

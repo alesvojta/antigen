@@ -5,6 +5,7 @@ import {
   type LymphNodeConfig,
   type PathogenTypeId,
   type RunUpgradeConfig,
+  type ImmuneCellTypeConfig,
   type RunUpgradeId,
 } from '../data/config';
 import type { DamageType } from './damage';
@@ -32,7 +33,10 @@ export interface LymphNode {
   readonly atpGainMultiplier: number;
 }
 
-/** A homing shot: it follows its target and always hits, or vanishes if the target is gone. */
+/**
+ * A homing shot: it follows its target and always hits, or vanishes if the
+ * target is gone. Fired by the Lymph Node or by an Immune Cell (a B Cell's antibodies).
+ */
 export interface Projectile {
   readonly id: number;
   readonly x: number;
@@ -40,8 +44,16 @@ export interface Projectile {
   readonly targetId: number;
   readonly damage: number;
   readonly damageType: DamageType;
+  readonly speed: number;
+  /** Immune Cell Type that fired it, or null for the Lymph Node. */
+  readonly immuneCellTypeId: ImmuneCellTypeId | null;
 }
 
+/**
+ * A Pathogen on the battlefield. Every Pathogen is created by `addPathogen`,
+ * moves at `pathogenSpeed` and takes damage through `damageTaken`, so status
+ * effects (slowing, Opsonization) can add their fields and hook in there.
+ */
 export interface Pathogen {
   readonly id: number;
   readonly pathogenTypeId: PathogenTypeId;
@@ -49,9 +61,36 @@ export interface Pathogen {
   readonly y: number;
   readonly hp: number;
   readonly maxHp: number;
+  /**
+   * Wave whose HP scaling the Pathogen has: the Wave it spawned in. Candida
+   * Spores take their Candida's, wherever it is destroyed.
+   */
+  readonly wave: number;
   /** True once the Pathogen has reached the Lymph Node; it stays and deals contact damage. */
   readonly inContact: boolean;
+  /** Slowing in effect (e.g. from a Neutrophil's burst), or null. */
+  readonly slow: Slow | null;
+  /** Opsonization in effect (from a B Cell's antibodies), or null; the Pathogen is Opsonized while set. */
+  readonly opsonization: Opsonization | null;
 }
+
+/**
+ * A timed Pathogen status. Statuses of one kind do not stack: the strongest
+ * one applies, and a repeat hit at least as strong refreshes its duration.
+ */
+export interface TimedStatus {
+  readonly strength: number;
+  readonly secondsLeft: number;
+}
+
+/** Cuts a Pathogen's movement speed; `strength` is the fraction taken away (0.4 = 40 % slower). */
+export type Slow = TimedStatus;
+
+/**
+ * GLOSSARY: Opsonization. An Opsonized Pathogen takes more damage from every
+ * source; `strength` is the extra fraction (0.3 = +30 %).
+ */
+export type Opsonization = TimedStatus;
 
 /**
  * Fixed place on the ring around the Lymph Node (GLOSSARY: Slot). Index 0 is
@@ -175,9 +214,14 @@ interface SlotState extends Mutable<Slot> {
   immuneCell: ImmuneCellState | null;
 }
 
+interface PathogenState extends Mutable<Pathogen> {
+  slow: Mutable<TimedStatus> | null;
+  opsonization: Mutable<TimedStatus> | null;
+}
+
 interface RunState extends Mutable<Run> {
   lymphNode: Mutable<LymphNode>;
-  pathogens: Mutable<Pathogen>[];
+  pathogens: PathogenState[];
   projectiles: Mutable<Projectile>[];
   slots: SlotState[];
   runUpgrades: Record<RunUpgradeId, Mutable<RunUpgradeState>>;
@@ -189,6 +233,11 @@ interface RunState extends Mutable<Run> {
   /** Real time handed to `advanceRun` not yet consumed by a fixed step. */
   unsimulatedSeconds: number;
   secondsSinceSpawn: number;
+  /**
+   * The spawn waiting for enough spawn budget (heavier Pathogen Types need
+   * several spawn intervals), chosen in `wave`; a new Wave chooses again.
+   */
+  pendingSpawn: { readonly pathogenTypeId: PathogenTypeId; readonly wave: number } | null;
   /** Lymph Node stats before Run Upgrades and multipliers: config plus flat Adaptations. */
   lymphNodeBase: LymphNodeConfig;
   lymphNodeMultipliers: LymphNodeMultipliers;
@@ -242,6 +291,7 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     unsimulatedSeconds: 0,
     // A full interval already "elapsed", so the first Pathogen spawns on the first step.
     secondsSinceSpawn: config.waves.spawnIntervalSeconds,
+    pendingSpawn: null,
   };
   return state;
 }
@@ -433,6 +483,7 @@ function step(state: RunState, dt: number): void {
   }
   regenerate(state, dt);
   movePathogens(state, dt);
+  expireStatuses(state, dt);
   lymphNodeAttack(state, dt);
   immuneCellsAttack(state, dt);
   moveProjectiles(state, dt);
@@ -453,17 +504,26 @@ function lymphNodeAttack(state: RunState, dt: number): void {
     targetId: target.id,
     damage: lymphNode.damage,
     damageType: 'neutral',
+    speed: state.config.lymphNode.projectileSpeed,
+    immuneCellTypeId: null,
   });
   state.secondsUntilAttack += 1 / lymphNode.attacksPerSecond;
 }
 
 /**
- * Immune Cells strike directly, with no projectile: a Macrophage reaches out
- * with pseudopods at short range. An attack deals the Immune Cell's damage
- * through `damagePathogen`, except on a Pathogen at or below the Engulf
- * threshold that the hit would not destroy: that one is Engulfed (destroyed
- * outright) and Digestion starts. A hit that destroys the Pathogen anyway is
- * a normal kill, without Digestion.
+ * Most Immune Cells strike directly: a Macrophage reaches out with
+ * pseudopods, a Neutrophil releases an oxidative burst. An Immune Cell Type
+ * with a projectile speed (the B Cell) fires a homing projectile instead,
+ * whose hit lands on arrival (`moveProjectiles`). The target is the nearest
+ * Pathogen in range; an Immune Cell Type that Opsonizes prefers the nearest
+ * one not yet Opsonized and without an Opsonizing projectile on its way.
+ * A direct strike deals the Immune Cell's damage to the target through
+ * `damagePathogen`, plus, with a splash radius, to every Pathogen within it
+ * around the target (Pathogens split off by this attack are not hit), and
+ * applies its hit statuses (slowing, Opsonization) to every Pathogen it hits.
+ * A target at or below the Engulf threshold that the hit would not destroy is
+ * Engulfed instead (destroyed outright) and Digestion starts; a hit that
+ * destroys the Pathogen anyway is a normal kill, without Digestion.
  */
 function immuneCellsAttack(state: RunState, dt: number): void {
   for (const slot of state.slots) {
@@ -477,33 +537,79 @@ function immuneCellsAttack(state: RunState, dt: number): void {
     }
     if (immuneCell.secondsUntilAttack > TIME_EPSILON) continue;
 
-    const target = nearestPathogenInRange(state, immuneCell, immuneCell.range);
-    if (!target) continue;
     const typeConfig = state.config.immuneCellTypes[immuneCell.immuneCellTypeId];
+    const target = typeConfig.opsonization
+      ? (nearestPathogenInRange(state, immuneCell, immuneCell.range, (pathogen) => !opsonizedOrAbout(state, pathogen)) ??
+        nearestPathogenInRange(state, immuneCell, immuneCell.range))
+      : nearestPathogenInRange(state, immuneCell, immuneCell.range);
+    if (!target) continue;
+    immuneCell.secondsUntilAttack += 1 / immuneCell.attacksPerSecond;
+    if (typeConfig.projectileSpeed !== undefined) {
+      state.projectiles.push({
+        id: state.nextEntityId++,
+        x: immuneCell.x,
+        y: immuneCell.y,
+        targetId: target.id,
+        damage: immuneCell.damage,
+        damageType: typeConfig.damageType,
+        speed: typeConfig.projectileSpeed,
+        immuneCellTypeId: immuneCell.immuneCellTypeId,
+      });
+      immuneCell.lastStrike = { x: target.x, y: target.y, engulf: false, atSeconds: state.elapsedSeconds };
+      continue;
+    }
+    const { x, y } = target;
+    const splash = typeConfig.splashRadius === undefined ? [] : pathogensWithin(state, target, typeConfig.splashRadius);
     const hitDestroys = damageTaken(state, target, immuneCell.damage, typeConfig.damageType) >= target.hp;
-    const engulf = !hitDestroys && target.hp <= target.maxHp * typeConfig.engulfThreshold;
+    const engulf = !hitDestroys && target.hp <= target.maxHp * (typeConfig.engulfThreshold ?? 0);
     if (engulf) {
       destroyPathogen(state, target);
-      immuneCell.digestionSeconds = typeConfig.digestionSeconds;
+      immuneCell.digestionSeconds = typeConfig.digestionSeconds ?? 0;
     } else {
       damagePathogen(state, target, immuneCell.damage, typeConfig.damageType);
     }
-    immuneCell.lastStrike = { x: target.x, y: target.y, engulf, atSeconds: state.elapsedSeconds };
-    immuneCell.secondsUntilAttack += 1 / immuneCell.attacksPerSecond;
+    for (const pathogen of splash) damagePathogen(state, pathogen, immuneCell.damage, typeConfig.damageType);
+    for (const pathogen of [target, ...splash]) applyHitStatuses(pathogen, typeConfig);
+    immuneCell.lastStrike = { x, y, engulf, atSeconds: state.elapsedSeconds };
   }
 }
 
+/** Living Pathogens other than `centre` within `radius` of its centre, in spawn order (deterministic). */
+function pathogensWithin(state: RunState, centre: Pathogen, radius: number): PathogenState[] {
+  return state.pathogens.filter(
+    (pathogen) =>
+      pathogen !== centre && pathogen.hp > 0 && Math.hypot(pathogen.x - centre.x, pathogen.y - centre.y) <= radius,
+  );
+}
+
+/**
+ * True for an Opsonized Pathogen, or one that an Opsonizing projectile is
+ * already flying at: a B Cell leaves it to the shot under way and spreads its
+ * antibodies (and those of other B Cells) over more Pathogens.
+ */
+function opsonizedOrAbout(state: RunState, pathogen: Pathogen): boolean {
+  if (pathogen.opsonization) return true;
+  return state.projectiles.some(
+    (projectile) =>
+      projectile.targetId === pathogen.id &&
+      projectile.immuneCellTypeId !== null &&
+      state.config.immuneCellTypes[projectile.immuneCellTypeId].opsonization !== undefined,
+  );
+}
+
+/** The nearest living Pathogen within `range` of `origin`, optionally only among those that pass `filter`. */
 function nearestPathogenInRange(
   state: RunState,
   origin: { readonly x: number; readonly y: number },
   range: number,
-): Mutable<Pathogen> | undefined {
+  filter?: (pathogen: PathogenState) => boolean,
+): PathogenState | undefined {
   // Ties (e.g. several Pathogens in contact) go to the earliest spawned one.
   // Pathogens destroyed earlier in this step are skipped until they are removed.
-  let nearest: Mutable<Pathogen> | undefined;
+  let nearest: PathogenState | undefined;
   let nearestDistance = Infinity;
   for (const pathogen of state.pathogens) {
-    if (pathogen.hp <= 0) continue;
+    if (pathogen.hp <= 0 || (filter && !filter(pathogen))) continue;
     const distance = Math.hypot(pathogen.x - origin.x, pathogen.y - origin.y);
     if (distance <= range && distance < nearestDistance) {
       nearest = pathogen;
@@ -513,8 +619,13 @@ function nearestPathogenInRange(
   return nearest;
 }
 
+/**
+ * Moves every projectile toward its target at its own speed. On arrival it
+ * deals its damage (the Opsonization bonus counts as the target has it then)
+ * and, if an Immune Cell fired it, applies that Immune Cell Type's hit
+ * statuses, so an antibody Opsonizes after its own hit.
+ */
 function moveProjectiles(state: RunState, dt: number): void {
-  const speed = state.config.lymphNode.projectileSpeed;
   const remaining: Mutable<Projectile>[] = [];
   for (const projectile of state.projectiles) {
     const target = state.pathogens.find((p) => p.id === projectile.targetId);
@@ -522,9 +633,10 @@ function moveProjectiles(state: RunState, dt: number): void {
     const dx = target.x - projectile.x;
     const dy = target.y - projectile.y;
     const distance = Math.hypot(dx, dy);
-    const travel = speed * dt;
+    const travel = projectile.speed * dt;
     if (distance <= travel) {
       damagePathogen(state, target, projectile.damage, projectile.damageType);
+      if (projectile.immuneCellTypeId) applyHitStatuses(target, state.config.immuneCellTypes[projectile.immuneCellTypeId]);
       continue;
     }
     projectile.x += (dx / distance) * travel;
@@ -535,10 +647,10 @@ function moveProjectiles(state: RunState, dt: number): void {
   state.pathogens = state.pathogens.filter((p) => p.hp > 0);
 }
 
-/** Single entry point for damage to Pathogens, so Resistance and Opsonization can hook in later. */
+/** Single entry point for damage to Pathogens; modifiers (Opsonization, later Resistance) apply in `damageTaken`. */
 function damagePathogen(
   state: RunState,
-  pathogen: Mutable<Pathogen>,
+  pathogen: PathogenState,
   amount: number,
   damageType: DamageType,
 ): void {
@@ -549,19 +661,92 @@ function damagePathogen(
 
 /**
  * HP a Pathogen loses from a hit of `amount` of `damageType`, after every
- * damage modifier (Resistance and Opsonization hook in here). Engulf asks it
- * whether a hit would destroy the Pathogen anyway.
+ * damage modifier: Opsonization adds its share whatever the source (Resistance
+ * will hook in here too). Engulf asks it whether a hit would destroy the
+ * Pathogen anyway.
  */
-function damageTaken(_state: RunState, _pathogen: Pathogen, amount: number, _damageType: DamageType): number {
-  return amount;
+function damageTaken(_state: RunState, pathogen: Pathogen, amount: number, _damageType: DamageType): number {
+  return amount * (1 + (pathogen.opsonization?.strength ?? 0));
 }
 
-/** Removes a Pathogen (at the end of the step) and pays its ATP reward. */
-function destroyPathogen(state: RunState, pathogen: Mutable<Pathogen>): void {
+/**
+ * Removes a Pathogen (at the end of the step), pays its ATP reward and, for a
+ * Pathogen Type that splits (Candida), adds the Pathogens it splits into.
+ * Every way of destroying a Pathogen (hits, Engulf) goes through here.
+ */
+function destroyPathogen(state: RunState, pathogen: PathogenState): void {
   pathogen.hp = 0;
-  const reward = state.config.pathogenTypes[pathogen.pathogenTypeId].atpReward;
-  state.atp += reward * state.lymphNode.atpGainMultiplier;
+  const typeConfig = state.config.pathogenTypes[pathogen.pathogenTypeId];
+  state.atp += typeConfig.atpReward * state.lymphNode.atpGainMultiplier;
   state.pathogensDestroyed++;
+  const split = typeConfig.split;
+  if (!split) return;
+  const startAngle = state.rng.next() * 2 * Math.PI;
+  for (let i = 0; i < split.count; i++) {
+    const angle = startAngle + (i / split.count) * 2 * Math.PI;
+    const x = pathogen.x + Math.cos(angle) * split.distance;
+    const y = pathogen.y + Math.sin(angle) * split.distance;
+    addPathogen(state, split.pathogenTypeId, x, y, pathogen.wave);
+  }
+}
+
+/** Creates a Pathogen at full HP for its Pathogen Type, scaled to `wave`. */
+function addPathogen(state: RunState, pathogenTypeId: PathogenTypeId, x: number, y: number, wave: number): void {
+  const { pathogenTypes, waves } = state.config;
+  const hp = pathogenTypes[pathogenTypeId].hp * waves.hpGrowth ** (wave - 1);
+  state.pathogens.push({
+    id: state.nextEntityId++,
+    pathogenTypeId,
+    x,
+    y,
+    hp,
+    maxHp: hp,
+    wave,
+    inContact: false,
+    slow: null,
+    opsonization: null,
+  });
+}
+
+/** Current movement speed of a Pathogen, after slowing. */
+function pathogenSpeed(state: RunState, pathogen: Pathogen): number {
+  const speed = state.config.pathogenTypes[pathogen.pathogenTypeId].speed;
+  return pathogen.slow ? speed * (1 - pathogen.slow.strength) : speed;
+}
+
+/** The timed Pathogen statuses, by field. */
+const timedStatusKeys = ['slow', 'opsonization'] as const satisfies readonly (keyof Pathogen)[];
+
+/** Applies the statuses an Immune Cell Type's hit inflicts (slowing, Opsonization) to a Pathogen it hit. */
+function applyHitStatuses(pathogen: PathogenState, typeConfig: ImmuneCellTypeConfig): void {
+  if (pathogen.hp <= 0) return;
+  for (const key of timedStatusKeys) {
+    const status = typeConfig[key];
+    if (status) pathogen[key] = strongestStatus(pathogen[key], status.strength, status.durationSeconds);
+  }
+}
+
+/**
+ * DESIGN: statuses do not stack. A stronger status replaces the current one;
+ * an equally strong one refreshes its duration; a weaker one is ignored while
+ * the stronger one lasts.
+ */
+function strongestStatus(current: TimedStatus | null, strength: number, durationSeconds: number): Mutable<TimedStatus> {
+  if (current && current.strength > strength) return { ...current };
+  const secondsLeft = current && current.strength === strength ? Math.max(current.secondsLeft, durationSeconds) : durationSeconds;
+  return { strength, secondsLeft };
+}
+
+/** Counts down timed Pathogen statuses after the Pathogens moved. */
+function expireStatuses(state: RunState, dt: number): void {
+  for (const pathogen of state.pathogens) {
+    for (const key of timedStatusKeys) {
+      const status = pathogen[key];
+      if (!status) continue;
+      status.secondsLeft -= dt;
+      if (status.secondsLeft <= TIME_EPSILON) pathogen[key] = null;
+    }
+  }
 }
 
 function dealContactDamage(state: RunState, dt: number): void {
@@ -585,7 +770,7 @@ function movePathogens(state: RunState, dt: number): void {
     const pathogenType = pathogenTypes[pathogen.pathogenTypeId];
     const distance = Math.hypot(pathogen.x, pathogen.y);
     const contactDistance = lymphNode.radius + pathogenType.radius;
-    const nextDistance = distance - pathogenType.speed * dt;
+    const nextDistance = distance - pathogenSpeed(state, pathogen) * dt;
     if (nextDistance <= contactDistance + DISTANCE_EPSILON) {
       pathogen.inContact = true;
     }
@@ -595,23 +780,59 @@ function movePathogens(state: RunState, dt: number): void {
   }
 }
 
+/**
+ * The Wave spawn schedule yields one unit of spawn budget per spawn interval
+ * (the interval shrinks each Wave). Each spawn is chosen once the first unit
+ * is there and waits until it has its Pathogen Type's spawn weight in budget,
+ * so heavier spawns come less often and the pressure per Wave stays comparable.
+ */
 function spawnPathogens(state: RunState, dt: number): void {
-  const { waves, battlefield, pathogenTypes } = state.config;
-  const waveIndex = state.wave - 1;
-  const spawnIntervalSeconds = waves.spawnIntervalSeconds / waves.spawnRateGrowth ** waveIndex;
+  const { waves, pathogenTypes } = state.config;
+  const spawnIntervalSeconds = waves.spawnIntervalSeconds / waves.spawnRateGrowth ** (state.wave - 1);
   state.secondsSinceSpawn += dt;
   if (state.secondsSinceSpawn < spawnIntervalSeconds - TIME_EPSILON) return;
-  state.secondsSinceSpawn -= spawnIntervalSeconds;
+  if (state.pendingSpawn?.wave !== state.wave) {
+    state.pendingSpawn = { pathogenTypeId: choosePathogenType(state), wave: state.wave };
+  }
+  const pathogenTypeId = state.pendingSpawn.pathogenTypeId;
+  const budgetSeconds = spawnIntervalSeconds * pathogenTypes[pathogenTypeId].spawnWeight;
+  if (state.secondsSinceSpawn < budgetSeconds - TIME_EPSILON) return;
+  state.secondsSinceSpawn -= budgetSeconds;
+  state.pendingSpawn = null;
+  spawnGroup(state, pathogenTypeId);
+}
 
-  const hp = pathogenTypes[waves.pathogenTypeId].hp * waves.hpGrowth ** waveIndex;
+/** The current Wave's main Pathogen Type (GLOSSARY: Wave): the base type before the themed Waves. */
+function wavePathogenTypeId(state: RunState): PathogenTypeId {
+  const { basePathogenTypeId, firstThemedWave, themeCycle } = state.config.waves;
+  if (state.wave < firstThemedWave || themeCycle.length === 0) return basePathogenTypeId;
+  return themeCycle[(state.wave - firstThemedWave) % themeCycle.length]!;
+}
+
+/** A themed Wave's main type with the theme share, otherwise the base type (seeded RNG). */
+function choosePathogenType(state: RunState): PathogenTypeId {
+  const { basePathogenTypeId, themeShare } = state.config.waves;
+  const mainTypeId = wavePathogenTypeId(state);
+  // Draw only in themed Waves, so the base-type Waves keep their spawn positions.
+  if (mainTypeId === basePathogenTypeId) return basePathogenTypeId;
+  return state.rng.next() < themeShare ? mainTypeId : basePathogenTypeId;
+}
+
+/** Spawns one Pathogen, or a whole group, at a seeded point of the battlefield edge. */
+function spawnGroup(state: RunState, pathogenTypeId: PathogenTypeId): void {
+  const { battlefield, pathogenTypes } = state.config;
   const angle = state.rng.next() * 2 * Math.PI;
-  state.pathogens.push({
-    id: state.nextEntityId++,
-    pathogenTypeId: waves.pathogenTypeId,
-    x: Math.cos(angle) * battlefield.radius,
-    y: Math.sin(angle) * battlefield.radius,
-    hp,
-    maxHp: hp,
-    inContact: false,
-  });
+  const x = Math.cos(angle) * battlefield.radius;
+  const y = Math.sin(angle) * battlefield.radius;
+  const group = pathogenTypes[pathogenTypeId].spawnGroup;
+  if (!group) {
+    addPathogen(state, pathogenTypeId, x, y, state.wave);
+    return;
+  }
+  for (let i = 0; i < group.size; i++) {
+    // Uniform within a disc of radius `spread` around the edge point.
+    const offsetAngle = state.rng.next() * 2 * Math.PI;
+    const offset = group.spread * Math.sqrt(state.rng.next());
+    addPathogen(state, pathogenTypeId, x + Math.cos(offsetAngle) * offset, y + Math.sin(offsetAngle) * offset, state.wave);
+  }
 }

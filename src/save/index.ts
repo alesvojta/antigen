@@ -4,9 +4,13 @@ export {
   SaveStore,
   browserStorage,
   currentSaveFormat,
+  defaultCollapsedPanelSections,
+  panelSectionIds,
+  type CollapsedPanelSections,
   type KeyValueStorage,
   type LoadResult,
   type Migration,
+  type PanelSectionId,
   type SaveData,
   type SaveFormat,
 } from './save';

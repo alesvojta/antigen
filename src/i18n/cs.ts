@@ -33,6 +33,7 @@ export const cs: Dictionary = {
   },
   runUpgrades: {
     title: 'Vylepšení',
+    affordableSummary: 'k nákupu: {affordable}',
     level: 'Úr. {level}',
     maxLevel: 'Max.',
     cost: '{cost} ATP',
@@ -72,6 +73,10 @@ export const cs: Dictionary = {
       engulf:
         'Pohlcení: útok na patogen, kterému zbývá tolik HP nebo méně, ho rovnou zničí – ale jen když by ho nezničil už samotný zásah. Každé pohlcení spustí trávení.',
       digestion: 'Trávení: po pohlcení imunitní buňka patogen tráví a po tuto dobu neútočí.',
+      splashRadius: 'Oxidační výbuch: každý útok zasáhne i všechny patogeny do této vzdálenosti od cíle.',
+      slow: 'Zpomalení: každý zasažený patogen se na chvíli pohybuje o tolik pomaleji. Zpomalení se nesčítají, opakovaný zásah jen obnoví trvání.',
+      opsonization:
+        'Opsonizace: protilátky ulpí na zasaženém patogenu a označí ho pro imunitní systém. Dokud je opsonizovaný (malá Y na jeho okraji), dostává o tolik víc poškození ze všech zdrojů včetně uzliny. Opakovaný zásah jen obnoví trvání.',
     },
     stats: {
       damage: 'Poškození',
@@ -79,6 +84,9 @@ export const cs: Dictionary = {
       range: 'Dosah',
       engulf: 'Pohlcení',
       digestion: 'Trávení',
+      splashRadius: 'Okruh výbuchu',
+      slow: 'Zpomalení',
+      opsonization: 'Opsonizace',
       damageMultiplier: 'Bonus milníků',
       nextLevel: 'Další úroveň',
     },
@@ -86,14 +94,19 @@ export const cs: Dictionary = {
       damage: '{value} ({damageType})',
       attackSpeed: '{value}/s',
       range: '{value}',
-      engulf: 'pod {value} % HP',
+      engulf: 'nejvýš {value} % HP',
       digestion: '{value} s',
+      splashRadius: '{value}',
+      slow: '−{value} % na {seconds} s',
+      opsonization: '+{value} % poškození na {seconds} s',
       damageMultiplier: '×{value} poškození',
       nextLevelDamage: '{current} → {next} poškození',
       nextLevelMilestone: '{current} → {next} poškození (milník ×{multiplier})',
     },
     names: {
       macrophage: 'Makrofág',
+      neutrophil: 'Neutrofil',
+      bCell: 'B-lymfocyt',
     },
     damageTypes: {
       phagocytosis: 'fagocytóza',
@@ -151,6 +164,8 @@ export const cs: Dictionary = {
     },
     names: {
       macrophage: 'Makrofág',
+      neutrophil: 'Neutrofil',
+      bCell: 'B-lymfocyt',
       lymphVessel: 'Lymfatická céva',
       strongerLymphNode: 'Silnější uzlina',
       resilience: 'Odolnost',
@@ -163,6 +178,8 @@ export const cs: Dictionary = {
     },
     descriptions: {
       macrophage: 'Odemyká imunitní buňku makrofág a první pozici',
+      neutrophil: 'Odemyká imunitní buňku neutrofil: oxidační výbuch zasáhne a zpomalí patogeny kolem cíle',
+      bCell: 'Odemyká imunitní buňku B-lymfocyt: protilátky na dlouhý dosah opsonizují patogeny, takže dostávají víc poškození ze všech zdrojů',
       lymphVessel: 'Každá úroveň přidá jednu pozici pro imunitní buňky',
       strongerLymphNode: 'Násobí poškození uzliny včetně vylepšení',
       resilience: 'Násobí maximální HP uzliny včetně vylepšení',

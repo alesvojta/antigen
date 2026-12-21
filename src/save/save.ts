@@ -11,9 +11,18 @@ export interface SaveData {
   readonly progress: MetaProgress;
   /** Language picked by the player; null = follow the browser. */
   readonly language: Language | null;
-  /** UI preference: the Immune Cells section in the panel is collapsed (default: expanded). */
-  readonly immuneCellsCollapsed: boolean;
+  /** UI preference: which collapsible sections of the side panel are collapsed. */
+  readonly collapsedPanelSections: CollapsedPanelSections;
 }
+
+/** Collapsible sections of the side panel. */
+export const panelSectionIds = ['runUpgrades', 'immuneCells'] as const;
+export type PanelSectionId = (typeof panelSectionIds)[number];
+/** Per section: true = collapsed. */
+export type CollapsedPanelSections = Readonly<Record<PanelSectionId, boolean>>;
+
+/** Run Upgrades start expanded, Immune Cells collapsed (to keep the panel short). */
+export const defaultCollapsedPanelSections: CollapsedPanelSections = { runUpgrades: false, immuneCells: true };
 
 /** The subset of the Web Storage API the save needs (injectable for tests). */
 export interface KeyValueStorage {
@@ -47,7 +56,7 @@ export interface LoadResult {
   readonly status: 'empty' | 'loaded' | 'migrated' | 'corrupt' | 'unavailable';
 }
 
-const freshData = (): SaveData => ({ progress: newMetaProgress(), language: null, immuneCellsCollapsed: false });
+const freshData = (): SaveData => ({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsedPanelSections });
 
 /** Holds the current save data and writes all of it on every update. */
 export class SaveStore {
@@ -93,14 +102,14 @@ export class SaveStore {
   /** Changes part of the save and writes it. Returns false if storage refused the write. */
   update(patch: Partial<SaveData>): boolean {
     this.current = { ...this.current, ...patch };
-    const { progress, language, immuneCellsCollapsed } = this.current;
+    const { progress, language, collapsedPanelSections } = this.current;
     const serialized = {
       version: this.format.version,
       memory: progress.memory,
       adaptations: progress.adaptations,
       bestWave: progress.bestWave,
       language,
-      immuneCellsCollapsed,
+      collapsedPanelSections,
     };
     try {
       this.storage.setItem(SAVE_KEY, JSON.stringify(serialized));
@@ -140,10 +149,12 @@ function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated:
 /**
  * Checks the current-version shape. Adaptations missing from the save start at
  * 0; unknown ones are dropped. A missing or unreadable UI preference falls back
- * to its default rather than discarding progress.
+ * to its default rather than discarding progress. The unreleased
+ * `immuneCellsCollapsed` field that preceded `collapsedPanelSections` is
+ * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, adaptations, language, immuneCellsCollapsed } = save;
+  const { memory, bestWave, adaptations, language, collapsedPanelSections } = save;
   if (typeof memory !== 'number' || !Number.isFinite(memory) || memory < 0) return null;
   if (!isWholeNumber(bestWave)) return null;
   if (!isRecord(adaptations)) return null;
@@ -159,8 +170,18 @@ function validate(save: Record<string, unknown>): SaveData | null {
   return {
     progress: { memory, bestWave, adaptations: levels as AdaptationLevels },
     language: language ?? null,
-    immuneCellsCollapsed: immuneCellsCollapsed === true,
+    collapsedPanelSections: readCollapsedPanelSections(collapsedPanelSections),
   };
+}
+
+function readCollapsedPanelSections(saved: unknown): CollapsedPanelSections {
+  const sections: Record<PanelSectionId, boolean> = { ...defaultCollapsedPanelSections };
+  if (!isRecord(saved)) return sections;
+  for (const id of panelSectionIds) {
+    const collapsed = saved[id];
+    if (typeof collapsed === 'boolean') sections[id] = collapsed;
+  }
+  return sections;
 }
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>

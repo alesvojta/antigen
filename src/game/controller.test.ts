@@ -290,6 +290,78 @@ describe('GameController', () => {
       expect(controller.slotMenuSlotIndex).toBeNull();
     });
 
+    describe('range preview', () => {
+      const threeTypesUnlocked: MetaProgress = {
+        ...newMetaProgress(),
+        adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 1, neutrophil: 1, bCell: 1, atpReserve: 10 },
+      };
+      const { macrophage, neutrophil, bCell } = config.immuneCellTypes;
+
+      it('shows the range of the Immune Cell Type hovered in the open Slot menu', () => {
+        const controller = createController({ progress: threeTypesUnlocked });
+        controller.tapSlot(1);
+        controller.previewImmuneCellType('bCell');
+        expect(controller.previewedImmuneCellTypeId).toBe('bCell');
+        expect(controller.slotRangePreview(1)).toBe(bCell.range);
+        controller.previewImmuneCellType('neutrophil');
+        expect(controller.slotRangePreview(1)).toBe(neutrophil.range);
+        controller.previewImmuneCellType(null);
+        expect(controller.slotRangePreview(1)).toBe(0);
+      });
+
+      it('with several Immune Cell Types and none hovered, previews no range for an empty Slot', () => {
+        const controller = createController({ progress: threeTypesUnlocked });
+        expect(controller.slotRangePreview(1)).toBe(0);
+        controller.tapSlot(1);
+        expect(controller.slotRangePreview(1)).toBe(0);
+      });
+
+      it('with a single unlocked Immune Cell Type, previews its range by default', () => {
+        const controller = createController({ progress: macrophageUnlocked });
+        expect(controller.slotRangePreview(1)).toBe(macrophage.range);
+      });
+
+      it('an occupied Slot always shows the range of its Immune Cell', () => {
+        const controller = createController({ progress: threeTypesUnlocked, config: richConfig });
+        controller.placeImmuneCell(0, 'neutrophil');
+        controller.tapSlot(0);
+        controller.previewImmuneCellType('bCell');
+        expect(controller.slotRangePreview(0)).toBe(controller.run.slots[0]!.immuneCell!.range);
+      });
+
+      it('applies only to the Slot whose menu is open, and ends when the menu closes or moves', () => {
+        const controller = createController({ progress: threeTypesUnlocked });
+        controller.previewImmuneCellType('bCell'); // no menu open: ignored
+        expect(controller.previewedImmuneCellTypeId).toBeNull();
+
+        controller.tapSlot(1);
+        controller.previewImmuneCellType('bCell');
+        expect(controller.slotRangePreview(0)).toBe(0);
+        controller.tapSlot(0);
+        expect(controller.previewedImmuneCellTypeId).toBeNull();
+
+        controller.previewImmuneCellType('bCell');
+        controller.closeSlotMenu();
+        expect(controller.previewedImmuneCellTypeId).toBeNull();
+
+        controller.tapSlot(1);
+        controller.previewImmuneCellType('bCell');
+        controller.tapBattlefield();
+        expect(controller.previewedImmuneCellTypeId).toBeNull();
+
+        controller.tapSlot(1);
+        controller.previewImmuneCellType('bCell');
+        controller.selectSlot(0);
+        expect(controller.previewedImmuneCellTypeId).toBeNull();
+
+        controller.tapSlot(1);
+        controller.previewImmuneCellType('bCell');
+        controller.retreat();
+        controller.newRun();
+        expect(controller.previewedImmuneCellTypeId).toBeNull();
+      });
+    });
+
     it('refuses buying Lymph Vessel before Macrophage', () => {
       const controller = createController({ progress: { ...newMetaProgress(), memory: 1000 } });
       expect(controller.purchaseAdaptation('lymphVessel')).toEqual({ ok: false, reason: 'requiresAdaptation' });

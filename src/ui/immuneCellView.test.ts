@@ -1,14 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { config, type GameConfig } from '../data/config';
+import { config, type GameConfig, type ImmuneCellTypeId } from '../data/config';
 import { setLanguage } from '../i18n';
-import { milestoneProgressText, nextLevelPreview } from './immuneCellView';
+import { immuneCellLevelStats } from '../sim';
+import { immuneCellStatRows, milestoneProgressText, nextLevelPreview } from './immuneCellView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
 
 const cfg: GameConfig = {
   ...config,
-  immuneCellTypes: { macrophage: { ...config.immuneCellTypes.macrophage, damage: 20 } },
+  immuneCellTypes: { ...config.immuneCellTypes, macrophage: { ...config.immuneCellTypes.macrophage, damage: 20 } },
   immuneCellLevels: { ...config.immuneCellLevels, damagePerLevel: 0.25, milestoneInterval: 10, milestoneDamageMultiplier: 2 },
 };
 
@@ -29,7 +30,7 @@ describe('nextLevelPreview', () => {
   it('rounds the damage like other stats: whole from 10 up, one decimal below', () => {
     const withDamage = (damage: number): GameConfig => ({
       ...cfg,
-      immuneCellTypes: { macrophage: { ...cfg.immuneCellTypes.macrophage, damage } },
+      immuneCellTypes: { ...cfg.immuneCellTypes, macrophage: { ...cfg.immuneCellTypes.macrophage, damage } },
     });
     // Level 2: × 1.25, Level 3: × 1.5
     expect(nextLevelPreview(withDamage(25), 'macrophage', 2).text).toBe('31 → 38 damage');
@@ -42,5 +43,62 @@ describe('nextLevelPreview', () => {
     expect(nextLevelPreview(cfg, 'macrophage', 9)).toEqual({ text: '60 → 130 damage (milestone ×2)', milestone: true });
     setLanguage('cs');
     expect(nextLevelPreview(cfg, 'macrophage', 9).text).toBe('60 → 130 poškození (milník ×2)');
+  });
+});
+
+describe('immuneCellStatRows', () => {
+  const at = (immuneCellTypeId: ImmuneCellTypeId, level: number) => ({
+    immuneCellTypeId,
+    level,
+    ...immuneCellLevelStats(config, immuneCellTypeId, level),
+  });
+  const labelsAndValues = (rows: ReturnType<typeof immuneCellStatRows>) => rows.map((row) => [row.label, row.value]);
+
+  it("shows a Neutrophil's stats with its splash radius and slow, attack speed to two decimals", () => {
+    expect(labelsAndValues(immuneCellStatRows(config, at('neutrophil', 2)))).toEqual([
+      ['Damage', '13 (Chemical)'],
+      ['Next Level', '13 → 15 damage'],
+      ['Attack Speed', '1.05/s'],
+      ['Range', '80'],
+      ['Splash Radius', '35'],
+      ['Slow', '−40% for 1.5 s'],
+    ]);
+    setLanguage('cs');
+    expect(immuneCellStatRows(config, at('neutrophil', 2)).at(-1)).toMatchObject({ label: 'Zpomalení', value: '−40 % na 1,5 s' });
+  });
+
+  it("shows a B Cell's stats with its Opsonization, attack speed to two decimals", () => {
+    expect(labelsAndValues(immuneCellStatRows(config, at('bCell', 1)))).toEqual([
+      ['Damage', '5 (Targeted)'],
+      ['Next Level', '5 → 6.3 damage'],
+      ['Attack Speed', '1.25/s'],
+      ['Range', '170'],
+      ['Opsonization', '+75% damage for 4 s'],
+    ]);
+    setLanguage('cs');
+    expect(immuneCellStatRows(config, at('bCell', 1)).at(-1)).toMatchObject({ label: 'Opsonizace', value: '+75 % poškození na 4 s' });
+  });
+
+  it("shows a Macrophage's Engulf and Digestion, but no splash or slow", () => {
+    expect(labelsAndValues(immuneCellStatRows(config, at('macrophage', 1))).map(([label]) => label)).toEqual([
+      'Damage',
+      'Next Level',
+      'Attack Speed',
+      'Range',
+      'Engulf',
+      'Digestion',
+    ]);
+  });
+
+  it('explains every mechanic row with a hint', () => {
+    const rows = (['macrophage', 'neutrophil', 'bCell'] as const).flatMap((id) => immuneCellStatRows(config, at(id, 1)));
+    const hinted = rows.filter((row) => row.hint).map((row) => row.label);
+    expect(hinted).toEqual(['Engulf', 'Digestion', 'Splash Radius', 'Slow', 'Opsonization']);
+  });
+
+  it('shows the milestone bonus once a milestone Level is reached, and flags a milestone next Level', () => {
+    const rows = immuneCellStatRows(config, at('neutrophil', 10));
+    expect(rows.find((row) => row.label === 'Milestone bonus')?.value).toBe('×2 damage');
+    expect(immuneCellStatRows(config, at('neutrophil', 9)).find((row) => row.label === 'Next Level')?.milestone).toBe(true);
   });
 });

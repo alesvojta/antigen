@@ -51,6 +51,13 @@ describe('adaptationEffectText for unlocks', () => {
     expect(adaptationEffectText(cfg, 'macrophage', 1)).toBe('Odemčeno');
   });
 
+  it('shows Neutrophil and B Cell as locked or unlocked, like every Immune Cell Type unlock', () => {
+    expect(adaptationEffectText(cfg, 'neutrophil', 0)).toBe('Locked');
+    expect(adaptationEffectText(cfg, 'neutrophil', 1)).toBe('Unlocked');
+    expect(adaptationEffectText(cfg, 'bCell', 0)).toBe('Locked');
+    expect(adaptationEffectText(cfg, 'bCell', 1)).toBe('Unlocked');
+  });
+
   it('counts the extra Slots of Lymph Vessel, with Czech plurals', () => {
     expect(adaptationEffectText(cfg, 'lymphVessel', 1)).toBe('+1 Slot');
     expect(adaptationEffectText(cfg, 'lymphVessel', 3)).toBe('+3 Slots');
@@ -70,5 +77,17 @@ describe('memoryTreeBranchesShown', () => {
 
     const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
     expect(after.find((b) => b.branch === 'body')!.adaptationIds).toContain('lymphVessel');
+  });
+
+  it('reveals Neutrophil in the Innate branch, after Macrophage, once Macrophage is bought', () => {
+    const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
+    expect(after[0]!.adaptationIds).toEqual(['macrophage', 'neutrophil']);
+  });
+
+  it('reveals B Cell at the top of the Adaptive branch once Macrophage is bought', () => {
+    const before = memoryTreeBranchesShown(config, noAdaptations);
+    expect(before.find((b) => b.branch === 'adaptive')!.adaptationIds).toEqual(['immunologicalMemory']);
+    const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
+    expect(after.find((b) => b.branch === 'adaptive')!.adaptationIds).toEqual(['bCell', 'immunologicalMemory']);
   });
 });

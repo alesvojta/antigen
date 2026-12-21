@@ -14,6 +14,7 @@ export {
   type ImmuneCellLevelStats,
   type LevelPurchaseResult,
   type LymphNode,
+  type Opsonization,
   type Pathogen,
   type PlacementResult,
   type Projectile,
@@ -23,7 +24,9 @@ export {
   type RunEndSummary,
   type RunUpgradeState,
   type Slot,
+  type Slow,
   type Strike,
+  type TimedStatus,
 } from './run';
 export {
   adaptationCost,
@@ -36,6 +39,7 @@ export {
   purchaseAdaptation,
   recordRunEnd,
   runModifiers,
+  unlockedImmuneCellType,
   type AdaptationLevels,
   type AdaptationPurchaseResult,
   type LymphNodeMultipliers,

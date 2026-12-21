@@ -56,6 +56,10 @@ _Avoid_: Enemy Type, Monster
 Konkrétní instance Pathogen Type na bojišti, která se pohybuje k Lymph Node.
 _Avoid_: Enemy, Mob, Creep, Germ, Virus (jako obecné označení)
 
+**Candida Spore** (cz: Spora Candidy):
+Pathogen Type, na který se rozpadne zničená Candida. Je malý a rychlý a má málo HP. Odborně jde o blastosporu, což vysvětluje Entry.
+_Avoid_: Spore (samostatně), Blastospore, Child, Spawnling
+
 ## Boj
 
 **Damage Type** (cz: Typ poškození):
@@ -75,12 +79,20 @@ Aktivní efekt s cooldownem spouštěný hráčem během Runu: Fever, Inflammati
 _Avoid_: Skill, Spell, Power
 
 **Engulf** (cz: Pohlcení):
-Okamžité zničení Pathogenu pod určitým podílem zbývajícího zdraví, efekt Phagocytosis.
+Okamžité zničení Pathogenu, kterému zbývá nejvýš určitý podíl zdraví a kterého by běžný zásah nezabil. Je to efekt Phagocytosis.
 _Avoid_: Execute, Instakill
 
 **Digestion** (cz: Trávení):
 Doba po Engulf, během které Immune Cell neútočí.
 _Avoid_: Cooldown, Stun
+
+**Oxidative Burst** (cz: Oxidační výbuch):
+Útok Neutrophilu, který poškodí cílový Pathogen i všechny Pathogeny v malém okruhu kolem něj a zpomalí je.
+_Avoid_: Splash, Explosion, AoE
+
+**Slow** (cz: Zpomalení):
+Dočasný stav Pathogenu, který snižuje jeho rychlost. Nesčítá se: platí nejsilnější a opakované použití jen obnoví trvání.
+_Avoid_: Freeze, Snare, Stun
 
 **Opsonization** (cz: Opsonizace):
 Označení Pathogenu protilátkami, díky kterému dostává zvýšené poškození ze všech zdrojů. Označený Pathogen je **Opsonized** (cz: Opsonizovaný).

@@ -454,10 +454,10 @@ describe('Run', () => {
     });
 
     it('gives the same Run for the same seed, Immune Cells included', () => {
-      const allSlots = { ...noAdaptations, macrophage: 1, lymphVessel: 7, atpReserve: 100 };
+      const allSlots = { ...noAdaptations, macrophage: 1, neutrophil: 1, lymphVessel: 7, atpReserve: 100 };
       const a = createRun(config, 42, allSlots);
       const b = createRun(config, 42, allSlots);
-      for (const run of [a, b]) for (let slot = 0; slot < 4; slot++) placeImmuneCell(run, slot, 'macrophage');
+      for (const run of [a, b]) for (let slot = 0; slot < 4; slot++) placeImmuneCell(run, slot, slot % 2 ? 'neutrophil' : 'macrophage');
       advanceRun(a, 60);
       advanceRun(b, 60);
       expect(a.slots[0]!.immuneCell!.lastStrike).not.toBeNull();
@@ -504,6 +504,18 @@ describe('Slots', () => {
     // Screen coordinates: north is up, i.e. negative y.
     expect(first.x).toBeCloseTo(0, 9);
     expect(first.y).toBeCloseTo(-100, 9);
+  });
+
+  it('Neutrophil unlocks the Neutrophil Immune Cell Type without adding a Slot', () => {
+    const run = createRun(slotConfig, 1, levels({ macrophage: 1, neutrophil: 1 }));
+    expect(run.unlockedImmuneCellTypes).toEqual(['macrophage', 'neutrophil']);
+    expect(run.slots.filter((s) => s.unlocked)).toHaveLength(1);
+  });
+
+  it('B Cell unlocks the B Cell Immune Cell Type without adding a Slot', () => {
+    const run = createRun(slotConfig, 1, levels({ macrophage: 1, bCell: 1 }));
+    expect(run.unlockedImmuneCellTypes).toEqual(['macrophage', 'bCell']);
+    expect(run.slots.filter((s) => s.unlocked)).toHaveLength(1);
   });
 
   it('each Lymph Vessel level unlocks one more Slot, in coverage order N, S, E, W, then the diagonals', () => {
@@ -682,7 +694,7 @@ describe('Macrophage', () => {
         },
       },
       pathogenTypes: {
-        streptococcus: { radius: 10, hp: 100, speed: 0, contactDamagePerSecond: 0, atpReward: 3, ...overrides.pathogen },
+        streptococcus: { radius: 10, hp: 100, speed: 0, contactDamagePerSecond: 0, atpReward: 3, spawnWeight: 1, ...overrides.pathogen },
       },
       waves: { durationSeconds: 1000, spawnIntervalSeconds: overrides.spawnIntervalSeconds ?? 100, spawnRateGrowth: 1, hpGrowth: 1 },
     });
@@ -776,5 +788,485 @@ describe('Macrophage', () => {
     const run = withMacrophage(cfg);
     advanceRun(run, 2 + cfg.simStepSeconds);
     expect(Math.hypot(run.pathogens[0]!.x, run.pathogens[0]!.y)).toBeCloseTo(100, 6);
+  });
+});
+
+describe('Neutrophil', () => {
+  const neutrophilUnlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, lymphVessel: 1 };
+  /**
+   * All Slots at the Lymph Node centre and a passive Lymph Node, so only the
+   * Immune Cells act. One Influenza group (Pathogens close together) spawns at once.
+   */
+  const arena = (overrides: {
+    neutrophil?: Partial<GameConfig['immuneCellTypes']['neutrophil']>;
+    macrophage?: Partial<GameConfig['immuneCellTypes']['macrophage']>;
+    influenza?: Partial<GameConfig['pathogenTypes']['influenza']>;
+    battlefieldRadius?: number;
+  }) =>
+    withConfig({
+      startingAtp: 100,
+      battlefield: { radius: overrides.battlefieldRadius ?? 60 },
+      slots: { count: 8, ringRadius: 0 },
+      lymphNode: { ...passiveLymphNode, radius: 40, atpGainMultiplier: 1, maxHp: 1e9 },
+      immuneCellTypes: {
+        macrophage: { ...config.immuneCellTypes.macrophage, placementCost: 0, ...overrides.macrophage },
+        neutrophil: {
+          damageType: 'chemical',
+          placementCost: 0,
+          damage: 10,
+          attacksPerSecond: 1,
+          range: 90,
+          splashRadius: 35,
+          slow: { strength: 0.4, durationSeconds: 1.5 },
+          ...overrides.neutrophil,
+        },
+      },
+      pathogenTypes: {
+        influenza: {
+          radius: 6,
+          hp: 100,
+          speed: 0,
+          contactDamagePerSecond: 0,
+          atpReward: 3,
+          spawnWeight: 1,
+          spawnGroup: { size: 5, spread: 40 },
+          ...overrides.influenza,
+        },
+      },
+      waves: {
+        durationSeconds: 1000,
+        spawnIntervalSeconds: 100,
+        spawnRateGrowth: 1,
+        hpGrowth: 1,
+        firstThemedWave: 1,
+        themeCycle: ['influenza'],
+        themeShare: 1,
+      },
+    });
+
+  const withNeutrophil = (cfg: GameConfig, seed = 1) => {
+    const run = createRun(cfg, seed, neutrophilUnlocked);
+    placeImmuneCell(run, 0, 'neutrophil');
+    return run;
+  };
+
+  it('bursts on the nearest Pathogen in range, damaging it and every Pathogen within the splash radius of it', () => {
+    const run = withNeutrophil(arena({}));
+    advanceRun(run, 0.5); // one attack
+    const target = run.pathogens.reduce((a, b) => (distanceFromLymphNode(b) < distanceFromLymphNode(a) ? b : a));
+    const inSplash = run.pathogens.filter((p) => Math.hypot(p.x - target.x, p.y - target.y) <= 35);
+    const outside = run.pathogens.filter((p) => !inSplash.includes(p));
+    // The seed spreads the group wider than the splash: some Pathogens are in it besides the target, some are not.
+    expect(inSplash.length).toBeGreaterThan(1);
+    expect(outside.length).toBeGreaterThan(0);
+    expect(inSplash.map((p) => p.hp)).toEqual(inSplash.map(() => 90));
+    expect(outside.map((p) => p.hp)).toEqual(outside.map(() => 100));
+    expect(run.projectiles).toEqual([]);
+    expect(run.slots[0]!.immuneCell!.lastStrike).toMatchObject({ x: target.x, y: target.y, engulf: false });
+  });
+
+  /** One Pathogen at a time, heading for the Lymph Node at 5/s from 85 away (in range at once). */
+  const walking = { spawnGroup: { size: 1, spread: 0 }, speed: 5, hp: 1e9 };
+  /** Distance the single Pathogen moves while the Run advances by `seconds`. */
+  const travelled = (run: ReturnType<typeof createRun>, seconds: number) => {
+    const before = distanceFromLymphNode(run.pathogens[0]!);
+    advanceRun(run, seconds);
+    return before - distanceFromLymphNode(run.pathogens[0]!);
+  };
+
+  it('slows every Pathogen it hits by 40 % for 1.5 s', () => {
+    // One attack every 4 s: the first right after the spawn (t ≈ 0.03), the next at t ≈ 4.03.
+    const run = withNeutrophil(arena({ battlefieldRadius: 85, neutrophil: { attacksPerSecond: 0.25 }, influenza: walking }));
+    advanceRun(run, 0.5);
+    expect(run.pathogens[0]!.slow).toMatchObject({ strength: 0.4 });
+    expect(travelled(run, 0.5)).toBeCloseTo(0.5 * 5 * 0.6, 6);
+    advanceRun(run, 1); // t = 2: the slow ran out at t ≈ 1.53
+    expect(run.pathogens[0]!.slow).toBeNull();
+    expect(travelled(run, 0.5)).toBeCloseTo(0.5 * 5, 6);
+  });
+
+  it('does not stack the slow: a repeat hit only refreshes its duration', () => {
+    // An attack every second keeps the Pathogen slowed, always by 40 %.
+    const run = withNeutrophil(arena({ battlefieldRadius: 85, influenza: walking }));
+    advanceRun(run, 2.5);
+    expect(travelled(run, 2)).toBeCloseTo(2 * 5 * 0.6, 6);
+  });
+
+  it('applies the strongest slow; a weaker one does not replace it', () => {
+    // A Macrophage that slows by 20 % hits first, every second; the Neutrophil's 40 % slow replaces it
+    // and outlasts the Macrophage's repeat hit at t ≈ 1.03.
+    const cfg = arena({
+      battlefieldRadius: 85,
+      macrophage: { damage: 1, engulfThreshold: 0, attacksPerSecond: 1, range: 90, slow: { strength: 0.2, durationSeconds: 10 } },
+      neutrophil: { attacksPerSecond: 0.25 },
+      influenza: walking,
+    });
+    const run = createRun(cfg, 1, neutrophilUnlocked);
+    placeImmuneCell(run, 0, 'macrophage');
+    placeImmuneCell(run, 1, 'neutrophil');
+    advanceRun(run, 0.5);
+    expect(travelled(run, 1)).toBeCloseTo(1 * 5 * 0.6, 6);
+  });
+
+  it('levels up by the shared Level formula: damage and attack speed grow, range stays', () => {
+    // Level 10 (a milestone): 10 × (1 + 9 × 25 %) × 2 damage, 1 × (1 + 9 × 5 %) attacks/s.
+    expect(immuneCellLevelStats(config, 'neutrophil', 10)).toEqual({ damage: 65, damageMultiplier: 2, attacksPerSecond: 1.45, range: 80 });
+  });
+
+  it('kills by splash like any other kill: ATP reward, a destroyed Pathogen, and Candida-like splitting', () => {
+    // Three Pathogens on one spot, 10 HP each, each splitting in two: one burst destroys all three.
+    const run = withNeutrophil(
+      arena({
+        influenza: {
+          hp: 10,
+          spawnGroup: { size: 3, spread: 0 },
+          split: { pathogenTypeId: 'candidaSpore', count: 2, distance: 12 },
+        },
+      }),
+    );
+    advanceRun(run, 0.5);
+    expect(run.pathogensDestroyed).toBe(3);
+    expect(run.atp).toBe(100 + 3 * 3);
+    // The Pathogens split off are not hit by the burst that made them.
+    expect(run.pathogens.map((p) => [p.pathogenTypeId, p.hp === p.maxHp])).toEqual(
+      Array.from({ length: 6 }, () => ['candidaSpore', true]),
+    );
+  });
+
+});
+
+describe('Pathogen Types and themed Waves', () => {
+  /** Still Pathogens, a passive Lymph Node and 1 s spawn budget per Streptococcus, so spawns pile up to be counted. */
+  const stillPathogens = Object.fromEntries(
+    Object.entries(config.pathogenTypes).map(([id, type]) => [id, { ...type, speed: 0 }]),
+  ) as GameConfig['pathogenTypes'];
+  const themed = (waves: Partial<GameConfig['waves']>) =>
+    withConfig({
+      lymphNode: { ...passiveLymphNode, maxHp: 1e9 },
+      pathogenTypes: stillPathogens,
+      waves: { durationSeconds: 1000, spawnIntervalSeconds: 1, spawnRateGrowth: 1, hpGrowth: 1, ...waves },
+    });
+
+  /** Pathogens spawned while advancing the Run by `seconds`. */
+  const spawnedDuring = (run: ReturnType<typeof createRun>, seconds: number) => {
+    const known = new Set(run.pathogens.map((p) => p.id));
+    advanceRun(run, seconds);
+    return run.pathogens.filter((p) => !known.has(p.id));
+  };
+
+  it('spawns only Streptococcus before the first themed Wave, then cycles Influenza → Streptococcus → Candida', () => {
+    const cfg = themed({
+      durationSeconds: 10,
+      hpGrowth: 2,
+      firstThemedWave: 2,
+      themeCycle: ['influenza', 'streptococcus', 'candida'],
+      themeShare: 1,
+    });
+    const run = createRun(cfg, 1);
+    const typesAndHp = (pathogens: readonly { pathogenTypeId: string; maxHp: number }[]) =>
+      [...new Set(pathogens.map((p) => `${p.pathogenTypeId} ${p.maxHp}`))];
+
+    expect(typesAndHp(spawnedDuring(run, 9.9))).toEqual(['streptococcus 10']); // Wave 1
+    expect(typesAndHp(spawnedDuring(run, 10))).toEqual(['influenza 6']); // Wave 2: 3 HP × 2
+    expect(typesAndHp(spawnedDuring(run, 10))).toEqual(['streptococcus 40']); // Wave 3: 10 HP × 2²
+    expect(typesAndHp(spawnedDuring(run, 10))).toEqual(['candida 320']); // Wave 4: 40 HP × 2³
+    expect(typesAndHp(spawnedDuring(run, 10))).toEqual(['influenza 48']); // Wave 5: the cycle repeats
+  });
+
+  it('spawns Influenza in groups of 5 around one point of the battlefield edge, one group per 2 spawn intervals', () => {
+    const cfg = themed({ firstThemedWave: 1, themeCycle: ['influenza'], themeShare: 1 });
+    const { radius } = cfg.battlefield;
+    const { spread } = cfg.pathogenTypes.influenza.spawnGroup!;
+    const run = createRun(cfg, 4);
+
+    const group = spawnedDuring(run, 1.5);
+    expect(group).toHaveLength(5);
+    expect(group.every((p) => p.pathogenTypeId === 'influenza')).toBe(true);
+    for (const a of group) {
+      expect(Math.abs(distanceFromLymphNode(a) - radius)).toBeLessThanOrEqual(spread);
+      for (const b of group) expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeLessThanOrEqual(2 * spread);
+    }
+    expect(new Set(group.map((p) => `${p.x},${p.y}`)).size).toBe(5);
+
+    // A Streptococcus would spawn every second; an Influenza group weighs 2.
+    expect(spawnedDuring(run, 2)).toHaveLength(5);
+    expect(spawnedDuring(run, 4)).toHaveLength(10);
+  });
+
+  it('spawns a Candida only every 4 spawn intervals', () => {
+    const run = createRun(themed({ firstThemedWave: 1, themeCycle: ['candida'], themeShare: 1 }), 4);
+    expect(spawnedDuring(run, 20)).toHaveLength(5);
+    expect(run.pathogens.every((p) => p.pathogenTypeId === 'candida' && p.maxHp === 40)).toBe(true);
+  });
+
+  it('makes the main Pathogen Type about the theme share of the spawns and Streptococcus the rest', () => {
+    const run = createRun(themed({ firstThemedWave: 1, themeCycle: ['influenza'], themeShare: 0.7 }), 9);
+    const spawned = spawnedDuring(run, 400);
+    const influenzaGroups = spawned.filter((p) => p.pathogenTypeId === 'influenza').length / 5;
+    const streptococci = spawned.filter((p) => p.pathogenTypeId === 'streptococcus').length;
+    expect(Number.isInteger(influenzaGroups)).toBe(true);
+    const share = influenzaGroups / (influenzaGroups + streptococci);
+    expect(share).toBeGreaterThan(0.6);
+    expect(share).toBeLessThan(0.8);
+    // Spawn budget: 400 intervals ≈ 2 per Influenza group + 1 per Streptococcus.
+    expect(2 * influenzaGroups + streptococci).toBeGreaterThanOrEqual(398);
+    expect(2 * influenzaGroups + streptococci).toBeLessThanOrEqual(401);
+  });
+});
+
+describe('Candida', () => {
+  const macrophageOnly = { ...noAdaptations, macrophage: 1 };
+  /** One Candida every 10 s next to a Macrophage at the Lymph Node centre; nothing moves, the Lymph Node never attacks. */
+  const candidaArena = (macrophage: Partial<GameConfig['immuneCellTypes']['macrophage']>, waves: Partial<GameConfig['waves']> = {}) =>
+    withConfig({
+      startingAtp: 100,
+      battlefield: { radius: 60 },
+      slots: { count: 8, ringRadius: 0 },
+      lymphNode: { ...passiveLymphNode, atpGainMultiplier: 1, maxHp: 1e9 },
+      immuneCellTypes: {
+        macrophage: { ...config.immuneCellTypes.macrophage, placementCost: 0, range: 90, attacksPerSecond: 1, ...macrophage },
+      },
+      pathogenTypes: {
+        candida: { ...config.pathogenTypes.candida, speed: 0 },
+        candidaSpore: { ...config.pathogenTypes.candidaSpore, speed: 0 },
+      },
+      waves: {
+        durationSeconds: 1000,
+        spawnIntervalSeconds: 10,
+        spawnRateGrowth: 1,
+        hpGrowth: 1,
+        firstThemedWave: 1,
+        themeCycle: ['candida'],
+        themeShare: 1,
+        ...waves,
+      },
+    });
+
+  it('splits into 3 Candida Spores around it when destroyed; each pays its own ATP and counts as destroyed', () => {
+    const cfg = candidaArena({ damage: 50, engulfThreshold: 0 });
+    const run = createRun(cfg, 1, macrophageOnly);
+    placeImmuneCell(run, 0, 'macrophage');
+
+    advanceRun(run, 30.5); // the Candida spawns at t ≈ 30 and dies to one hit
+    expect(run.pathogensDestroyed).toBe(1);
+    expect(run.atp).toBe(105);
+    expect(run.pathogens).toHaveLength(3);
+    const centre = {
+      x: run.pathogens.reduce((sum, p) => sum + p.x, 0) / 3,
+      y: run.pathogens.reduce((sum, p) => sum + p.y, 0) / 3,
+    };
+    for (const spore of run.pathogens) {
+      expect(spore).toMatchObject({ pathogenTypeId: 'candidaSpore', hp: 6, maxHp: 6, inContact: false });
+      expect(Math.hypot(spore.x - centre.x, spore.y - centre.y)).toBeCloseTo(cfg.pathogenTypes.candida.split!.distance, 6);
+    }
+    expect(distanceFromLymphNode(centre)).toBeCloseTo(cfg.battlefield.radius, 6);
+
+    advanceRun(run, 3); // one Spore per attack
+    expect(run.pathogens).toEqual([]);
+    expect(run.pathogensDestroyed).toBe(4);
+    expect(run.atp).toBe(108);
+  });
+
+  it('splits when Engulfed too', () => {
+    // 40 HP, 15 damage: 25 HP after the first hit, at or below 90 %, so the second attack Engulfs.
+    const run = createRun(candidaArena({ damage: 15, engulfThreshold: 0.9 }), 1, macrophageOnly);
+    placeImmuneCell(run, 0, 'macrophage');
+    advanceRun(run, 31.5);
+    expect(run.slots[0]!.immuneCell!.lastStrike).toMatchObject({ engulf: true });
+    expect(run.pathogensDestroyed).toBe(1);
+    expect(run.atp).toBe(105);
+    expect(run.pathogens.map((p) => p.pathogenTypeId)).toEqual(['candidaSpore', 'candidaSpore', 'candidaSpore']);
+  });
+
+  it('gives Candida Spores the HP of the Wave their Candida spawned in', () => {
+    // The Candida spawns at t ≈ 30 in Wave 1 (31 s long) and is destroyed in Wave 2, once a Macrophage is placed.
+    const run = createRun(candidaArena({ damage: 50, engulfThreshold: 0 }, { durationSeconds: 31, hpGrowth: 2 }), 1, macrophageOnly);
+    advanceRun(run, 32);
+    expect(run.wave).toBe(2);
+    expect(run.pathogens.map((p) => [p.pathogenTypeId, p.maxHp])).toEqual([['candida', 40]]);
+    placeImmuneCell(run, 0, 'macrophage');
+    advanceRun(run, 0.5);
+    expect(run.pathogens.map((p) => [p.pathogenTypeId, p.maxHp])).toEqual([
+      ['candidaSpore', 6],
+      ['candidaSpore', 6],
+      ['candidaSpore', 6],
+    ]);
+  });
+});
+
+describe('B Cell', () => {
+  const bCellUnlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, lymphVessel: 2 };
+  /**
+   * All Slots at the Lymph Node centre, a passive Lymph Node and still
+   * Streptococci 100 away, one every `spawnIntervalSeconds`, so only the Immune Cells act.
+   */
+  const arena = (overrides: {
+    bCell?: Partial<GameConfig['immuneCellTypes']['bCell']>;
+    macrophage?: Partial<GameConfig['immuneCellTypes']['macrophage']>;
+    neutrophil?: Partial<GameConfig['immuneCellTypes']['neutrophil']>;
+    lymphNode?: Partial<GameConfig['lymphNode']>;
+    pathogen?: Partial<GameConfig['pathogenTypes']['streptococcus']>;
+    spawnIntervalSeconds?: number;
+  }) =>
+    withConfig({
+      startingAtp: 100,
+      battlefield: { radius: 100 },
+      slots: { count: 8, ringRadius: 0 },
+      lymphNode: { ...passiveLymphNode, radius: 40, atpGainMultiplier: 1, maxHp: 1e9, ...overrides.lymphNode },
+      immuneCellTypes: {
+        macrophage: { ...config.immuneCellTypes.macrophage, placementCost: 0, engulfThreshold: 0, range: 0, ...overrides.macrophage },
+        neutrophil: { ...config.immuneCellTypes.neutrophil, placementCost: 0, range: 0, ...overrides.neutrophil },
+        bCell: {
+          damageType: 'targeted',
+          placementCost: 0,
+          damage: 5,
+          attacksPerSecond: 0.25,
+          range: 170,
+          projectileSpeed: 100,
+          opsonization: { strength: 0.3, durationSeconds: 4 },
+          ...overrides.bCell,
+        },
+      },
+      pathogenTypes: {
+        streptococcus: { radius: 10, hp: 100, speed: 0, contactDamagePerSecond: 0, atpReward: 3, spawnWeight: 1, ...overrides.pathogen },
+      },
+      waves: {
+        durationSeconds: 1000,
+        spawnIntervalSeconds: overrides.spawnIntervalSeconds ?? 100,
+        spawnRateGrowth: 1,
+        hpGrowth: 1,
+        firstThemedWave: 1000,
+      },
+    });
+
+  const withBCell = (cfg: GameConfig) => {
+    const run = createRun(cfg, 1, bCellUnlocked);
+    placeImmuneCell(run, 0, 'bCell');
+    return run;
+  };
+
+  it('fires antibodies: homing projectiles that deal its Targeted damage when they arrive', () => {
+    // The Pathogen spawns 100 away in the first step; the antibody, fired (and moving) from the second, flies at 100/s.
+    const run = withBCell(arena({}));
+    advanceRun(run, 0.5);
+    expect(run.pathogens[0]!.hp).toBe(100);
+    expect(run.projectiles).toHaveLength(1);
+    expect(run.projectiles[0]).toMatchObject({ targetId: run.pathogens[0]!.id, damage: 5, damageType: 'targeted' });
+    expect(distanceFromLymphNode(run.projectiles[0]!)).toBeCloseTo(100 * (0.5 - config.simStepSeconds), 6);
+
+    advanceRun(run, 1);
+    expect(run.pathogens[0]!.hp).toBe(95);
+    expect(run.projectiles).toEqual([]);
+  });
+
+  it('Opsonizes the Pathogen its antibody hits for 4 s', () => {
+    // One attack every 10 s: the antibody lands at t ≈ 1.03, Opsonization runs out at t ≈ 5.03.
+    const run = withBCell(arena({ bCell: { attacksPerSecond: 0.1 } }));
+    advanceRun(run, 0.5);
+    expect(run.pathogens[0]!.opsonization).toBeNull();
+    advanceRun(run, 1);
+    expect(run.pathogens[0]!.opsonization).toMatchObject({ strength: 0.3 });
+    advanceRun(run, 3.4); // t = 4.9
+    expect(run.pathogens[0]!.opsonization).not.toBeNull();
+    advanceRun(run, 0.2); // t = 5.1
+    expect(run.pathogens[0]!.opsonization).toBeNull();
+  });
+
+  it('an Opsonized Pathogen takes 30 % more damage from the antibodies too, but not from the hit that Opsonizes it', () => {
+    // Antibodies fired every 2 s land at t ≈ 1.03 (5 damage, Opsonizes) and t ≈ 3.03 (5 × 1.3, refreshes).
+    const run = withBCell(arena({ bCell: { attacksPerSecond: 0.5 } }));
+    advanceRun(run, 1.5);
+    expect(run.pathogens[0]!.hp).toBe(95);
+    advanceRun(run, 2);
+    expect(run.pathogens[0]!.hp).toBeCloseTo(88.5, 9);
+  });
+
+  it('levels up by the shared Level formula; Opsonization does not grow with Level', () => {
+    // Level 10 (a milestone): 5 × (1 + 9 × 25 %) × 2 damage, 1.25 × (1 + 9 × 5 %) attacks/s.
+    expect(immuneCellLevelStats(config, 'bCell', 10)).toMatchObject({ damage: 32.5, damageMultiplier: 2, range: 170 });
+    expect(immuneCellLevelStats(config, 'bCell', 10).attacksPerSecond).toBeCloseTo(1.8125, 9);
+    const run = withBCell(arena({ bCell: { attacksPerSecond: 0.1 } }));
+    for (let i = 0; i < 4; i++) purchaseImmuneCellLevel(run, 0);
+    expect(run.slots[0]!.immuneCell!.level).toBe(5);
+    advanceRun(run, 1.5);
+    expect(run.pathogens[0]!.opsonization).toMatchObject({ strength: 0.3 });
+    expect(run.pathogens[0]!.opsonization!.secondsLeft).toBeGreaterThan(3.5);
+    expect(run.pathogens[0]!.opsonization!.secondsLeft).toBeLessThanOrEqual(4);
+  });
+
+  it('aims at the nearest Pathogen in range not yet Opsonized; with all of them Opsonized, at the nearest', () => {
+    // Three Pathogens on one spot (ties go to the earliest spawned); fast antibodies land within 0.1 s.
+    const run = withBCell(arena({ bCell: { attacksPerSecond: 1, projectileSpeed: 1000 }, pathogen: { spawnGroup: { size: 3, spread: 0 } } }));
+    advanceRun(run, 0.05); // the first antibody is on its way
+    const [first, second, third] = run.pathogens;
+    const targets: number[] = [run.projectiles[0]!.targetId];
+    for (let i = 0; i < 3; i++) {
+      advanceRun(run, 1);
+      targets.push(run.projectiles[0]!.targetId);
+    }
+    expect(targets).toEqual([first!.id, second!.id, third!.id, first!.id]);
+  });
+
+  it('leaves a Pathogen that an antibody is already flying at to the next shot', () => {
+    // Two B Cells fire in the same step at two Pathogens on one spot: one antibody each.
+    const run = createRun(arena({ pathogen: { spawnGroup: { size: 2, spread: 0 } } }), 1, bCellUnlocked);
+    placeImmuneCell(run, 0, 'bCell');
+    placeImmuneCell(run, 1, 'bCell');
+    advanceRun(run, 0.5);
+    expect(run.projectiles.map((p) => p.targetId)).toEqual(run.pathogens.map((p) => p.id));
+  });
+
+  it("an Opsonized Pathogen takes 30 % more from the Lymph Node's Neutral projectiles", () => {
+    // Lymph Node: 10 damage every 2 s, landing at t ≈ 0.23 and t ≈ 2.23; the antibody lands at t ≈ 1.03.
+    const run = withBCell(arena({ bCell: { attacksPerSecond: 0.1 }, lymphNode: { range: 200, damage: 10, attacksPerSecond: 0.5 } }));
+    advanceRun(run, 2.5);
+    expect(run.pathogens[0]!.hp).toBeCloseTo(100 - 10 - 5 - 13, 9);
+  });
+
+  it("an Opsonized Pathogen takes 30 % more from a Macrophage's strikes", () => {
+    // Macrophage: 10 damage every 2 s, at t ≈ 0.03 and t ≈ 2.03; the antibody lands at t ≈ 1.03.
+    const run = createRun(arena({ bCell: { attacksPerSecond: 0.1 }, macrophage: { damage: 10, attacksPerSecond: 0.5, range: 170 } }), 1, bCellUnlocked);
+    placeImmuneCell(run, 0, 'bCell');
+    placeImmuneCell(run, 1, 'macrophage');
+    advanceRun(run, 2.5);
+    expect(run.pathogens[0]!.hp).toBeCloseTo(100 - 10 - 5 - 13, 9);
+  });
+
+  it("an Opsonized Pathogen takes 30 % more from a Neutrophil's burst, splash included", () => {
+    // Two Pathogens on one spot. Antibodies (one per second) Opsonize both by t ≈ 2.03; the Neutrophil
+    // bursts on the first at t ≈ 0.03 and t ≈ 2.53 (10 damage), its splash hitting the second.
+    const cfg = arena({
+      bCell: { attacksPerSecond: 1 },
+      neutrophil: { damage: 10, attacksPerSecond: 0.4, range: 170, slow: { strength: 0, durationSeconds: 0 } },
+      pathogen: { spawnGroup: { size: 2, spread: 0 } },
+    });
+    const run = createRun(cfg, 1, bCellUnlocked);
+    placeImmuneCell(run, 0, 'bCell');
+    placeImmuneCell(run, 1, 'neutrophil');
+    advanceRun(run, 2.9);
+    expect(run.pathogens.map((p) => p.opsonization !== null)).toEqual([true, true]);
+    for (const pathogen of run.pathogens) expect(pathogen.hp).toBeCloseTo(100 - 5 - 10 - 13, 9);
+  });
+
+  it('Engulf counts Opsonization when asking whether the hit alone would destroy the Pathogen', () => {
+    // 40 HP; a Macrophage strike of 16 every 2.5 s with Engulf at 60 % (24 HP): 24 HP after the first strike.
+    // Opsonized by an antibody (24 → 19), the second strike deals 20.8: a normal kill instead of an Engulf.
+    const cfg = arena({
+      bCell: { attacksPerSecond: 0.1 },
+      macrophage: { damage: 16, attacksPerSecond: 0.4, range: 170, engulfThreshold: 0.6, digestionSeconds: 1 },
+      pathogen: { hp: 40 },
+    });
+    const withoutBCell = createRun(cfg, 1, bCellUnlocked);
+    placeImmuneCell(withoutBCell, 1, 'macrophage');
+    advanceRun(withoutBCell, 3);
+    expect(withoutBCell.slots[1]!.immuneCell!.lastStrike).toMatchObject({ engulf: true });
+
+    const run = createRun(cfg, 1, bCellUnlocked);
+    placeImmuneCell(run, 0, 'bCell');
+    placeImmuneCell(run, 1, 'macrophage');
+    advanceRun(run, 3);
+    expect(run.pathogensDestroyed).toBe(1);
+    expect(run.slots[1]!.immuneCell!.lastStrike).toMatchObject({ engulf: false });
+    expect(run.slots[1]!.immuneCell!.digestionSeconds).toBe(0);
   });
 });

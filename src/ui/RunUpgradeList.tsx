@@ -1,19 +1,44 @@
-import { runUpgradeIds } from '../data/config';
+import { runUpgradeIds, type RunUpgradeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import { runUpgradeStat } from '../sim';
+import { CollapsibleSection } from './CollapsibleSection';
+import { affordableRunUpgradeCount } from './runUpgradeView';
 
-/** Attack speed shows two decimals, so its small per-Level gains stay visible. */
-const attackSpeedFormat: FormatStatOptions = { smallValueDecimals: 2 };
+/**
+ * Attack speed and the ATP Gain multiplier show two decimals, so their small
+ * gains (×1.1 → ×1.21 with Efficient Metabolism) stay visible.
+ */
+const twoDecimals: FormatStatOptions = { smallValueDecimals: 2 };
+const statFormat: Partial<Record<RunUpgradeId, FormatStatOptions>> = { attackSpeed: twoDecimals, atpGain: twoDecimals };
 
-export function RunUpgradeList({ controller, disabled }: { controller: GameController; disabled: boolean }) {
+/** Run Upgrades of the Lymph Node; the heading collapses the section (a saved UI preference). */
+export function RunUpgradeList({
+  controller,
+  disabled,
+  collapsed,
+  onCollapsedChange,
+}: {
+  controller: GameController;
+  disabled: boolean;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
+}) {
   const run = controller.run;
   const language = getLanguage();
   const ended = disabled || run.runEnd !== null;
 
   return (
-    <section class="run-upgrades">
-      <h2>{t('runUpgrades.title')}</h2>
+    <CollapsibleSection
+      id="run-upgrades"
+      class="run-upgrades"
+      title={t('runUpgrades.title')}
+      summary={t('runUpgrades.affordableSummary', {
+        affordable: formatNumber(ended ? 0 : affordableRunUpgradeCount(run), language),
+      })}
+      collapsed={collapsed}
+      onCollapsedChange={onCollapsedChange}
+    >
       <ul>
         {runUpgradeIds.map((id) => {
           const upgrade = run.runUpgrades[id];
@@ -32,7 +57,7 @@ export function RunUpgradeList({ controller, disabled }: { controller: GameContr
                 <span class="run-upgrade-level">{t('runUpgrades.level', { level: upgrade.level })}</span>
                 <span class="run-upgrade-value">
                   {t(`runUpgrades.values.${id}`, {
-                    value: formatStat(value, language, id === 'attackSpeed' ? attackSpeedFormat : undefined),
+                    value: formatStat(value, language, statFormat[id]),
                   })}
                 </span>
                 <span class="run-upgrade-cost">
@@ -43,6 +68,6 @@ export function RunUpgradeList({ controller, disabled }: { controller: GameContr
           );
         })}
       </ul>
-    </section>
+    </CollapsibleSection>
   );
 }

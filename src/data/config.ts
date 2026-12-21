@@ -12,12 +12,15 @@
 
 import type { DamageType } from '../sim/damage';
 
-export type PathogenTypeId = 'streptococcus';
+/** Pathogen Types (GLOSSARY: Pathogen Type). Candida Spores only come from destroyed Candida. */
+export type PathogenTypeId = 'streptococcus' | 'influenza' | 'candida' | 'candidaSpore';
+
+export const pathogenTypeIds: readonly PathogenTypeId[] = ['streptococcus', 'influenza', 'candida', 'candidaSpore'];
 
 /** Immune Cell Types (GLOSSARY: Immune Cell Type). */
-export type ImmuneCellTypeId = 'macrophage';
+export type ImmuneCellTypeId = 'macrophage' | 'neutrophil' | 'bCell';
 
-export const immuneCellTypeIds: readonly ImmuneCellTypeId[] = ['macrophage'];
+export const immuneCellTypeIds: readonly ImmuneCellTypeId[] = ['macrophage', 'neutrophil', 'bCell'];
 
 export type RunUpgradeId =
   | 'damage'
@@ -39,6 +42,8 @@ export const runUpgradeIds: readonly RunUpgradeId[] = [
 /** Adaptations in the Memory Tree (GLOSSARY: Adaptation). */
 export type AdaptationId =
   | 'macrophage'
+  | 'neutrophil'
+  | 'bCell'
   | 'lymphVessel'
   | 'strongerLymphNode'
   | 'resilience'
@@ -52,6 +57,8 @@ export type AdaptationId =
 /** Display order of Adaptations within their Memory Tree branch. */
 export const adaptationIds: readonly AdaptationId[] = [
   'macrophage',
+  'neutrophil',
+  'bCell',
   'lymphVessel',
   'strongerLymphNode',
   'resilience',
@@ -110,11 +117,41 @@ export interface ImmuneCellTypeConfig {
   /**
    * Engulf: an attack on a Pathogen at or below this fraction of its max HP
    * destroys it outright, unless the normal hit would destroy it anyway
-   * (then it is a normal kill, without Digestion). 0 = this Immune Cell Type never Engulfs.
+   * (then it is a normal kill, without Digestion). 0 or absent = this Immune Cell Type never Engulfs.
    */
-  readonly engulfThreshold: number;
+  readonly engulfThreshold?: number;
   /** Digestion after an Engulf: seconds without attacking. */
-  readonly digestionSeconds: number;
+  readonly digestionSeconds?: number;
+  /**
+   * Splash (the Neutrophil's oxidative burst): an attack also hits every
+   * Pathogen within this distance of the target's centre. Does not grow with Level.
+   */
+  readonly splashRadius?: number;
+  /** Every Pathogen an attack hits is slowed. Does not grow with Level. */
+  readonly slow?: SlowConfig;
+  /**
+   * With a projectile speed, attacks are homing projectiles (like the Lymph
+   * Node's) instead of direct strikes; the hit lands when the projectile arrives.
+   */
+  readonly projectileSpeed?: number;
+  /**
+   * Every Pathogen an attack hits is Opsonized (the B Cell's antibodies), and
+   * the Immune Cell prefers targets not yet Opsonized. Does not grow with Level.
+   */
+  readonly opsonization?: OpsonizationConfig;
+}
+
+export interface SlowConfig {
+  /** Fraction of movement speed taken away (0.4 = 40 % slower). */
+  readonly strength: number;
+  readonly durationSeconds: number;
+}
+
+/** GLOSSARY: Opsonization. An Opsonized Pathogen takes more damage from every source. */
+export interface OpsonizationConfig {
+  /** Fraction of extra damage taken (0.3 = +30 %). */
+  readonly strength: number;
+  readonly durationSeconds: number;
 }
 
 /** One formula for the Levels of every Immune Cell Type (GLOSSARY: Level). */
@@ -143,13 +180,41 @@ export interface PathogenTypeConfig {
   /** Damage per second dealt to the Lymph Node while in contact. */
   readonly contactDamagePerSecond: number;
   readonly atpReward: number;
+  /**
+   * Spawn budget one spawn (a whole group) uses, counted in Streptococcus
+   * spawns: the Wave spawn schedule yields one unit per spawn interval.
+   */
+  readonly spawnWeight: number;
+  /** Pathogens per spawn, appearing together around one point of the battlefield edge. */
+  readonly spawnGroup?: SpawnGroupConfig;
+  /** On destruction (by any means), the Pathogen splits into Pathogens of another Pathogen Type. */
+  readonly split?: SplitConfig;
+}
+
+export interface SpawnGroupConfig {
+  readonly size: number;
+  /** Each member spawns within this distance of the group's point on the battlefield edge. */
+  readonly spread: number;
+}
+
+export interface SplitConfig {
+  readonly pathogenTypeId: PathogenTypeId;
+  readonly count: number;
+  /** The new Pathogens appear evenly around the destroyed one, this far from its centre. */
+  readonly distance: number;
 }
 
 export interface WaveConfig {
   /** A new Wave starts every this many seconds, regardless of remaining Pathogens. */
   readonly durationSeconds: number;
-  /** Pathogen Type spawned in every Wave (M1 has only one). */
-  readonly pathogenTypeId: PathogenTypeId;
+  /** Pathogen Type of every Wave before `firstThemedWave`, and the rest of each themed Wave. */
+  readonly basePathogenTypeId: PathogenTypeId;
+  /** From this Wave on, Waves take their main Pathogen Type from `themeCycle`. */
+  readonly firstThemedWave: number;
+  /** Main Pathogen Types of consecutive Waves from `firstThemedWave`, repeating. */
+  readonly themeCycle: readonly PathogenTypeId[];
+  /** Share of spawns (a group counts once) that are the Wave's main Pathogen Type; the rest are the base type. */
+  readonly themeShare: number;
   /** Seconds between spawns in Wave 1. */
   readonly spawnIntervalSeconds: number;
   /** Spawn rate multiplier per Wave: rate(w) = rate(1) × spawnRateGrowth^(w−1). */
@@ -184,6 +249,7 @@ export interface AdaptationConfig {
    * reduction for Cheaper Synthesis (cost × (1 − effect)^level), extra
    * game speed steps for Acceleration, or unlocked Slots for Macrophage
    * (which also unlocks the Macrophage Immune Cell Type) and Lymph Vessel.
+   * Unused for Neutrophil and B Cell, which only unlock their Immune Cell Type.
    */
   readonly effectPerLevel: number;
   /** Highest purchasable level (`Infinity` for no cap). */
@@ -248,6 +314,27 @@ export const config: GameConfig = {
       engulfThreshold: 0.5,
       digestionSeconds: 1,
     },
+    // M2b (DESIGN.md "Rozhodnutí M2b"): an oxidative burst that hits a small area and slows.
+    neutrophil: {
+      damageType: 'chemical',
+      placementCost: 30,
+      damage: 10,
+      attacksPerSecond: 1,
+      range: 80,
+      splashRadius: 35,
+      slow: { strength: 0.4, durationSeconds: 1.5 },
+    },
+    // M2b: long-range antibodies that Opsonize, so every source deals more damage.
+    bCell: {
+      damageType: 'targeted',
+      placementCost: 35,
+      damage: 5,
+      attacksPerSecond: 1.25,
+      range: 170,
+      projectileSpeed: 400,
+      // Balanced up from +30 % (DESIGN.md "Rozhodnutí M2b").
+      opsonization: { strength: 0.75, durationSeconds: 4 },
+    },
   },
   immuneCellLevels: {
     baseCost: 10,
@@ -265,11 +352,44 @@ export const config: GameConfig = {
       speed: 40,
       contactDamagePerSecond: 1.5,
       atpReward: 2,
+      spawnWeight: 1,
+    },
+    // M2b (DESIGN.md "Rozhodnutí M2b"): a swarm of small, fast, fragile Pathogens.
+    influenza: {
+      radius: 6,
+      hp: 3,
+      speed: 65,
+      contactDamagePerSecond: 0.5,
+      atpReward: 1,
+      spawnWeight: 2,
+      spawnGroup: { size: 5, spread: 18 },
+    },
+    // M2b: slow and tough; splits into Candida Spores when destroyed.
+    candida: {
+      radius: 16,
+      hp: 40,
+      speed: 22,
+      contactDamagePerSecond: 3,
+      atpReward: 5,
+      spawnWeight: 4,
+      split: { pathogenTypeId: 'candidaSpore', count: 3, distance: 12 },
+    },
+    // Only from destroyed Candida, never spawned by a Wave (its spawn weight is unused).
+    candidaSpore: {
+      radius: 5,
+      hp: 6,
+      speed: 50,
+      contactDamagePerSecond: 0.5,
+      atpReward: 1,
+      spawnWeight: 1,
     },
   },
   waves: {
     durationSeconds: 25,
-    pathogenTypeId: 'streptococcus',
+    basePathogenTypeId: 'streptococcus',
+    firstThemedWave: 6,
+    themeCycle: ['influenza', 'streptococcus', 'candida'],
+    themeShare: 0.7,
     spawnIntervalSeconds: 2.5,
     spawnRateGrowth: 1.15,
     hpGrowth: 1.25,
@@ -288,6 +408,10 @@ export const config: GameConfig = {
   },
   adaptations: {
     macrophage: { branch: 'innate', baseCost: 12, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    // Unlocks the Neutrophil Immune Cell Type only, no Slot (effectPerLevel is unused).
+    neutrophil: { branch: 'innate', requires: 'macrophage', baseCost: 60, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    // Unlocks the B Cell Immune Cell Type only, no Slot (effectPerLevel is unused).
+    bCell: { branch: 'adaptive', requires: 'macrophage', baseCost: 90, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     // Up to 7 more Slots: with the Macrophage's first Slot, all 8.
     lymphVessel: { branch: 'body', requires: 'macrophage', baseCost: 15, costGrowth: 1.5, effectPerLevel: 1, maxLevel: 7 },
     // Percentage Adaptations: × 1.25 per level, compounding, on (base + Run Upgrades).

@@ -80,6 +80,7 @@ export class GameController {
   private currentRunEndRecord: RunEndRecord | null = null;
   private currentSelectedSlotIndex: number | null = null;
   private currentSlotMenuSlotIndex: number | null = null;
+  private currentPreviewedImmuneCellTypeId: ImmuneCellTypeId | null = null;
   private readonly onProgressChange: (progress: MetaProgress) => void;
 
   constructor(options: GameControllerOptions) {
@@ -118,6 +119,38 @@ export class GameController {
   /** The Slot whose menu is open on the battlefield (placement, quick Level up), or null. */
   get slotMenuSlotIndex(): number | null {
     return this.currentSlotMenuSlotIndex;
+  }
+
+  /** The Immune Cell Type the player is hovering or focusing in the open Slot menu, or null. */
+  get previewedImmuneCellTypeId(): ImmuneCellTypeId | null {
+    return this.currentPreviewedImmuneCellTypeId;
+  }
+
+  /**
+   * Previews an Immune Cell Type's range while its option in the open Slot menu
+   * is hovered or focused (null ends the preview). Ignored without an open menu;
+   * the preview ends when the menu closes or moves to another Slot. The
+   * renderer reads it every frame, so UI listeners are not notified.
+   */
+  previewImmuneCellType(immuneCellTypeId: ImmuneCellTypeId | null): void {
+    if (this.currentSlotMenuSlotIndex === null) return;
+    this.currentPreviewedImmuneCellTypeId = immuneCellTypeId;
+  }
+
+  /**
+   * Range to show around a Slot on the battlefield (0 = none): its Immune
+   * Cell's range; for an empty Slot, the range of the Immune Cell Type previewed
+   * in its open Slot menu, else of the only unlocked Immune Cell Type. With
+   * several unlocked and none previewed nothing is shown, as any single range would be a guess.
+   */
+  slotRangePreview(slotIndex: number): number {
+    const slot = this.currentRun.slots[slotIndex];
+    if (!slot) return 0;
+    if (slot.immuneCell) return slot.immuneCell.range;
+    const previewed = slotIndex === this.currentSlotMenuSlotIndex ? this.currentPreviewedImmuneCellTypeId : null;
+    const types = this.currentRun.unlockedImmuneCellTypes;
+    const immuneCellTypeId = previewed ?? (types.length === 1 ? types[0]! : null);
+    return immuneCellTypeId ? this.config.immuneCellTypes[immuneCellTypeId].range : 0;
   }
 
   get speed(): GameSpeed {
@@ -204,7 +237,7 @@ export class GameController {
     if (slotIndex !== null && !this.currentRun.slots[slotIndex]?.unlocked) return;
     if (this.currentSelectedSlotIndex === slotIndex) return;
     this.currentSelectedSlotIndex = slotIndex;
-    if (this.currentSlotMenuSlotIndex !== slotIndex) this.currentSlotMenuSlotIndex = null;
+    if (this.currentSlotMenuSlotIndex !== slotIndex) this.setSlotMenuSlotIndex(null);
     this.notify();
   }
 
@@ -216,7 +249,7 @@ export class GameController {
     if (!this.currentRun.slots[slotIndex]?.unlocked) return;
     const open = this.currentSlotMenuSlotIndex === slotIndex;
     this.currentSelectedSlotIndex = open ? null : slotIndex;
-    this.currentSlotMenuSlotIndex = open ? null : slotIndex;
+    this.setSlotMenuSlotIndex(open ? null : slotIndex);
     this.notify();
   }
 
@@ -224,14 +257,14 @@ export class GameController {
   tapBattlefield(): void {
     if (this.currentSelectedSlotIndex === null && this.currentSlotMenuSlotIndex === null) return;
     this.currentSelectedSlotIndex = null;
-    this.currentSlotMenuSlotIndex = null;
+    this.setSlotMenuSlotIndex(null);
     this.notify();
   }
 
   /** Closes the Slot menu; the Slot stays selected. */
   closeSlotMenu(): void {
     if (this.currentSlotMenuSlotIndex === null) return;
-    this.currentSlotMenuSlotIndex = null;
+    this.setSlotMenuSlotIndex(null);
     this.notify();
   }
 
@@ -256,7 +289,7 @@ export class GameController {
     this.currentRun = this.createRun();
     this.currentRunEndRecord = null;
     this.currentSelectedSlotIndex = null;
-    this.currentSlotMenuSlotIndex = null;
+    this.setSlotMenuSlotIndex(null);
     this.isPaused = false;
     this.notify();
   }
@@ -275,6 +308,12 @@ export class GameController {
 
   private createRun(): Run {
     return createRun(this.config, this.nextSeed(), this.currentProgress.adaptations);
+  }
+
+  /** Opens, moves or closes (null) the Slot menu; a range preview belongs to the menu, so it ends with it. */
+  private setSlotMenuSlotIndex(slotIndex: number | null): void {
+    if (this.currentSlotMenuSlotIndex !== slotIndex) this.currentPreviewedImmuneCellTypeId = null;
+    this.currentSlotMenuSlotIndex = slotIndex;
   }
 
   private recordRunEnd(): void {

@@ -29,8 +29,8 @@ render(
     controller={controller}
     initialScreen={returning ? 'memoryTree' : 'run'}
     onLanguageChange={(language) => save.update({ language })}
-    initialImmuneCellsCollapsed={save.data.immuneCellsCollapsed}
-    onImmuneCellsCollapsedChange={(immuneCellsCollapsed) => save.update({ immuneCellsCollapsed })}
+    initialCollapsedPanelSections={save.data.collapsedPanelSections}
+    onCollapsedPanelSectionsChange={(collapsedPanelSections) => save.update({ collapsedPanelSections })}
   />,
   root,
 );

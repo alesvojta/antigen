@@ -240,7 +240,7 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.immune-cells h2:has(.section-toggle[aria-expanded='false']) {
+.collapsible-section h2:has(.section-toggle[aria-expanded='false']) {
   margin-bottom: 0;
 }
 

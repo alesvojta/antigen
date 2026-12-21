@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'preact/hooks';
+import type { ImmuneCellTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { battlefieldToScreen, SLOT_HIT_RADIUS, type BattlefieldTransform } from '../render/geometry';
@@ -12,7 +13,8 @@ const MENU_GAP_PX = 6;
  * Small menu next to a Slot tapped on the battlefield, as an HTML overlay over
  * the canvas (accessible and translatable): place an unlocked Immune Cell Type
  * into an empty Slot with one click, or buy the next Level of the Immune Cell
- * in it. Escape or a click elsewhere closes it.
+ * in it. Hovering or focusing a placement option previews that Immune Cell
+ * Type's range on the battlefield. Escape or a click elsewhere closes it.
  */
 export function SlotMenu({
   controller,
@@ -59,6 +61,10 @@ export function SlotMenu({
   const style = { left: `${anchor.x + (toRight ? offset : -offset)}px`, top: `${anchor.y}px` };
   const { immuneCell } = slot;
   const title = t('immuneCells.slot', { number: slot.index + 1 });
+  // Leaving one option may follow entering the next; only end the preview this option started.
+  const endPreview = (immuneCellTypeId: ImmuneCellTypeId) => {
+    if (controller.previewedImmuneCellTypeId === immuneCellTypeId) controller.previewImmuneCellType(null);
+  };
 
   return (
     <div
@@ -92,6 +98,10 @@ export function SlotMenu({
               type="button"
               class="slot-action"
               disabled={run.atp < cost}
+              onPointerEnter={() => controller.previewImmuneCellType(immuneCellTypeId)}
+              onPointerLeave={() => endPreview(immuneCellTypeId)}
+              onFocus={() => controller.previewImmuneCellType(immuneCellTypeId)}
+              onBlur={() => endPreview(immuneCellTypeId)}
               onClick={() => {
                 if (controller.placeImmuneCell(slot.index, immuneCellTypeId).ok) controller.closeSlotMenu();
               }}

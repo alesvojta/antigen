@@ -8,7 +8,7 @@ import {
   spendMemoryGreedily,
   type Strategy,
 } from './headless';
-import { adaptationCost, memoryPayout, newMetaProgress, noAdaptations } from './metaProgress';
+import { adaptationCost, memoryPayout, newMetaProgress, noAdaptations, runModifiers } from './metaProgress';
 
 const noPurchases: Strategy = { decisionIntervalSeconds: 1, decide: () => {} };
 
@@ -91,6 +91,33 @@ describe('spending Memory greedily on Adaptations with requirements', () => {
   });
 });
 
+describe('spending Memory greedily on Immune Cell Type unlocks', () => {
+  it('buys an affordable Immune Cell Type unlock before cheaper Adaptations, then the cheapest', () => {
+    const progress = { ...newMetaProgress(), memory: 80, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 2 } };
+    const { bought } = spendMemoryGreedily(config, progress);
+    // Neutrophil (60) first, although Stronger Lymph Node and Resilience cost 8; then those two.
+    expect(bought).toEqual(['neutrophil', 'strongerLymphNode', 'resilience']);
+  });
+
+  it('buys B Cell first too, once its 90 Memory are affordable and a 4th Slot would hold it', () => {
+    const progress = { ...newMetaProgress(), memory: 95, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 3, neutrophil: 1 } };
+    const { bought } = spendMemoryGreedily(config, progress);
+    expect(bought[0]).toBe('bCell');
+  });
+
+  it('does not buy B Cell while only 3 Slots are unlocked, since no Slot would hold it', () => {
+    const progress = { ...newMetaProgress(), memory: 95, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 2, neutrophil: 1 } };
+    const { bought } = spendMemoryGreedily(config, progress);
+    expect(bought).not.toContain('bCell');
+    expect(bought.length).toBeGreaterThan(0); // the Memory goes to other Adaptations instead
+  });
+
+  it('buys Macrophage, the unlock that brings its own first Slot, with no Slots unlocked', () => {
+    const { bought } = spendMemoryGreedily(config, { ...newMetaProgress(), memory: config.adaptations.macrophage.baseCost });
+    expect(bought).toEqual(['macrophage']);
+  });
+});
+
 describe('greedy strategy with Immune Cells', () => {
   const unlocked = { ...noAdaptations, macrophage: 1, lymphVessel: 2 };
 
@@ -102,6 +129,41 @@ describe('greedy strategy with Immune Cells', () => {
     expect(run.slots[1]!.immuneCell).toBeNull();
     expect(Object.values(run.runUpgrades).every((u) => u.level === 0)).toBe(true);
     expect(run.atp).toBe(4); // too little for another Macrophage, and nothing else is bought while a Slot is empty
+  });
+
+  const placedTypes = (adaptations: typeof noAdaptations) => {
+    const run = createRun({ ...config, startingAtp: 10_000 }, 1, adaptations);
+    greedy.decide(run);
+    return run.slots.filter((s) => s.unlocked).map((s) => s.immuneCell?.immuneCellTypeId);
+  };
+  const eightSlots = { ...noAdaptations, macrophage: 1, lymphVessel: 7 };
+
+  it('with only Macrophage unlocked, places a Macrophage in every Slot', () => {
+    expect(placedTypes(eightSlots)).toEqual(Array(8).fill('macrophage'));
+  });
+
+  it('with Neutrophil unlocked, places Macrophage, Neutrophil, Neutrophil, then alternates', () => {
+    expect(placedTypes({ ...eightSlots, neutrophil: 1 })).toEqual([
+      'macrophage', 'neutrophil', 'neutrophil', 'macrophage', 'neutrophil', 'macrophage', 'neutrophil', 'macrophage',
+    ]);
+  });
+
+  it('places B Cell no earlier than the 4th Slot, then cycles Macrophage, Neutrophil, B Cell', () => {
+    expect(placedTypes({ ...eightSlots, neutrophil: 1, bCell: 1 })).toEqual([
+      'macrophage', 'neutrophil', 'neutrophil', 'bCell', 'macrophage', 'neutrophil', 'bCell', 'macrophage',
+    ]);
+  });
+
+  it('without Neutrophil, fills the first three Slots with Macrophages before B Cell', () => {
+    expect(placedTypes({ ...eightSlots, bCell: 1 })).toEqual([
+      'macrophage', 'macrophage', 'macrophage', 'bCell', 'macrophage', 'bCell', 'macrophage', 'bCell',
+    ]);
+  });
+
+  it('in a 4-Slot setup with every type unlocked, keeps both Neutrophils', () => {
+    expect(placedTypes({ ...noAdaptations, macrophage: 1, lymphVessel: 3, neutrophil: 1, bCell: 1 })).toEqual([
+      'macrophage', 'neutrophil', 'neutrophil', 'bCell',
+    ]);
   });
 
   it('with every Slot filled, buys the cheapest of Run Upgrades and Levels', () => {
@@ -168,6 +230,23 @@ describe('meta progression (balancing)', () => {
     const lymphVesselRun = runs.findIndex((r) => r.adaptationsBought.includes('lymphVessel'));
     expect(lymphVesselRun).toBeGreaterThan(macrophageRun);
     expect(lymphVesselRun).toBeLessThanOrEqual(macrophageRun + 3);
+  });
+
+  it('Neutrophil is bought within the first few Runs', () => {
+    const neutrophilRun = runs.findIndex((r) => r.adaptationsBought.includes('neutrophil'));
+    expect(neutrophilRun).toBeGreaterThanOrEqual(1);
+    expect(neutrophilRun).toBeLessThanOrEqual(4);
+  });
+
+  it('B Cell is bought once there is a Slot for it: with the 4th Slot or one Run later', () => {
+    // The greedy placement puts the B Cell in the 4th Slot at the earliest.
+    const fourthSlotRun = runs.findIndex(
+      (r) => runModifiers(config, r.progress.adaptations).unlockedSlotCount >= 4,
+    );
+    const bCellRun = runs.findIndex((r) => r.adaptationsBought.includes('bCell'));
+    expect(fourthSlotRun).toBeGreaterThanOrEqual(0);
+    expect(bCellRun).toBeGreaterThanOrEqual(fourthSlotRun);
+    expect(bCellRun).toBeLessThanOrEqual(fourthSlotRun + 1);
   });
 
   it('Level milestones and percentage Adaptations carry Runs to Wave 16–20 by Run 10', () => {

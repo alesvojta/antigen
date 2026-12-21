@@ -50,7 +50,7 @@ export function formatNumber(
 
 export interface FormatStatOptions {
   /**
-   * Decimals shown below 10 (default 1). Attack speed uses 2, so small gains
+   * Decimals shown below 10 (default 1). Attack speed and ATP Gain use 2, so small gains
    * (0.84 → 0.88 attacks/s) stay visible.
    */
   readonly smallValueDecimals?: 1 | 2;
