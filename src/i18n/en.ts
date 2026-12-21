@@ -11,6 +11,7 @@ export const en = {
   hud: {
     wave: 'Wave {wave}',
     waveLabel: 'Wave',
+    runLabel: 'Run',
     atp: 'ATP',
     memory: 'Memory',
     lymphNodeHp: 'Lymph Node',
@@ -128,6 +129,7 @@ export const en = {
     waveReached: 'Wave reached',
     memoryPayout: 'Memory Payout',
     memoryPayoutValue: '+{memory}',
+    run: 'Run',
     bestWave: 'Best Wave',
     newBestWave: 'New Best Wave!',
     pathogensDestroyed: {
@@ -142,6 +144,7 @@ export const en = {
     intro: 'Spend Memory on Adaptations. They are permanent and shape every new Run.',
     memory: 'Memory',
     bestWave: 'Best Wave',
+    runsCompleted: 'Runs played',
     newRun: 'New Run',
     branches: {
       innate: 'Innate',

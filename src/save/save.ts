@@ -44,8 +44,13 @@ export interface SaveFormat {
   readonly migrations: Readonly<Record<number, Migration>>;
 }
 
-/** Version 1 is the first format, so there is nothing to migrate yet. */
-export const currentSaveFormat: SaveFormat = { version: 1, migrations: {} };
+/** Version 2 added the Run counter: saves from before it have completed no Runs. */
+export const currentSaveFormat: SaveFormat = {
+  version: 2,
+  migrations: {
+    1: (save) => ({ ...save, version: 2, runsCompleted: 0 }),
+  },
+};
 
 export interface LoadResult {
   /**
@@ -108,6 +113,7 @@ export class SaveStore {
       memory: progress.memory,
       adaptations: progress.adaptations,
       bestWave: progress.bestWave,
+      runsCompleted: progress.runsCompleted,
       language,
       collapsedPanelSections,
     };
@@ -154,9 +160,10 @@ function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated:
  * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, adaptations, language, collapsedPanelSections } = save;
+  const { memory, bestWave, runsCompleted, adaptations, language, collapsedPanelSections } = save;
   if (typeof memory !== 'number' || !Number.isFinite(memory) || memory < 0) return null;
   if (!isWholeNumber(bestWave)) return null;
+  if (!isWholeNumber(runsCompleted)) return null;
   if (!isRecord(adaptations)) return null;
   if (language !== null && language !== undefined && language !== 'en' && language !== 'cs') return null;
 
@@ -168,7 +175,7 @@ function validate(save: Record<string, unknown>): SaveData | null {
     levels[id] = level;
   }
   return {
-    progress: { memory, bestWave, adaptations: levels as AdaptationLevels },
+    progress: { memory, bestWave, runsCompleted, adaptations: levels as AdaptationLevels },
     language: language ?? null,
     collapsedPanelSections: readCollapsedPanelSections(collapsedPanelSections),
   };

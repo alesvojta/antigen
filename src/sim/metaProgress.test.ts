@@ -55,8 +55,8 @@ describe('purchasing Adaptations', () => {
   });
   const withMemory = (memory: number): MetaProgress => ({ ...newMetaProgress(), memory });
 
-  it('starts with no Memory, no Adaptations and no Best Wave', () => {
-    expect(newMetaProgress()).toEqual({ memory: 0, adaptations: noAdaptations, bestWave: 0 });
+  it('starts with no Memory, no Adaptations, no Best Wave and no Runs completed', () => {
+    expect(newMetaProgress()).toEqual({ memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0 });
   });
 
   it('costs whole Memory, rounded up, growing per level', () => {
@@ -121,9 +121,9 @@ describe('recording a Run End', () => {
   const runEnd = (waveReached: number) => ({ reason: 'collapse' as const, waveReached, pathogensDestroyed: 0, durationSeconds: 0 });
 
   it('adds the Memory Payout to Memory and sets a new Best Wave', () => {
-    const progress: MetaProgress = { memory: 3, adaptations: noAdaptations, bestWave: 0 };
+    const progress: MetaProgress = { memory: 3, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0 };
     expect(recordRunEnd(cfg, progress, runEnd(4))).toEqual({
-      progress: { memory: 19, adaptations: noAdaptations, bestWave: 4 },
+      progress: { memory: 19, adaptations: noAdaptations, bestWave: 4, runsCompleted: 1 },
       memoryPayout: 16,
       isNewBestWave: true,
     });
@@ -131,16 +131,21 @@ describe('recording a Run End', () => {
 
   it('keeps the Best Wave when the Run fell short of it, and applies Immunological Memory', () => {
     const adaptations = levels({ immunologicalMemory: 1 });
-    const progress: MetaProgress = { memory: 0, adaptations, bestWave: 9 };
+    const progress: MetaProgress = { memory: 0, adaptations, bestWave: 9, runsCompleted: 7 };
     expect(recordRunEnd(cfg, progress, runEnd(4))).toEqual({
-      progress: { memory: 24, adaptations, bestWave: 9 },
+      progress: { memory: 24, adaptations, bestWave: 9, runsCompleted: 8 },
       memoryPayout: 24, // 16 × 1.5
       isNewBestWave: false,
     });
   });
 
   it('does not count equalling the Best Wave as a new one', () => {
-    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 4 };
+    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 4, runsCompleted: 0 };
     expect(recordRunEnd(cfg, progress, runEnd(4)).isNewBestWave).toBe(false);
+  });
+
+  it('counts a Retreat as a completed Run just like a Collapse', () => {
+    const retreat = { ...runEnd(1), reason: 'retreat' as const };
+    expect(recordRunEnd(cfg, { ...newMetaProgress(), runsCompleted: 2 }, retreat).progress.runsCompleted).toBe(3);
   });
 });

@@ -21,6 +21,8 @@ export function MemoryTreeScreen({ controller, onNewRun }: { controller: GameCon
             <dd class="memory">{formatNumber(progress.memory, language)}</dd>
             <dt>{t('memoryTree.bestWave')}</dt>
             <dd>{formatNumber(progress.bestWave, language)}</dd>
+            <dt>{t('memoryTree.runsCompleted')}</dt>
+            <dd>{formatNumber(progress.runsCompleted, language)}</dd>
           </dl>
         </header>
         <p class="memory-tree-intro">{t('memoryTree.intro')}</p>

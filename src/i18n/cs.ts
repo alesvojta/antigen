@@ -8,6 +8,7 @@ export const cs: Dictionary = {
   hud: {
     wave: 'Vlna {wave}',
     waveLabel: 'Vlna',
+    runLabel: 'Run',
     atp: 'ATP',
     memory: 'Paměť',
     lymphNodeHp: 'Uzlina',
@@ -127,6 +128,7 @@ export const cs: Dictionary = {
     waveReached: 'Dosažená vlna',
     memoryPayout: 'Výplata paměti',
     memoryPayoutValue: '+{memory}',
+    run: 'Run',
     bestWave: 'Rekordní vlna',
     newBestWave: 'Nová rekordní vlna!',
     pathogensDestroyed: {
@@ -143,6 +145,7 @@ export const cs: Dictionary = {
     intro: 'Paměť se utrácí za adaptace. Jsou trvalé a ovlivní každý další run.',
     memory: 'Paměť',
     bestWave: 'Rekordní vlna',
+    runsCompleted: 'Odehrané runy',
     newRun: 'Nový run',
     branches: {
       innate: 'Vrozená',

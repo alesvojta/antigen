@@ -101,6 +101,8 @@ export function App({
         </header>
 
         <dl class="hud">
+          <dt>{t('hud.runLabel')}</dt>
+          <dd>{formatNumber(controller.runNumber, language)}</dd>
           <dt>{t('hud.waveLabel')}</dt>
           <dd>{formatNumber(run.wave, language)}</dd>
           <dt>{t('hud.atp')}</dt>

@@ -92,7 +92,7 @@ export class GameController {
     this.currentRun = this.createRun();
   }
 
-  /** Memory, Adaptations and Best Wave, as of now. */
+  /** Memory, Adaptations, Best Wave and Runs completed, as of now. */
   get progress(): MetaProgress {
     return this.currentProgress;
   }
@@ -100,6 +100,15 @@ export class GameController {
   /** Memory Payout and Best Wave outcome of the current Run, once it has ended. */
   get runEndRecord(): RunEndRecord | null {
     return this.currentRunEndRecord;
+  }
+
+  /**
+   * Number of the current Run (1 = first). After Run End it stays the number of
+   * the Run that just ended, so the Run End overlay matches what the HUD showed.
+   */
+  get runNumber(): number {
+    const { runsCompleted } = this.currentProgress;
+    return this.currentRunEndRecord ? runsCompleted : runsCompleted + 1;
   }
 
   /** Fastest game speed the player may pick (Acceleration). */

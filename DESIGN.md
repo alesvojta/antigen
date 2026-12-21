@@ -124,6 +124,37 @@ Všechna čísla jsou výchozí. Při balancování se smějí posunout nejvýš
   - Opsonized Pathogen má na obvodu malá Y a zpomalený jemnou síťku. Oba stavy jsou poznat podle tvaru, ne jen podle barvy.
 - **Otevřená otázka (M2c/M2d): slabá B Cell.** Ve sestavě se 4 Sloty a Adaptations po Runu 10 dojde Macrophage, Neutrophil, Neutrophil, B Cell průměrně do Wave 15,95. Se stejnými Adaptations dojde Macrophage, Neutrophil, Neutrophil, Macrophage do Wave 17,1, i když má Opsonization +75 %. Proti rojům vyhrává plošné poškození. Hodnota Opsonization se má ukázat proti odolným jednotlivým cílům, tedy proti bossovi (M2d) a s Differentiation (Plasma Cell, M2c). Pokud se ani tam neprosadí, zvážit změnu mechaniky, například aby Opsonized Pathogeny zpomalovala nebo aby protilátky zasahovaly víc cílů. Před úpravou počkat na dojmy z hraní.
 - **Cíl balancu:** zachovat tempo podle headless testů (Run 10 dojde do Wave 16–20). Nový obsah má měnit, jak hráč hraje, ne jak daleko dojde.
+- **Dojmy z hraní (po M2b):** Influenza vytváří příjemný tlak na rychlé dočištění. Značky Opsonized a Slow jsou čitelné, dokud se Pathogeny nenahrnou kolem Lymph Node. V hustém roji je obraz zmatený. Řeší se až v polishi (M5), protože se Pathogeny ještě budou měnit.
+
+### Plán M2c
+
+M2c se dělí na tři kroky. Po každém se hraje a commituje:
+
+1. **M2c-1:** Resistance a Mutation.
+2. **M2c-2:** Differentiation pro Macrophage, Neutrophil a B Cell.
+3. **M2c-3:** Dendritic Cell s Antigen Presentation a vlastní Differentiation.
+
+### Rozhodnutí M2c-1 (Resistance a Mutation)
+
+Čísla jsou výchozí. Při balancování se čísla Mutation smějí posunout nejvýš o ±30 %.
+
+- **Výpočet:** skutečné poškození = `poškození × (1 − Resistance[Damage Type])`.
+  - Počítá se v hooku `damageTaken`. Resistance se uplatní před Opsonization a oba efekty se násobí.
+  - Neutral Resistance nepodléhá, takže s rostoucí Resistance roste hodnota Run Upgrades Lymph Node.
+  - Strop Resistance je 60 %.
+- **Resistance snižuje jen poškození.** Engulf, Slow a Opsonization fungují beze změny. Engulf tím získá hodnotu proti Pathogenům s vysokou Resistance vůči Phagocytosis a Opsonization funguje bez ohledu na Resistance.
+- **Mutation** proběhne na začátku každé Wave podle podílu poškození v předchozí Wave:
+  - Počítá se jen skutečně ubrané HP, bez overkillu. Neutral se počítá do jmenovatele.
+  - Resistance každého Damage Type vzroste o 6 procentních bodů × jeho podíl.
+  - Damage Type s podílem pod třetinou naopak ztratí 2 p. b. (nejníž na 0). Střídání sestavy se tak vyplatí a Resistance neroste jen ke stropu.
+- **Zapnutí:** Mutation běží až od chvíle, kdy má hráč odemčené aspoň dva Immune Cell Types s ne-Neutral Damage Type, tedy po odemčení Neutrophilu. Dřív by trestala hráče, který nemá jak reagovat. Do té doby jsou ukazatele skryté.
+- **UI:**
+  - V horní liště jsou tři ukazatele Resistance (kromě Neutral). Každý ukazuje ikonu Damage Type (barva i tvar), procento a šipku ▲/▼ se změnou z poslední Mutation.
+  - Při nárůstu se nad bojištěm asi na 3 s zobrazí jednořádková hláška se všemi nárůsty, např. „Patogeny zmutovaly: Chemical +4 %, Phagocytosis +2 %“. Pokles ukazuje jen šipka.
+  - Hláška používá obecnou komponentu pro oznámení, kterou později využije i Boss Wave a odemčení.
+- **Balanc:** strategie headless bota se nemění. Tabulka `META_TABLE` navíc ukáže průměrnou Resistance na konci Runu pro každý Damage Type. Cíl zůstává Run 10 na Wave 16–20.
+- **Počítadlo Runů:** meta progrese počítá dokončené Runy (`runsCompleted`). Horní lišta ukazuje číslo aktuálního Runu, Run End a Memory Tree ho ukazují vedle Best Wave. Save přechází na verzi 2 a migrace nastaví 0.
+- **Slabá B Cell** zůstává otevřená až do M2c-2 (Plasma Cell) a M2d (boss). Resistance proti Phagocytosis a Chemical ji nepřímo posílí.
 
 ## Meta progrese
 

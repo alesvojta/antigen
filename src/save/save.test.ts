@@ -15,6 +15,7 @@ const someProgress: MetaProgress = {
   memory: 42,
   adaptations: { ...noAdaptations, resilience: 2, acceleration: 1 },
   bestWave: 9,
+  runsCompleted: 7,
 };
 
 /** Default panel layout: Run Upgrades expanded, Immune Cells collapsed. */
@@ -27,7 +28,7 @@ describe('SaveStore', () => {
     expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed });
   });
 
-  it('round-trips Memory, Adaptation levels, Best Wave and language through storage', () => {
+  it('round-trips Memory, Adaptation levels, Best Wave, Runs completed and language through storage', () => {
     const storage = memoryStorage();
     new SaveStore(storage).update({ progress: someProgress, language: 'cs' });
 
@@ -39,7 +40,7 @@ describe('SaveStore', () => {
   it('writes JSON with a version number', () => {
     const storage = memoryStorage();
     new SaveStore(storage).update({ progress: someProgress });
-    expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 1, memory: 42, bestWave: 9 });
+    expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 2, memory: 42, bestWave: 9, runsCompleted: 7 });
   });
 
   it('keeps the other part when only progress or only language changes', () => {
@@ -67,7 +68,7 @@ describe('SaveStore', () => {
   });
 
   it('ignores the old immuneCellsCollapsed preference, so its saved default does not keep Immune Cells expanded', () => {
-    const old = JSON.stringify({ version: 1, memory: 3, adaptations: {}, bestWave: 5, language: 'cs', immuneCellsCollapsed: false });
+    const old = JSON.stringify({ version: 2, runsCompleted: 0, memory: 3, adaptations: {}, bestWave: 5, language: 'cs', immuneCellsCollapsed: false });
     const storage = memoryStorage({ [SAVE_KEY]: old });
     const store = new SaveStore(storage);
     expect(store.load()).toEqual({ status: 'loaded' });
@@ -79,7 +80,8 @@ describe('SaveStore', () => {
 
   it('falls back to the default for a missing or unreadable section preference instead of discarding progress', () => {
     const odd = JSON.stringify({
-      version: 1,
+      version: 2,
+      runsCompleted: 0,
       memory: 3,
       adaptations: {},
       bestWave: 5,
@@ -90,7 +92,7 @@ describe('SaveStore', () => {
     expect(oddStore.load()).toEqual({ status: 'loaded' });
     expect(oddStore.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, collapsedPanelSections: defaultCollapsed });
 
-    const notRecord = JSON.stringify({ version: 1, memory: 3, adaptations: {}, bestWave: 5, language: null, collapsedPanelSections: [true] });
+    const notRecord = JSON.stringify({ version: 2, runsCompleted: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, collapsedPanelSections: [true] });
     const notRecordStore = new SaveStore(memoryStorage({ [SAVE_KEY]: notRecord }));
     expect(notRecordStore.load()).toEqual({ status: 'loaded' });
     expect(notRecordStore.data.collapsedPanelSections).toEqual(defaultCollapsed);
@@ -102,9 +104,11 @@ describe('SaveStore', () => {
       ['not an object', '"hello"'],
       ['no version', JSON.stringify({ memory: 1 })],
       ['a newer version', JSON.stringify({ version: 999, memory: 1, adaptations: {}, bestWave: 0, language: null })],
-      ['negative Memory', JSON.stringify({ version: 1, memory: -5, adaptations: {}, bestWave: 0, language: null })],
-      ['a fractional Adaptation level', JSON.stringify({ version: 1, memory: 0, adaptations: { resilience: 1.5 }, bestWave: 0, language: null })],
-      ['an unknown language', JSON.stringify({ version: 1, memory: 0, adaptations: {}, bestWave: 0, language: 'xx' })],
+      ['negative Memory', JSON.stringify({ version: 2, runsCompleted: 0, memory: -5, adaptations: {}, bestWave: 0, language: null })],
+      ['a fractional Adaptation level', JSON.stringify({ version: 2, runsCompleted: 0, memory: 0, adaptations: { resilience: 1.5 }, bestWave: 0, language: null })],
+      ['a fractional Runs completed count', JSON.stringify({ version: 2, runsCompleted: 1.5, memory: 0, adaptations: {}, bestWave: 0, language: null })],
+      ['no Runs completed count', JSON.stringify({ version: 2, memory: 0, adaptations: {}, bestWave: 0, language: null })],
+      ['an unknown language', JSON.stringify({ version: 2, runsCompleted: 0, memory: 0, adaptations: {}, bestWave: 0, language: 'xx' })],
     ];
 
     it.each(corruptSaves)('with %s starts fresh, backs the save up and leaves it in place until the next write', (_, raw) => {
@@ -121,15 +125,15 @@ describe('SaveStore', () => {
   });
 
   it('defaults Adaptations missing from the save to level 0 and drops unknown ones', () => {
-    const raw = JSON.stringify({ version: 1, memory: 3, adaptations: { resilience: 2, removedAdaptation: 4 }, bestWave: 5, language: null });
+    const raw = JSON.stringify({ version: 2, runsCompleted: 0, memory: 3, adaptations: { resilience: 2, removedAdaptation: 4 }, bestWave: 5, language: null });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: raw }));
     expect(store.load()).toEqual({ status: 'loaded' });
-    expect(store.data.progress).toEqual({ memory: 3, adaptations: { ...noAdaptations, resilience: 2 }, bestWave: 5 });
+    expect(store.data.progress).toEqual({ memory: 3, adaptations: { ...noAdaptations, resilience: 2 }, bestWave: 5, runsCompleted: 0 });
   });
 
   it('loads a save from before Immune Cells with Macrophage and Lymph Vessel at 0, and keeps them once bought', () => {
     const storage = memoryStorage({
-      [SAVE_KEY]: JSON.stringify({ version: 1, memory: 12, adaptations: { resilience: 1 }, bestWave: 8, language: null }),
+      [SAVE_KEY]: JSON.stringify({ version: 2, runsCompleted: 0, memory: 12, adaptations: { resilience: 1 }, bestWave: 8, language: null }),
     });
     const store = new SaveStore(storage);
     expect(store.load()).toEqual({ status: 'loaded' });
@@ -165,6 +169,7 @@ describe('SaveStore', () => {
       memory: save['points'],
       adaptations: Object.fromEntries(save['levels'] as [string, number][]),
       bestWave: save['best'],
+      runsCompleted: 0,
       language: null,
     });
 
@@ -172,7 +177,7 @@ describe('SaveStore', () => {
       const storage = memoryStorage({ [SAVE_KEY]: v0 });
       const store = new SaveStore(storage, { version: 1, migrations: { 0: migrateV0toV1 } });
       expect(store.load()).toEqual({ status: 'migrated' });
-      expect(store.data.progress).toEqual({ memory: 7, adaptations: { ...noAdaptations, resilience: 1 }, bestWave: 4 });
+      expect(store.data.progress).toEqual({ memory: 7, adaptations: { ...noAdaptations, resilience: 1 }, bestWave: 4, runsCompleted: 0 });
     });
 
     it('applies every step in order', () => {
@@ -184,6 +189,28 @@ describe('SaveStore', () => {
       });
       expect(store.load()).toEqual({ status: 'migrated' });
       expect(store.data.progress.memory).toBe(71);
+    });
+
+    it('upgrades a real version 1 save (before the Run counter) with 0 Runs completed', () => {
+      const v1 = JSON.stringify({
+        version: 1,
+        memory: 12,
+        adaptations: { resilience: 1 },
+        bestWave: 8,
+        language: 'cs',
+        collapsedPanelSections: { runUpgrades: true, immuneCells: false },
+      });
+      const storage = memoryStorage({ [SAVE_KEY]: v1 });
+      const store = new SaveStore(storage);
+      expect(store.load()).toEqual({ status: 'migrated' });
+      expect(store.data).toEqual({
+        progress: { memory: 12, adaptations: { ...noAdaptations, resilience: 1 }, bestWave: 8, runsCompleted: 0 },
+        language: 'cs',
+        collapsedPanelSections: { runUpgrades: true, immuneCells: false },
+      });
+
+      store.update({ progress: { ...store.data.progress, runsCompleted: 1 } });
+      expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 2, runsCompleted: 1 });
     });
 
     it('treats a save with no migration path as corrupt', () => {

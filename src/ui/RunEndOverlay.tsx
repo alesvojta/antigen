@@ -14,6 +14,8 @@ export function RunEndOverlay({ controller, onContinue }: { controller: GameCont
         <p>{t(`runEnd.description.${runEnd.reason}`)}</p>
         {record.isNewBestWave && <p class="new-best-wave">{t('runEnd.newBestWave')}</p>}
         <dl class="stats">
+          <dt>{t('runEnd.run')}</dt>
+          <dd>{formatNumber(controller.runNumber, language)}</dd>
           <dt>{t('runEnd.waveReached')}</dt>
           <dd>{t('hud.wave', { wave: runEnd.waveReached })}</dd>
           <dt>{t('runEnd.bestWave')}</dt>

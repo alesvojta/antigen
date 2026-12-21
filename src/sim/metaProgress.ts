@@ -129,10 +129,12 @@ export interface MetaProgress {
   readonly adaptations: AdaptationLevels;
   /** Highest Wave reached in any Run; 0 before the first Run End. */
   readonly bestWave: number;
+  /** Runs that reached Run End (Collapse or Retreat); the Run in progress is number `runsCompleted + 1`. */
+  readonly runsCompleted: number;
 }
 
 export function newMetaProgress(): MetaProgress {
-  return { memory: 0, adaptations: noAdaptations, bestWave: 0 };
+  return { memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0 };
 }
 
 /** Memory price of raising an Adaptation from `level` to `level + 1`: ⌈baseCost × costGrowth^level⌉. */
@@ -179,7 +181,7 @@ export interface RunEndRecord {
   readonly isNewBestWave: boolean;
 }
 
-/** Applies a Run End to the meta progression: pays out Memory and updates the Best Wave. */
+/** Applies a Run End to the meta progression: pays out Memory, updates the Best Wave and counts the Run. */
 export function recordRunEnd(config: GameConfig, progress: MetaProgress, runEnd: RunEndSummary): RunEndRecord {
   const payout = memoryPayout(config, runEnd.waveReached, progress.adaptations);
   const isNewBestWave = runEnd.waveReached > progress.bestWave;
@@ -188,6 +190,7 @@ export function recordRunEnd(config: GameConfig, progress: MetaProgress, runEnd:
       ...progress,
       memory: progress.memory + payout,
       bestWave: isNewBestWave ? runEnd.waveReached : progress.bestWave,
+      runsCompleted: progress.runsCompleted + 1,
     },
     memoryPayout: payout,
     isNewBestWave,

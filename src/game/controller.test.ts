@@ -133,12 +133,22 @@ describe('GameController', () => {
 
       const payout = memoryPayout(config, 2, noAdaptations);
       expect(controller.runEndRecord).toEqual({
-        progress: { memory: 5 + payout, adaptations: noAdaptations, bestWave: 2 },
+        progress: { memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1 },
         memoryPayout: payout,
         isNewBestWave: true,
       });
-      expect(controller.progress).toEqual({ memory: 5 + payout, adaptations: noAdaptations, bestWave: 2 });
+      expect(controller.progress).toEqual({ memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1 });
       expect(saved).toEqual([controller.progress]);
+    });
+
+    it('numbers the current Run from the Runs completed, keeping the number through its Run End', () => {
+      const controller = createController({ progress: { ...newMetaProgress(), runsCompleted: 7 } });
+      expect(controller.runNumber).toBe(8);
+      controller.retreat();
+      expect(controller.progress.runsCompleted).toBe(8);
+      expect(controller.runNumber).toBe(8);
+      controller.newRun();
+      expect(controller.runNumber).toBe(9);
     });
 
     it('also records a Collapse detected during a frame', () => {
