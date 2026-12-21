@@ -163,13 +163,20 @@ M2c se dělí na tři kroky. Po každém se hraje a commituje:
   - Headless bot Apoptosis nepoužívá.
   - Další způsoby reakce přijdou později: Vaccination (snižuje Resistance) a Differentiation (mění Damage Type nebo efekt).
 - **Přehled poškození** (podnět z hraní, po M2c-1):
-  - Ukazatele Resistance dostanou vlastní sbalitelnou sekci panelu „Rezistence a poškození“, stejnou jako ostatní sekce (`CollapsibleSection`, stav se ukládá do `collapsedPanelSections`).
+  - _Původní umístění, nahrazené plovoucími okny (viz níže):_ Ukazatele Resistance dostanou vlastní sbalitelnou sekci panelu „Rezistence a poškození“, stejnou jako ostatní sekce (`CollapsibleSection`, stav se ukládá do `collapsedPanelSections`).
     - Ve sbaleném stavu ukazuje jen ukazatele Resistance.
     - V rozbaleném stavu je pod nimi přehled poškození. V jeho hlavičce je celkové poškození a počet zničených Pathogenů.
     - Výchozí stav je sbalený. Dokud Mutation neběží, ukazatele chybí. Sekce je i tak vidět a po rozbalení ukáže přehled poškození, takže slouží i Runům bez Mutation.
   - Řádky jsou po Immune Cell Types s počtem kusů („Neutrophil ×2“) plus jeden řádek pro Lymph Node. Řádek má ikonu a barvu Damage Type, pruh podílu, hodnotu a procento. Řadí se sestupně.
   - Přepínač „Run / Minulá vlna“. „Minulá vlna“ ukazuje stejná data, ze kterých počítá Mutation, a značkou ▲ označí Damage Types s podílem nad prahem růstu Resistance. Hráč tak vidí, proč Resistance roste.
   - Počítá se skutečně ubrané HP (bez overkillu, Engulf zbývajícím HP), stejně jako u Mutation. Poškození Immune Cells zaniklých přes Apoptosis v součtu za Run zůstává.
+- **Plovoucí okna** (rozhodnutí po hraní přehledu poškození):
+  - Přehled poškození a legenda Pathogenů jsou plovoucí okna nad bojištěm. Hráč je může přetáhnout za titulek a sbalit na titulek.
+  - Výchozí poloha: legenda vlevo nahoře, přehled poškození vlevo dole.
+  - Poloha a sbalení se ukládají do savu jako UI preference. Okno se drží uvnitř bojiště, i když se změní velikost okna prohlížeče.
+  - Sekce v panelu se mění na nesbalitelnou „Rezistence“, která ukazuje jen ukazatele Resistance s nápovědou. Dokud Mutation neběží, je skrytá.
+  - Přepínač „Run / Minulá vlna“ je nenápadný, např. malé textové záložky místo velkých tlačítek.
+  - Pořadí commitů: (1) obecná plovoucí okna, přesun přehledu poškození a nesbalitelná sekce Rezistence, (2) legenda Pathogenů v plovoucím okně.
 - **Legenda Pathogenů** (po přehledu poškození, před M2c-2):
   - Je to malé okno v levém horním rohu bojiště a ukazuje Pathogen Types, které se objevují v aktuální Wave.
   - U každého typu je ikona (stejná kresba jako na bojišti) a jméno, pod nimi menším písmem krátký popis, např. „Roj: rychlá, slabá, chodí v pětici“.

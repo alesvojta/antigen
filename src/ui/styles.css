@@ -258,19 +258,6 @@ button:focus-visible {
   margin-bottom: 0;
 }
 
-/* Content that stays under the heading whether the section is collapsed or not. */
-.section-pinned {
-  margin-bottom: 0.75rem;
-}
-
-.collapsible-section h2:has(.section-toggle[aria-expanded='false']) + .section-pinned {
-  margin: 0.5rem 0 0;
-}
-
-.section-pinned:empty {
-  display: none;
-}
-
 .immune-cells ul {
   list-style: none;
   margin: 0;
@@ -592,7 +579,8 @@ button:focus-visible {
 /* Slot menu: an HTML overlay next to a Slot on the battlefield. */
 .slot-menu {
   position: absolute;
-  z-index: 1;
+  /* Above the floating windows. */
+  z-index: 2;
   transform: translateY(-50%);
   min-width: 13rem;
   display: flex;
@@ -641,18 +629,9 @@ button:focus-visible {
 
 /* Resistance indicators ("Resistance and damage" section). Damage Type colours from the Okabe–Ito palette
    (deuteranopia-safe); each Damage Type also has its own icon shape. */
-/* The indicators get a full row under their label, one third each, so arrows never shift them. */
-.resistance-row {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
+/* The indicators get a full row under their heading, one third each, so arrows never shift them. */
+.resistance-section {
   font-variant-numeric: tabular-nums;
-}
-
-.resistance-label {
-  align-self: flex-start;
-  color: var(--muted);
-  font-size: 0.85rem;
 }
 
 .has-hint {
@@ -720,10 +699,32 @@ button:focus-visible {
   gap: 0.5rem;
 }
 
+/* Run / Last Wave: small text tabs, the active one underlined. */
+.damage-period {
+  display: flex;
+  gap: 0.9rem;
+  border-bottom: 1px solid var(--border);
+}
+
 .damage-period button {
-  flex: 1;
-  padding: 0.25rem 0.5rem;
-  font-size: 0.8rem;
+  margin-bottom: -1px;
+  padding: 0.1rem 0 0.2rem;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.damage-period button:hover:not(:disabled) {
+  background: transparent;
+  color: #dce6f0;
+}
+
+.damage-period button[aria-pressed='true'] {
+  color: #dce6f0;
+  border-bottom-color: var(--accent);
 }
 
 .damage-summary {
@@ -800,6 +801,81 @@ button:focus-visible {
   margin: 0;
   color: var(--muted);
   font-size: 0.75rem;
+}
+
+/* Floating windows: small semi-transparent cards over the battlefield, dragged by the title bar. */
+.floating-window {
+  position: absolute;
+  z-index: 1;
+  width: 19rem;
+  max-width: calc(100% - 1rem);
+  border-radius: 8px;
+  background: rgb(21 27 38 / 82%);
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 35%);
+}
+
+.floating-window-dragging {
+  box-shadow: 0 6px 22px rgb(0 0 0 / 55%);
+}
+
+.floating-window-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.3rem 0.3rem 0.3rem 0.7rem;
+  cursor: grab;
+  /* Touch drags move the window instead of scrolling or zooming the page. */
+  touch-action: none;
+}
+
+.floating-window-dragging .floating-window-title {
+  cursor: grabbing;
+}
+
+.floating-window-title h2 {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.floating-window-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.floating-window-toggle:hover:not(:disabled) {
+  background: var(--button-hover);
+  color: var(--accent);
+}
+
+.floating-window-toggle .chevron {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-0.1rem) rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.floating-window-toggle[aria-expanded='false'] .chevron {
+  transform: rotate(-45deg);
+}
+
+.floating-window-content {
+  padding: 0.1rem 0.7rem 0.6rem;
 }
 
 /* Notices: a title and a detail line above the battlefield for a few seconds. */

@@ -31,6 +31,8 @@ render(
     onLanguageChange={(language) => save.update({ language })}
     initialCollapsedPanelSections={save.data.collapsedPanelSections}
     onCollapsedPanelSectionsChange={(collapsedPanelSections) => save.update({ collapsedPanelSections })}
+    initialFloatingWindows={save.data.floatingWindows}
+    onFloatingWindowsChange={(floatingWindows) => save.update({ floatingWindows })}
   />,
   root,
 );

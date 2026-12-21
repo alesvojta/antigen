@@ -34,7 +34,7 @@ export const cs: Dictionary = {
     },
   },
   damage: {
-    sectionTitle: 'Rezistence a poškození',
+    windowTitle: 'Poškození',
     period: 'Období',
     periods: {
       run: 'Run',
@@ -52,6 +52,10 @@ export const cs: Dictionary = {
     growth: 'Rezistence roste: {share} poškození imunitních buněk (bez uzliny), potřeba aspoň {threshold}',
     growthLegend: '▲ Rezistence roste: typ poškození udělil aspoň {threshold} poškození imunitních buněk (bez uzliny).',
     noWaveYet: 'Zatím neskončila žádná vlna.',
+  },
+  floatingWindow: {
+    collapse: 'Sbalit: {title}',
+    expand: 'Rozbalit: {title}',
   },
   notices: {
     mutationTitle: 'Patogeny zmutovaly',

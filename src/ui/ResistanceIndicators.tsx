@@ -27,17 +27,20 @@ export function DamageTypeIcon({ damageType }: { damageType: DamageType }) {
 }
 
 /**
- * The Resistance indicators, under a label whose hover hint explains Mutation;
- * nothing while Mutation is off in this Run.
+ * The side panel's "Resistance" block (not collapsible): the Resistance
+ * indicators under a heading whose hover hint explains Mutation; nothing while
+ * Mutation is off in this Run.
  */
-export function ResistanceIndicators({ run }: { run: Run }) {
+export function ResistanceSection({ run }: { run: Run }) {
   const indicators = resistanceIndicators(run);
   if (!indicators) return null;
   return (
-    <div class="resistance-row">
-      <span class="resistance-label has-hint" title={resistanceHint(run.config)}>
-        {t('resistance.title')}
-      </span>
+    <section class="resistance-section">
+      <h2>
+        <span class="has-hint" title={resistanceHint(run.config)}>
+          {t('resistance.title')}
+        </span>
+      </h2>
       <ul class="resistance-indicators">
         {indicators.map(({ damageType, value, trend, change, label }) => (
           <li key={damageType} class="resistance-indicator" title={label} aria-label={label}>
@@ -52,7 +55,7 @@ export function ResistanceIndicators({ run }: { run: Run }) {
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
 

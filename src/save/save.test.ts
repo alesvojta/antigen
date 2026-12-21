@@ -18,14 +18,17 @@ const someProgress: MetaProgress = {
   runsCompleted: 7,
 };
 
-/** Default panel layout: Run Upgrades expanded, Immune Cells and Resistance and damage collapsed. */
-const defaultCollapsed = { runUpgrades: false, immuneCells: true, resistanceAndDamage: true };
+/** Default panel layout: Run Upgrades expanded, Immune Cells collapsed. */
+const defaultCollapsed = { runUpgrades: false, immuneCells: true };
+
+/** Default floating windows: the damage overview expanded, 12 px in from the bottom left corner. */
+const defaultWindows = { damage: { corner: 'bottomLeft', offsetX: 12, offsetY: 12, collapsed: false } };
 
 describe('SaveStore', () => {
   it('starts fresh when nothing is saved', () => {
     const store = new SaveStore(memoryStorage());
     expect(store.load()).toEqual({ status: 'empty' });
-    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed });
+    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows });
   });
 
   it('round-trips Memory, Adaptation levels, Best Wave, Runs completed and language through storage', () => {
@@ -34,7 +37,7 @@ describe('SaveStore', () => {
 
     const reloaded = new SaveStore(storage);
     expect(reloaded.load()).toEqual({ status: 'loaded' });
-    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed });
+    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows });
   });
 
   it('writes JSON with a version number', () => {
@@ -49,14 +52,14 @@ describe('SaveStore', () => {
     store.update({ language: 'cs' });
     store.update({ progress: someProgress });
     store.load();
-    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed });
+    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows });
   });
 
-  it('starts with Run Upgrades expanded, Immune Cells and Resistance and damage collapsed', () => {
-    expect(new SaveStore(memoryStorage()).data.collapsedPanelSections).toEqual({ runUpgrades: false, immuneCells: true, resistanceAndDamage: true });
+  it('starts with Run Upgrades expanded and Immune Cells collapsed', () => {
+    expect(new SaveStore(memoryStorage()).data.collapsedPanelSections).toEqual({ runUpgrades: false, immuneCells: true });
   });
 
-  it('loads a save from before the Resistance and damage section with that section collapsed and the rest kept', () => {
+  it('loads a save with the removed Resistance and damage section, keeping the other sections and dropping it', () => {
     const before = JSON.stringify({
       version: 2,
       runsCompleted: 3,
@@ -64,22 +67,71 @@ describe('SaveStore', () => {
       adaptations: {},
       bestWave: 5,
       language: null,
-      collapsedPanelSections: { runUpgrades: true, immuneCells: false },
+      collapsedPanelSections: { runUpgrades: true, immuneCells: false, resistanceAndDamage: false },
     });
+    const storage = memoryStorage({ [SAVE_KEY]: before });
+    const store = new SaveStore(storage);
+    expect(store.load()).toEqual({ status: 'loaded' });
+    expect(store.data.collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false });
+
+    store.update({ language: 'en' });
+    expect(JSON.parse(storage.entries.get(SAVE_KEY)!).collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false });
+  });
+
+  it('starts with the damage overview window expanded in the bottom left corner', () => {
+    expect(new SaveStore(memoryStorage()).data.floatingWindows).toEqual(defaultWindows);
+  });
+
+  it('loads a save from before floating windows with the default windows and the rest kept', () => {
+    const before = JSON.stringify({ version: 2, runsCompleted: 3, memory: 3, adaptations: {}, bestWave: 5, language: 'cs' });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
     expect(store.load()).toEqual({ status: 'loaded' });
-    expect(store.data.collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false, resistanceAndDamage: true });
+    expect(store.data).toMatchObject({ progress: { memory: 3, runsCompleted: 3 }, language: 'cs', floatingWindows: defaultWindows });
+  });
+
+  it('round-trips where each floating window is and whether it is collapsed', () => {
+    const storage = memoryStorage();
+    const moved = { damage: { corner: 'topRight', offsetX: 40.5, offsetY: 0, collapsed: true } } as const;
+    new SaveStore(storage).update({ floatingWindows: moved });
+
+    const reloaded = new SaveStore(storage);
+    expect(reloaded.load()).toEqual({ status: 'loaded' });
+    expect(reloaded.data.floatingWindows).toEqual(moved);
+  });
+
+  it('falls back to the default for an unreadable floating window, keeping progress and the readable windows', () => {
+    const withWindows = (floatingWindows: unknown) =>
+      JSON.stringify({ version: 2, runsCompleted: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, floatingWindows });
+    const unreadable: unknown[] = [
+      [{ corner: 'topLeft', offsetX: 1, offsetY: 1, collapsed: false }],
+      { damage: { corner: 'middle', offsetX: 1, offsetY: 1, collapsed: false } },
+      { damage: { corner: 'topLeft', offsetX: -5, offsetY: 1, collapsed: false } },
+      { damage: { corner: 'topLeft', offsetX: 1, offsetY: null, collapsed: false } },
+      { damage: { corner: 'topLeft', offsetX: 1, offsetY: 1, collapsed: 'no' } },
+      { damage: 'bottomLeft' },
+    ];
+    for (const floatingWindows of unreadable) {
+      const store = new SaveStore(memoryStorage({ [SAVE_KEY]: withWindows(floatingWindows) }));
+      expect(store.load()).toEqual({ status: 'loaded' });
+      expect(store.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, floatingWindows: defaultWindows });
+    }
+
+    const withUnknown = new SaveStore(
+      memoryStorage({ [SAVE_KEY]: withWindows({ removedWindow: { corner: 'topLeft' }, damage: { corner: 'topLeft', offsetX: 3, offsetY: 4, collapsed: true } }) }),
+    );
+    withUnknown.load();
+    expect(withUnknown.data.floatingWindows).toEqual({ damage: { corner: 'topLeft', offsetX: 3, offsetY: 4, collapsed: true } });
   });
 
   it('round-trips which panel sections are collapsed', () => {
     const storage = memoryStorage();
     const store = new SaveStore(storage);
-    store.update({ collapsedPanelSections: { runUpgrades: true, immuneCells: false, resistanceAndDamage: false } });
+    store.update({ collapsedPanelSections: { runUpgrades: true, immuneCells: false } });
     store.update({ language: 'cs' });
 
     const reloaded = new SaveStore(storage);
     reloaded.load();
-    expect(reloaded.data.collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false, resistanceAndDamage: false });
+    expect(reloaded.data.collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false });
   });
 
   it('ignores the old immuneCellsCollapsed preference, so its saved default does not keep Immune Cells expanded', () => {
@@ -130,7 +182,7 @@ describe('SaveStore', () => {
       const storage = memoryStorage({ [SAVE_KEY]: raw });
       const store = new SaveStore(storage);
       expect(store.load()).toEqual({ status: 'corrupt' });
-      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed });
+      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows });
       expect(storage.entries.get(BACKUP_KEY)).toBe(raw);
       expect(storage.entries.get(SAVE_KEY)).toBe(raw);
 
@@ -221,7 +273,8 @@ describe('SaveStore', () => {
       expect(store.data).toEqual({
         progress: { memory: 12, adaptations: { ...noAdaptations, resilience: 1 }, bestWave: 8, runsCompleted: 0 },
         language: 'cs',
-        collapsedPanelSections: { runUpgrades: true, immuneCells: false, resistanceAndDamage: true },
+        collapsedPanelSections: { runUpgrades: true, immuneCells: false },
+        floatingWindows: defaultWindows,
       });
 
       store.update({ progress: { ...store.data.progress, runsCompleted: 1 } });

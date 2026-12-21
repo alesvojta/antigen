@@ -1,14 +1,22 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { GameController, GameSpeed } from '../game/controller';
 import { formatNumber, getLanguage, setLanguage, t, type Language } from '../i18n';
-import { defaultCollapsedPanelSections, type CollapsedPanelSections, type PanelSectionId } from '../save';
+import {
+  defaultCollapsedPanelSections,
+  defaultFloatingWindows,
+  type CollapsedPanelSections,
+  type FloatingWindowId,
+  type FloatingWindows,
+  type FloatingWindowState,
+  type PanelSectionId,
+} from '../save';
 import { Battlefield } from './Battlefield';
 import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
 import { Notice, type NoticeContent } from './Notice';
-import { MutationNoticeDetail } from './ResistanceIndicators';
-import { ResistanceDamageSection } from './ResistanceDamageSection';
+import { DamageWindow } from './DamageWindow';
+import { MutationNoticeDetail, ResistanceSection } from './ResistanceIndicators';
 import { mutationNotice } from './resistanceView';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
@@ -29,6 +37,10 @@ export interface AppProps {
   readonly initialCollapsedPanelSections?: CollapsedPanelSections;
   /** Called after the player collapses or expands a panel section (to save it). */
   readonly onCollapsedPanelSectionsChange?: (sections: CollapsedPanelSections) => void;
+  /** Where the floating windows start and whether they are collapsed (saved UI preference). */
+  readonly initialFloatingWindows?: FloatingWindows;
+  /** Called after the player moves, collapses or expands a floating window (to save it). */
+  readonly onFloatingWindowsChange?: (windows: FloatingWindows) => void;
 }
 
 export function App({
@@ -37,11 +49,14 @@ export function App({
   onLanguageChange,
   initialCollapsedPanelSections = defaultCollapsedPanelSections,
   onCollapsedPanelSectionsChange,
+  initialFloatingWindows = defaultFloatingWindows,
+  onFloatingWindowsChange,
 }: AppProps) {
   useGameUpdates(controller);
   const [language, setLanguageState] = useState(getLanguage());
   const [screen, setScreen] = useState<Screen>(initialScreen);
   const [collapsedSections, setCollapsedSections] = useState(initialCollapsedPanelSections);
+  const [floatingWindows, setFloatingWindows] = useState(initialFloatingWindows);
   useKeyboardShortcuts(controller, screen === 'run');
 
   useEffect(() => {
@@ -58,6 +73,12 @@ export function App({
     const next = { ...collapsedSections, [id]: collapsed };
     setCollapsedSections(next);
     onCollapsedPanelSectionsChange?.(next);
+  };
+
+  const setWindowState = (id: FloatingWindowId) => (state: FloatingWindowState) => {
+    const next = { ...floatingWindows, [id]: state };
+    setFloatingWindows(next);
+    onFloatingWindowsChange?.(next);
   };
 
   const startNewRun = () => {
@@ -83,6 +104,10 @@ export function App({
     <div class="layout">
       <main class="battlefield">
         <Battlefield controller={controller} />
+        {/* Floating windows during play only; the Run End summary and Memory Tree cover the battlefield. */}
+        {screen === 'run' && !run.runEnd && (
+          <DamageWindow run={run} state={floatingWindows.damage} onStateChange={setWindowState('damage')} />
+        )}
         {screen === 'run' && !run.runEnd && <Notice notice={notice} />}
         {controller.paused && !ended && (
           <div class="paused-badge" aria-live="polite">
@@ -151,11 +176,7 @@ export function App({
           )}
         </div>
 
-        <ResistanceDamageSection
-          run={run}
-          collapsed={collapsedSections.resistanceAndDamage}
-          onCollapsedChange={setSectionCollapsed('resistanceAndDamage')}
-        />
+        <ResistanceSection run={run} />
 
         <RunUpgradeList
           controller={controller}

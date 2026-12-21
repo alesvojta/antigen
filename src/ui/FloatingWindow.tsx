@@ -1,0 +1,126 @@
+import type { ComponentChildren } from 'preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import { t } from '../i18n';
+import type { FloatingWindowState } from '../save';
+import { clampPosition, placementAt, windowPosition, type Size, type WindowPosition } from './floatingWindowLayout';
+
+/** A drag in progress: where the pointer and the window started. */
+interface Drag {
+  readonly pointerId: number;
+  readonly startX: number;
+  readonly startY: number;
+  readonly start: WindowPosition;
+}
+
+/**
+ * A small window floating over the battlefield (DESIGN: Plovoucí okna): a
+ * semi-transparent card with a title bar. Dragging the title bar (mouse or
+ * touch) moves it; its button collapses it to the title bar. It stays inside
+ * its positioned parent (the battlefield), also when that resizes, and keeps
+ * its distance from the corner it was dropped nearest to. Where it sits and
+ * whether it is collapsed is the caller's (saved) state, changed only when a
+ * drag ends or the button is pressed. Outside its own rectangle it lets
+ * clicks through to the battlefield.
+ */
+export function FloatingWindow({
+  id,
+  class: className,
+  title,
+  state,
+  onStateChange,
+  children,
+}: {
+  /** Unique id prefix for the title and content elements. */
+  id: string;
+  class?: string;
+  title: string;
+  state: FloatingWindowState;
+  onStateChange: (state: FloatingWindowState) => void;
+  children: ComponentChildren;
+}) {
+  const element = useRef<HTMLDivElement>(null);
+  const [area, setArea] = useState<Size | null>(null);
+  const [size, setSize] = useState<Size | null>(null);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [dragPosition, setDragPosition] = useState<WindowPosition | null>(null);
+
+  useEffect(() => {
+    const windowElement = element.current;
+    const parent = windowElement?.parentElement;
+    if (!windowElement || !parent) return;
+    const measure = () => {
+      setArea({ width: parent.clientWidth, height: parent.clientHeight });
+      setSize({ width: windowElement.offsetWidth, height: windowElement.offsetHeight });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(parent);
+    observer.observe(windowElement);
+    return () => observer.disconnect();
+  }, []);
+
+  const measured = area !== null && size !== null;
+  const position = measured ? (dragPosition ? clampPosition(dragPosition, area, size) : windowPosition(state, area, size)) : null;
+
+  const onPointerDown = (event: PointerEvent) => {
+    if (!position || event.button !== 0 || (event.target as Element).closest('button')) return;
+    // No text selection, no focus change; the pointer stays with the title bar until released.
+    event.preventDefault();
+    (event.currentTarget as Element).setPointerCapture(event.pointerId);
+    setDrag({ pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, start: position });
+    setDragPosition(position);
+  };
+  const onPointerMove = (event: PointerEvent) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    setDragPosition({ left: drag.start.left + event.clientX - drag.startX, top: drag.start.top + event.clientY - drag.startY });
+  };
+  const endDrag = (event: PointerEvent) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    if (dragPosition && measured) {
+      const placement = placementAt(dragPosition, area, size);
+      if (placement.corner !== state.corner || placement.offsetX !== state.offsetX || placement.offsetY !== state.offsetY) {
+        onStateChange({ ...state, ...placement });
+      }
+    }
+    setDrag(null);
+    setDragPosition(null);
+  };
+
+  const titleId = `${id}-title`;
+  const contentId = `${id}-content`;
+  const { collapsed } = state;
+  return (
+    <div
+      ref={element}
+      class={`floating-window${className ? ` ${className}` : ''}${drag ? ' floating-window-dragging' : ''}`}
+      role="region"
+      aria-labelledby={titleId}
+      // Hidden until measured, so it does not flash at the top left first.
+      style={position ? { left: `${position.left}px`, top: `${position.top}px` } : { visibility: 'hidden' }}
+    >
+      <div
+        class="floating-window-title"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
+      >
+        <h2 id={titleId}>{title}</h2>
+        <button
+          type="button"
+          class="floating-window-toggle"
+          aria-expanded={!collapsed}
+          aria-controls={contentId}
+          aria-label={t(collapsed ? 'floatingWindow.expand' : 'floatingWindow.collapse', { title })}
+          title={t(collapsed ? 'floatingWindow.expand' : 'floatingWindow.collapse', { title })}
+          onClick={() => onStateChange({ ...state, collapsed: !collapsed })}
+        >
+          <span class="chevron" aria-hidden="true" />
+        </button>
+      </div>
+      <div id={contentId} class="floating-window-content" hidden={collapsed}>
+        {!collapsed && children}
+      </div>
+    </div>
+  );
+}

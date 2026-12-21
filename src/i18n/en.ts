@@ -35,7 +35,7 @@ export const en = {
     },
   },
   damage: {
-    sectionTitle: 'Resistance and damage',
+    windowTitle: 'Damage',
     period: 'Period',
     periods: {
       run: 'Run',
@@ -51,6 +51,10 @@ export const en = {
     growth: 'Resistance grows: {share} of the Immune Cells’ damage (Lymph Node not counted), at least {threshold} needed',
     growthLegend: '▲ Resistance grows: the Damage Type dealt at least {threshold} of the Immune Cells’ damage (Lymph Node not counted).',
     noWaveYet: 'No Wave completed yet.',
+  },
+  floatingWindow: {
+    collapse: 'Collapse {title}',
+    expand: 'Expand {title}',
   },
   notices: {
     mutationTitle: 'Pathogens mutated',

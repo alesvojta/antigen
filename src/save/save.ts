@@ -13,10 +13,12 @@ export interface SaveData {
   readonly language: Language | null;
   /** UI preference: which collapsible sections of the side panel are collapsed. */
   readonly collapsedPanelSections: CollapsedPanelSections;
+  /** UI preference: where each floating window over the battlefield sits and whether it is collapsed. */
+  readonly floatingWindows: FloatingWindows;
 }
 
 /** Collapsible sections of the side panel. */
-export const panelSectionIds = ['runUpgrades', 'immuneCells', 'resistanceAndDamage'] as const;
+export const panelSectionIds = ['runUpgrades', 'immuneCells'] as const;
 export type PanelSectionId = (typeof panelSectionIds)[number];
 /** Per section: true = collapsed. */
 export type CollapsedPanelSections = Readonly<Record<PanelSectionId, boolean>>;
@@ -28,7 +30,42 @@ export type CollapsedPanelSections = Readonly<Record<PanelSectionId, boolean>>;
 export const defaultCollapsedPanelSections: CollapsedPanelSections = {
   runUpgrades: false,
   immuneCells: true,
-  resistanceAndDamage: true,
+};
+
+/** Floating windows over the battlefield. */
+export const floatingWindowIds = ['damage'] as const;
+export type FloatingWindowId = (typeof floatingWindowIds)[number];
+
+export const windowCorners = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
+export type WindowCorner = (typeof windowCorners)[number];
+
+/**
+ * Where a floating window sits: anchored to the nearest corner of the
+ * battlefield, `offsetX`/`offsetY` CSS pixels in from that corner's edges, so
+ * it keeps its distance from that corner when the battlefield resizes.
+ */
+export interface FloatingWindowPlacement {
+  readonly corner: WindowCorner;
+  readonly offsetX: number;
+  readonly offsetY: number;
+}
+
+/** UI preference for one floating window: placement and whether it is collapsed to its title bar. */
+export interface FloatingWindowState extends FloatingWindowPlacement {
+  readonly collapsed: boolean;
+}
+
+export type FloatingWindows = Readonly<Record<FloatingWindowId, FloatingWindowState>>;
+
+/** Distance of a window's default placement from its corner, in CSS pixels. */
+export const FLOATING_WINDOW_MARGIN_PX = 12;
+
+/**
+ * Default placement per window (DESIGN: Plovoucí okna): the damage overview
+ * bottom left, expanded; the Pathogen legend will take the top left.
+ */
+export const defaultFloatingWindows: FloatingWindows = {
+  damage: { corner: 'bottomLeft', offsetX: FLOATING_WINDOW_MARGIN_PX, offsetY: FLOATING_WINDOW_MARGIN_PX, collapsed: false },
 };
 
 /** The subset of the Web Storage API the save needs (injectable for tests). */
@@ -68,7 +105,12 @@ export interface LoadResult {
   readonly status: 'empty' | 'loaded' | 'migrated' | 'corrupt' | 'unavailable';
 }
 
-const freshData = (): SaveData => ({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsedPanelSections });
+const freshData = (): SaveData => ({
+  progress: newMetaProgress(),
+  language: null,
+  collapsedPanelSections: defaultCollapsedPanelSections,
+  floatingWindows: defaultFloatingWindows,
+});
 
 /** Holds the current save data and writes all of it on every update. */
 export class SaveStore {
@@ -114,7 +156,7 @@ export class SaveStore {
   /** Changes part of the save and writes it. Returns false if storage refused the write. */
   update(patch: Partial<SaveData>): boolean {
     this.current = { ...this.current, ...patch };
-    const { progress, language, collapsedPanelSections } = this.current;
+    const { progress, language, collapsedPanelSections, floatingWindows } = this.current;
     const serialized = {
       version: this.format.version,
       memory: progress.memory,
@@ -123,6 +165,7 @@ export class SaveStore {
       runsCompleted: progress.runsCompleted,
       language,
       collapsedPanelSections,
+      floatingWindows,
     };
     try {
       this.storage.setItem(SAVE_KEY, JSON.stringify(serialized));
@@ -162,12 +205,13 @@ function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated:
 /**
  * Checks the current-version shape. Adaptations missing from the save start at
  * 0; unknown ones are dropped. A missing or unreadable UI preference falls back
- * to its default rather than discarding progress. The unreleased
+ * to its default rather than discarding progress, and unknown panel sections
+ * or windows (e.g. the removed `resistanceAndDamage` section) are dropped. The unreleased
  * `immuneCellsCollapsed` field that preceded `collapsedPanelSections` is
  * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, runsCompleted, adaptations, language, collapsedPanelSections } = save;
+  const { memory, bestWave, runsCompleted, adaptations, language, collapsedPanelSections, floatingWindows } = save;
   if (typeof memory !== 'number' || !Number.isFinite(memory) || memory < 0) return null;
   if (!isWholeNumber(bestWave)) return null;
   if (!isWholeNumber(runsCompleted)) return null;
@@ -185,6 +229,7 @@ function validate(save: Record<string, unknown>): SaveData | null {
     progress: { memory, bestWave, runsCompleted, adaptations: levels as AdaptationLevels },
     language: language ?? null,
     collapsedPanelSections: readCollapsedPanelSections(collapsedPanelSections),
+    floatingWindows: readFloatingWindows(floatingWindows),
   };
 }
 
@@ -197,6 +242,32 @@ function readCollapsedPanelSections(saved: unknown): CollapsedPanelSections {
   }
   return sections;
 }
+
+/** Each known window as saved, or its default if missing or unreadable. */
+function readFloatingWindows(saved: unknown): FloatingWindows {
+  const windows: Record<FloatingWindowId, FloatingWindowState> = { ...defaultFloatingWindows };
+  if (!isRecord(saved)) return windows;
+  for (const id of floatingWindowIds) {
+    const entry = saved[id];
+    if (isFloatingWindowState(entry)) {
+      windows[id] = { corner: entry.corner, offsetX: entry.offsetX, offsetY: entry.offsetY, collapsed: entry.collapsed };
+    }
+  }
+  return windows;
+}
+
+function isFloatingWindowState(value: unknown): value is FloatingWindowState {
+  if (!isRecord(value)) return false;
+  const { corner, offsetX, offsetY, collapsed } = value;
+  return (
+    windowCorners.includes(corner as WindowCorner) &&
+    isOffset(offsetX) &&
+    isOffset(offsetY) &&
+    typeof collapsed === 'boolean'
+  );
+}
+
+const isOffset = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);

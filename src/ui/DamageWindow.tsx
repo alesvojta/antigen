@@ -1,40 +1,33 @@
 import { useState } from 'preact/hooks';
 import { t } from '../i18n';
 import type { Run } from '../sim';
-import { CollapsibleSection } from './CollapsibleSection';
+import type { FloatingWindowState } from '../save';
 import { damageOverview, type DamagePeriod } from './damageView';
-import { DamageTypeIcon, ResistanceIndicators } from './ResistanceIndicators';
+import { FloatingWindow } from './FloatingWindow';
+import { DamageTypeIcon } from './ResistanceIndicators';
 
 const periods: readonly DamagePeriod[] = ['run', 'lastWave'];
 
 /**
- * "Resistance and damage": the Resistance indicators stay visible under the
- * heading; expanded, the damage overview follows (Run or last Wave). Appears
- * once an Immune Cell Type is unlocked (progressive reveal), also in Runs
- * without Mutation, where only the overview is there.
+ * The damage overview (Run or last Wave) as a floating window over the
+ * battlefield. Appears once an Immune Cell Type is unlocked (progressive
+ * reveal), also in Runs without Mutation.
  */
-export function ResistanceDamageSection({
+export function DamageWindow({
   run,
-  collapsed,
-  onCollapsedChange,
+  state,
+  onStateChange,
 }: {
   run: Run;
-  collapsed: boolean;
-  onCollapsedChange: (collapsed: boolean) => void;
+  state: FloatingWindowState;
+  onStateChange: (state: FloatingWindowState) => void;
 }) {
   const [period, setPeriod] = useState<DamagePeriod>('run');
   if (run.unlockedImmuneCellTypes.length === 0) return null;
   return (
-    <CollapsibleSection
-      id="resistance-damage"
-      class="resistance-damage"
-      title={t('damage.sectionTitle')}
-      pinned={<ResistanceIndicators run={run} />}
-      collapsed={collapsed}
-      onCollapsedChange={onCollapsedChange}
-    >
+    <FloatingWindow id="damage-window" class="damage-window" title={t('damage.windowTitle')} state={state} onStateChange={onStateChange}>
       <DamageOverviewPanel run={run} period={period} onPeriodChange={setPeriod} />
-    </CollapsibleSection>
+    </FloatingWindow>
   );
 }
 
@@ -50,7 +43,8 @@ function DamageOverviewPanel({
   const overview = damageOverview(run, period);
   return (
     <div class="damage-overview">
-      <div class="toggle-group damage-period" role="group" aria-label={t('damage.period')}>
+      {/* Subtle text tabs, the active one underlined. */}
+      <div class="damage-period" role="group" aria-label={t('damage.period')}>
         {periods.map((option) => (
           <button key={option} type="button" aria-pressed={period === option} onClick={() => onPeriodChange(option)}>
             {t(`damage.periods.${option}`)}
