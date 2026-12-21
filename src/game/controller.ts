@@ -1,8 +1,25 @@
-import type { GameConfig, RunUpgradeId } from '../data/config';
-import { advanceRun, createRun, purchaseRunUpgrade, retreat, type PurchaseResult, type Run } from '../sim';
+import type { AdaptationId, GameConfig, RunUpgradeId } from '../data/config';
+import {
+  advanceRun,
+  createRun,
+  maxGameSpeed,
+  newMetaProgress,
+  purchaseAdaptation,
+  purchaseRunUpgrade,
+  recordRunEnd,
+  retreat,
+  type MetaProgress,
+  type PurchaseResult,
+  type Run,
+  type RunEndRecord,
+} from '../sim';
 
-/** Game speed multipliers the player can pick (2× becomes an Adaptation later). */
+/** Game speed multipliers the player can pick; 2× needs the Acceleration Adaptation. */
 export type GameSpeed = 1 | 2;
+
+export type AdaptationPurchaseOutcome =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'insufficientMemory' | 'maxLevel' };
 
 /** Longest real frame time fed to the simulation, so a backgrounded tab doesn't fast-forward. */
 export const MAX_FRAME_SECONDS = 0.25;
@@ -20,6 +37,10 @@ export interface GameControllerOptions {
   readonly nextSeed?: () => number;
   /** Defaults to requestAnimationFrame. Injectable for tests. */
   readonly scheduler?: FrameScheduler;
+  /** Meta progression to start from (e.g. loaded from the save). Defaults to a fresh one. */
+  readonly progress?: MetaProgress;
+  /** Called with the new meta progression after every Run End and Adaptation purchase (to save it). */
+  readonly onProgressChange?: (progress: MetaProgress) => void;
 }
 
 type Listener = () => void;
@@ -50,12 +71,32 @@ export class GameController {
   private frameHandle: number | null = null;
   private lastFrameMs: number | null = null;
   private secondsSinceNotify = 0;
+  private currentProgress: MetaProgress;
+  private currentRunEndRecord: RunEndRecord | null = null;
+  private readonly onProgressChange: (progress: MetaProgress) => void;
 
   constructor(options: GameControllerOptions) {
     this.config = options.config;
     this.nextSeed = options.nextSeed ?? defaultSeed;
     this.scheduler = options.scheduler ?? animationFrameScheduler;
-    this.currentRun = createRun(this.config, this.nextSeed());
+    this.currentProgress = options.progress ?? newMetaProgress();
+    this.onProgressChange = options.onProgressChange ?? (() => {});
+    this.currentRun = this.createRun();
+  }
+
+  /** Memory, Adaptations and Best Wave, as of now. */
+  get progress(): MetaProgress {
+    return this.currentProgress;
+  }
+
+  /** Memory Payout and Best Wave outcome of the current Run, once it has ended. */
+  get runEndRecord(): RunEndRecord | null {
+    return this.currentRunEndRecord;
+  }
+
+  /** Fastest game speed the player may pick (Acceleration). */
+  get maxSpeed(): number {
+    return maxGameSpeed(this.config, this.currentProgress.adaptations);
   }
 
   get run(): Run {
@@ -95,6 +136,7 @@ export class GameController {
 
     this.secondsSinceNotify += frameSeconds;
     const justEnded = wasRunning && run.runEnd !== null;
+    if (justEnded) this.recordRunEnd();
     if (justEnded || this.secondsSinceNotify >= UI_NOTIFY_INTERVAL_SECONDS - 1e-9) this.notify();
   }
 
@@ -108,10 +150,13 @@ export class GameController {
     this.setPaused(!this.isPaused);
   }
 
-  setSpeed(speed: GameSpeed): void {
-    if (this.currentSpeed === speed) return;
+  /** Returns false (and keeps the speed) if the speed is not unlocked yet. */
+  setSpeed(speed: GameSpeed): boolean {
+    if (speed > this.maxSpeed) return false;
+    if (this.currentSpeed === speed) return true;
     this.currentSpeed = speed;
     this.notify();
+    return true;
   }
 
   purchaseRunUpgrade(upgradeId: RunUpgradeId): PurchaseResult {
@@ -123,12 +168,23 @@ export class GameController {
   retreat(): void {
     if (this.currentRun.runEnd) return;
     retreat(this.currentRun);
+    this.recordRunEnd();
     this.notify();
   }
 
-  /** Replaces the current Run with a fresh one and unpauses. */
+  /** Buys the next level of an Adaptation with Memory; it applies from the next Run. */
+  purchaseAdaptation(adaptationId: AdaptationId): AdaptationPurchaseOutcome {
+    const result = purchaseAdaptation(this.config, this.currentProgress, adaptationId);
+    if (!result.ok) return result;
+    this.changeProgress(result.progress);
+    this.notify();
+    return { ok: true };
+  }
+
+  /** Replaces the current Run with a fresh one, shaped by the current Adaptations, and unpauses. */
   newRun(): void {
-    this.currentRun = createRun(this.config, this.nextSeed());
+    this.currentRun = this.createRun();
+    this.currentRunEndRecord = null;
     this.isPaused = false;
     this.notify();
   }
@@ -143,6 +199,22 @@ export class GameController {
   onFrame(listener: FrameListener): () => void {
     this.frameListeners.add(listener);
     return () => this.frameListeners.delete(listener);
+  }
+
+  private createRun(): Run {
+    return createRun(this.config, this.nextSeed(), this.currentProgress.adaptations);
+  }
+
+  private recordRunEnd(): void {
+    const runEnd = this.currentRun.runEnd;
+    if (!runEnd || this.currentRunEndRecord) return;
+    this.currentRunEndRecord = recordRunEnd(this.config, this.currentProgress, runEnd);
+    this.changeProgress(this.currentRunEndRecord.progress);
+  }
+
+  private changeProgress(progress: MetaProgress): void {
+    this.currentProgress = progress;
+    this.onProgressChange(progress);
   }
 
   private notify(): void {

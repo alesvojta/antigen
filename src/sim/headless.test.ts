@@ -1,24 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { config, runUpgradeIds } from '../data/config';
-import { advanceRun, createRun, purchaseRunUpgrade, type Run } from './run';
-import { simulateRun, type Strategy } from './headless';
+import { adaptationIds, config, type AdaptationConfig, type GameConfig } from '../data/config';
+import { advanceRun, createRun } from './run';
+import {
+  greedyStrategy as greedy,
+  simulateMetaProgression,
+  simulateRun,
+  spendMemoryGreedily,
+  type Strategy,
+} from './headless';
+import { adaptationCost, memoryPayout, newMetaProgress, noAdaptations } from './metaProgress';
 
 const noPurchases: Strategy = { decisionIntervalSeconds: 1, decide: () => {} };
-
-/** Each second, buy the cheapest affordable Run Upgrade (repeatedly, while any is affordable). */
-const greedy: Strategy = {
-  decisionIntervalSeconds: 1,
-  decide: (run: Run) => {
-    for (;;) {
-      const affordable = runUpgradeIds
-        .filter((id) => run.runUpgrades[id].level < config.runUpgrades[id].maxLevel)
-        .filter((id) => run.runUpgrades[id].cost <= run.atp)
-        .sort((a, b) => run.runUpgrades[a].cost - run.runUpgrades[b].cost);
-      const cheapest = affordable[0];
-      if (!cheapest || !purchaseRunUpgrade(run, cheapest).ok) return;
-    }
-  },
-};
 
 const TEN_MINUTES = 600;
 
@@ -56,5 +48,78 @@ describe('headless Run (smoke)', () => {
       expect(summary.waveReached).toBeGreaterThanOrEqual(3);
       expect(summary.waveReached).toBeLessThanOrEqual(5);
     }
+  });
+});
+
+describe('spending Memory greedily between Runs', () => {
+  const adaptation: AdaptationConfig = { branch: 'body', baseCost: 100, costGrowth: 2, effectPerLevel: 1, maxLevel: Infinity };
+  const cfg: GameConfig = {
+    ...config,
+    adaptations: {
+      ...(Object.fromEntries(adaptationIds.map((id) => [id, adaptation])) as GameConfig['adaptations']),
+      resilience: { ...adaptation, baseCost: 5 },
+      healing: { ...adaptation, baseCost: 7 },
+      acceleration: { ...adaptation, baseCost: 6, maxLevel: 1 },
+    },
+  };
+
+  it('repeatedly buys the cheapest affordable Adaptation until none is affordable', () => {
+    const { progress, bought } = spendMemoryGreedily(cfg, { ...newMetaProgress(), memory: 30 });
+    // 5 (Resilience) → 6 (Acceleration) → 7 (Healing) → 10 (Resilience 2); 2 Memory left, next cheapest is 14.
+    expect(bought).toEqual(['resilience', 'acceleration', 'healing', 'resilience']);
+    expect(progress.memory).toBe(2);
+    expect(progress.adaptations).toEqual({ ...noAdaptations, resilience: 2, acceleration: 1, healing: 1 });
+  });
+});
+
+describe('meta progression (balancing)', () => {
+  const runs = simulateMetaProgression(config, { runCount: 10, firstSeed: 1, strategy: greedy, maxSeconds: TEN_MINUTES });
+
+  if (process.env['META_TABLE']) {
+    console.table(
+      runs.map((r, i) => ({
+        run: i + 1,
+        wave: r.waveReached,
+        memoryPayout: r.memoryPayout,
+        bought: r.adaptationsBought.join(', '),
+        memoryLeft: r.progress.memory,
+      })),
+    );
+  }
+
+  it('is deterministic', () => {
+    expect(simulateMetaProgression(config, { runCount: 3, firstSeed: 1, strategy: greedy, maxSeconds: TEN_MINUTES })).toEqual(
+      runs.slice(0, 3),
+    );
+  });
+
+  it('starts each Run with the Adaptations bought so far and pays out by the Wave reached', () => {
+    expect(runs[0]!.waveReached).toBe(simulateRun(config, 1, greedy, TEN_MINUTES).waveReached);
+    for (const run of runs) {
+      expect(run.memoryPayout).toBe(memoryPayout(config, run.waveReached, run.adaptationsAtStart));
+    }
+  });
+
+  it('the first Run pays for 1–3 cheap Adaptations', () => {
+    expect(runs[0]!.adaptationsBought.length).toBeGreaterThanOrEqual(1);
+    expect(runs[0]!.adaptationsBought.length).toBeLessThanOrEqual(3);
+  });
+
+  it('a few Runs of buying Adaptations reach Wave 8–10, and Runs never get much worse', () => {
+    expect(Math.max(...runs.slice(0, 6).map((r) => r.waveReached))).toBeGreaterThanOrEqual(8);
+    expect(runs[9]!.waveReached).toBeGreaterThanOrEqual(8);
+    for (let i = 1; i < runs.length; i++) {
+      expect(runs[i]!.waveReached).toBeGreaterThanOrEqual(runs[i - 1]!.waveReached - 1);
+    }
+  });
+
+  it('costs stay in reach: the cheapest Adaptation never costs more than a Run pays', () => {
+    const last = runs[runs.length - 1]!;
+    const cheapest = Math.min(
+      ...adaptationIds
+        .filter((id) => last.progress.adaptations[id] < config.adaptations[id].maxLevel)
+        .map((id) => adaptationCost(config, id, last.progress.adaptations[id])),
+    );
+    expect(cheapest).toBeLessThanOrEqual(last.memoryPayout);
   });
 });

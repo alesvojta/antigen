@@ -15,5 +15,28 @@ export {
   type RunEndSummary,
   type RunUpgradeState,
 } from './run';
+export {
+  adaptationCost,
+  adaptationEffect,
+  maxGameSpeed,
+  memoryPayout,
+  newMetaProgress,
+  noAdaptations,
+  purchaseAdaptation,
+  recordRunEnd,
+  runModifiers,
+  type AdaptationLevels,
+  type AdaptationPurchaseResult,
+  type MetaProgress,
+  type RunEndRecord,
+  type RunModifiers,
+} from './metaProgress';
 export type { DamageType } from './damage';
-export { simulateRun, type Strategy } from './headless';
+export {
+  greedyStrategy,
+  simulateMetaProgression,
+  simulateRun,
+  spendMemoryGreedily,
+  type MetaProgressionRun,
+  type Strategy,
+} from './headless';

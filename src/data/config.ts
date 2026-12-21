@@ -29,6 +29,34 @@ export const runUpgradeIds: readonly RunUpgradeId[] = [
   'atpGain',
 ];
 
+/** Adaptations in the Memory Tree (GLOSSARY: Adaptation). */
+export type AdaptationId =
+  | 'strongerLymphNode'
+  | 'resilience'
+  | 'healing'
+  | 'atpReserve'
+  | 'efficientMetabolism'
+  | 'cheaperSynthesis'
+  | 'immunologicalMemory'
+  | 'acceleration';
+
+/** Display order of Adaptations within their Memory Tree branch. */
+export const adaptationIds: readonly AdaptationId[] = [
+  'strongerLymphNode',
+  'resilience',
+  'healing',
+  'atpReserve',
+  'efficientMetabolism',
+  'cheaperSynthesis',
+  'acceleration',
+  'immunologicalMemory',
+];
+
+/** Memory Tree branches (GLOSSARY: Memory Tree), in display order. */
+export type MemoryTreeBranch = 'innate' | 'adaptive' | 'body';
+
+export const memoryTreeBranches: readonly MemoryTreeBranch[] = ['innate', 'adaptive', 'body'];
+
 export interface BattlefieldConfig {
   /** Pathogens spawn on this circle around the Lymph Node. */
   readonly radius: number;
@@ -84,6 +112,29 @@ export interface RunUpgradeConfig {
   readonly maxLevel: number;
 }
 
+export interface AdaptationConfig {
+  readonly branch: MemoryTreeBranch;
+  /** cost(level) = ⌈baseCost × costGrowth^level⌉ (whole Memory) */
+  readonly baseCost: number;
+  readonly costGrowth: number;
+  /**
+   * Effect of each level; its meaning depends on the Adaptation:
+   * a flat bonus to a starting Lymph Node stat or starting ATP, a fraction
+   * (0.1 = +10 %) for ATP gain and Memory Payout, a per-level cost factor
+   * reduction for Cheaper Synthesis (cost × (1 − effect)^level), or extra
+   * game speed steps for Acceleration.
+   */
+  readonly effectPerLevel: number;
+  /** Highest purchasable level (`Infinity` for no cap). */
+  readonly maxLevel: number;
+}
+
+export interface MemoryPayoutConfig {
+  /** payout = ⌊base × waveReached^exponent × Immunological Memory multiplier⌋ */
+  readonly base: number;
+  readonly exponent: number;
+}
+
 export interface GameConfig {
   /** Fixed simulation step in seconds (ADR 0001: speed-ups add steps, never lengthen them). */
   readonly simStepSeconds: number;
@@ -95,13 +146,17 @@ export interface GameConfig {
   readonly waves: WaveConfig;
   /** Each Run Upgrade raises the Lymph Node stat of the same name. */
   readonly runUpgrades: Readonly<Record<RunUpgradeId, RunUpgradeConfig>>;
+  /** Memory earned at Run End. */
+  readonly memoryPayout: MemoryPayoutConfig;
+  /** Permanent Memory Tree purchases that shape every new Run. */
+  readonly adaptations: Readonly<Record<AdaptationId, AdaptationConfig>>;
 }
 
 export const config: GameConfig = {
   simStepSeconds: 1 / 60,
   startingAtp: 0,
   battlefield: {
-    radius: 260,
+    radius: 300,
   },
   lymphNode: {
     radius: 40,
@@ -116,7 +171,7 @@ export const config: GameConfig = {
   pathogenTypes: {
     streptococcus: {
       radius: 10,
-      hp: 15,
+      hp: 10,
       speed: 40,
       contactDamagePerSecond: 1.5,
       atpReward: 2,
@@ -132,9 +187,23 @@ export const config: GameConfig = {
   runUpgrades: {
     damage: { baseCost: 5, costGrowth: 1.15, effectPerLevel: 3, maxLevel: Infinity },
     attackSpeed: { baseCost: 8, costGrowth: 1.15, effectPerLevel: 0.1, maxLevel: Infinity },
-    range: { baseCost: 10, costGrowth: 1.15, effectPerLevel: 10, maxLevel: 10 },
+    range: { baseCost: 10, costGrowth: 1.15, effectPerLevel: 10, maxLevel: 9 },
     maxHp: { baseCost: 5, costGrowth: 1.12, effectPerLevel: 20, maxLevel: Infinity },
     regeneration: { baseCost: 8, costGrowth: 1.12, effectPerLevel: 0.5, maxLevel: Infinity },
     atpGain: { baseCost: 15, costGrowth: 1.15, effectPerLevel: 0.1, maxLevel: Infinity },
+  },
+  memoryPayout: {
+    base: 1.5,
+    exponent: 1.5,
+  },
+  adaptations: {
+    strongerLymphNode: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 3, maxLevel: Infinity },
+    resilience: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 25, maxLevel: Infinity },
+    healing: { branch: 'body', baseCost: 12, costGrowth: 1.45, effectPerLevel: 0.3, maxLevel: Infinity },
+    atpReserve: { branch: 'body', baseCost: 10, costGrowth: 1.45, effectPerLevel: 10, maxLevel: Infinity },
+    efficientMetabolism: { branch: 'body', baseCost: 15, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },
+    cheaperSynthesis: { branch: 'body', baseCost: 20, costGrowth: 1.7, effectPerLevel: 0.05, maxLevel: 10 },
+    acceleration: { branch: 'body', baseCost: 30, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    immunologicalMemory: { branch: 'adaptive', baseCost: 25, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },
   },
 };

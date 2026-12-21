@@ -3,6 +3,7 @@ import type { GameController, GameSpeed } from '../game/controller';
 import { formatNumber, getLanguage, setLanguage, t, type Language } from '../i18n';
 import { Battlefield } from './Battlefield';
 import { formatClock } from './format';
+import { MemoryTreeScreen } from './MemoryTreeScreen';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
 import { useGameUpdates } from './useGame';
@@ -10,10 +11,21 @@ import { useGameUpdates } from './useGame';
 const speeds: readonly GameSpeed[] = [1, 2];
 const languages: readonly Language[] = ['en', 'cs'];
 
-export function App({ controller }: { controller: GameController }) {
+/** `run`: playing (or the Run End summary); `memoryTree`: between Runs, spending Memory. */
+export type Screen = 'run' | 'memoryTree';
+
+export interface AppProps {
+  readonly controller: GameController;
+  readonly initialScreen?: Screen;
+  /** Called after the player picks a language (to save it). */
+  readonly onLanguageChange?: (language: Language) => void;
+}
+
+export function App({ controller, initialScreen = 'run', onLanguageChange }: AppProps) {
   useGameUpdates(controller);
   const [language, setLanguageState] = useState(getLanguage());
-  useKeyboardShortcuts(controller);
+  const [screen, setScreen] = useState<Screen>(initialScreen);
+  useKeyboardShortcuts(controller, screen === 'run');
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -22,11 +34,23 @@ export function App({ controller }: { controller: GameController }) {
   const changeLanguage = (next: Language) => {
     setLanguage(next);
     setLanguageState(next);
+    onLanguageChange?.(next);
+  };
+
+  const startNewRun = () => {
+    controller.newRun();
+    setScreen('run');
   };
 
   const run = controller.run;
   const { lymphNode } = run;
-  const ended = run.runEnd !== null;
+  const { progress } = controller;
+  // Run controls are inactive after Run End and while the Memory Tree is open.
+  const ended = run.runEnd !== null || screen !== 'run';
+  // Progressive reveal: speeds appear only once Acceleration unlocks more than 1×.
+  const unlockedSpeeds = speeds.filter((speed) => speed <= controller.maxSpeed);
+  // Memory appears after the first Run End.
+  const showMemory = progress.bestWave > 0 || progress.memory > 0;
 
   return (
     <div class="layout">
@@ -37,7 +61,8 @@ export function App({ controller }: { controller: GameController }) {
             {t('controls.paused')}
           </div>
         )}
-        <RunEndOverlay controller={controller} />
+        {screen === 'run' && <RunEndOverlay controller={controller} onContinue={() => setScreen('memoryTree')} />}
+        {screen === 'memoryTree' && <MemoryTreeScreen controller={controller} onNewRun={startNewRun} />}
       </main>
       <aside class="panel">
         <header class="panel-header">
@@ -62,6 +87,12 @@ export function App({ controller }: { controller: GameController }) {
           <dt>{t('hud.atp')}</dt>
           {/* Rounded down: Run Upgrade costs are whole ATP, so "6 ATP" shown means a 6 ATP cost is affordable. */}
           <dd>{formatNumber(Math.floor(run.atp), language)}</dd>
+          {showMemory && (
+            <>
+              <dt>{t('hud.memory')}</dt>
+              <dd>{formatNumber(progress.memory, language)}</dd>
+            </>
+          )}
           <dt>{t('hud.lymphNodeHp')}</dt>
           <dd>
             {t('hud.hpValue', { hp: Math.ceil(lymphNode.hp), maxHp: lymphNode.maxHp })}
@@ -75,22 +106,24 @@ export function App({ controller }: { controller: GameController }) {
           <button type="button" disabled={ended} onClick={() => controller.togglePause()} title={t('controls.pauseHint')}>
             {controller.paused ? t('controls.resume') : t('controls.pause')}
           </button>
-          <div class="toggle-group" role="group" aria-label={t('controls.speedLabel')}>
-            {speeds.map((speed) => (
-              <button
-                key={speed}
-                type="button"
-                disabled={ended}
-                aria-pressed={controller.speed === speed}
-                onClick={() => controller.setSpeed(speed)}
-              >
-                {t('controls.speed', { speed })}
-              </button>
-            ))}
-          </div>
+          {unlockedSpeeds.length > 1 && (
+            <div class="toggle-group" role="group" aria-label={t('controls.speedLabel')}>
+              {unlockedSpeeds.map((speed) => (
+                <button
+                  key={speed}
+                  type="button"
+                  disabled={ended}
+                  aria-pressed={controller.speed === speed}
+                  onClick={() => controller.setSpeed(speed)}
+                >
+                  {t('controls.speed', { speed })}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
 
-        <RunUpgradeList controller={controller} />
+        <RunUpgradeList controller={controller} disabled={ended} />
 
         <button type="button" class="retreat" disabled={ended} onClick={() => controller.retreat()}>
           {t('controls.retreat')}
@@ -100,9 +133,13 @@ export function App({ controller }: { controller: GameController }) {
   );
 }
 
-/** Space toggles pause. Handled on keydown; keyup is swallowed so a focused button isn't also clicked. */
-function useKeyboardShortcuts(controller: GameController): void {
+/**
+ * Space toggles pause while a Run is on screen. Handled on keydown; keyup is
+ * swallowed so a focused button isn't also clicked.
+ */
+function useKeyboardShortcuts(controller: GameController, enabled: boolean): void {
   useEffect(() => {
+    if (!enabled) return;
     const isSpace = (event: KeyboardEvent) => event.code === 'Space';
     const onKeyDown = (event: KeyboardEvent) => {
       if (!isSpace(event)) return;
@@ -118,5 +155,5 @@ function useKeyboardShortcuts(controller: GameController): void {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [controller]);
+  }, [controller, enabled]);
 }

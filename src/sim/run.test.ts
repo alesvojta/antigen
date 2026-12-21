@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { config, runUpgradeIds, type GameConfig, type RunUpgradeId } from '../data/config';
+import { adaptationIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig, type RunUpgradeId } from '../data/config';
+import { noAdaptations, type AdaptationLevels } from './metaProgress';
 import { advanceRun, createRun, purchaseRunUpgrade, retreat } from './run';
 
 type ConfigOverrides = {
@@ -298,6 +299,74 @@ describe('Run', () => {
       expect(purchaseRunUpgrade(run, 'range')).toEqual({ ok: false, reason: 'maxLevel' });
       expect(run.atp).toBe(30);
       expect(run.runUpgrades.range.level).toBe(3);
+    });
+  });
+
+  describe('Adaptations', () => {
+    const adaptation: AdaptationConfig = { branch: 'body', baseCost: 1, costGrowth: 1, effectPerLevel: 0, maxLevel: Infinity };
+    const adaptationConfig = withConfig({
+      startingAtp: 5,
+      lymphNode: { damage: 10, maxHp: 100, regenerationPerSecond: 0, atpGainMultiplier: 1 },
+      runUpgrades: Object.fromEntries(
+        runUpgradeIds.map((id) => [id, { baseCost: 10, costGrowth: 2, effectPerLevel: 1, maxLevel: Infinity }]),
+      ) as GameConfig['runUpgrades'],
+      adaptations: {
+        ...(Object.fromEntries(adaptationIds.map((id) => [id, adaptation])) as GameConfig['adaptations']),
+        strongerLymphNode: { ...adaptation, effectPerLevel: 2 },
+        resilience: { ...adaptation, effectPerLevel: 20 },
+        healing: { ...adaptation, effectPerLevel: 0.5 },
+        atpReserve: { ...adaptation, effectPerLevel: 10 },
+        efficientMetabolism: { ...adaptation, effectPerLevel: 0.1 },
+        cheaperSynthesis: { ...adaptation, effectPerLevel: 0.25 },
+      },
+    });
+    const levels = (partial: Partial<AdaptationLevels>): AdaptationLevels => ({ ...noAdaptations, ...partial });
+
+    it('without Adaptations, a Run starts exactly as configured', () => {
+      const run = createRun(adaptationConfig, 1, noAdaptations);
+      expect(run.lymphNode).toEqual(createRun(adaptationConfig, 1).lymphNode);
+      expect(run.lymphNode.damage).toBe(10);
+      expect(run.atp).toBe(5);
+      expect(run.runUpgrades.damage.cost).toBe(10);
+    });
+
+    it('raise the starting Lymph Node stats and starting ATP by effect × level', () => {
+      const run = createRun(
+        adaptationConfig,
+        1,
+        levels({ strongerLymphNode: 2, resilience: 1, healing: 3, atpReserve: 2, efficientMetabolism: 2 }),
+      );
+      expect(run.lymphNode.damage).toBe(14);
+      expect(run.lymphNode.maxHp).toBe(120);
+      expect(run.lymphNode.hp).toBe(120);
+      expect(run.lymphNode.regenerationPerSecond).toBe(1.5);
+      expect(run.lymphNode.atpGainMultiplier).toBeCloseTo(1.2, 9);
+      expect(run.atp).toBe(25);
+    });
+
+    it('Run Upgrades add on top of the Adaptation bonus', () => {
+      const run = createRun(adaptationConfig, 1, levels({ strongerLymphNode: 2, resilience: 1, atpReserve: 10 }));
+      purchaseRunUpgrade(run, 'damage');
+      purchaseRunUpgrade(run, 'maxHp');
+      expect(run.lymphNode.damage).toBe(15);
+      expect(run.lymphNode.maxHp).toBe(121);
+      expect(run.lymphNode.hp).toBe(121);
+    });
+
+    it('Cheaper Synthesis multiplies Run Upgrade costs per level, keeping them whole ATP', () => {
+      const run = createRun(adaptationConfig, 1, levels({ cheaperSynthesis: 2, atpReserve: 10 }));
+      expect(run.runUpgrades.damage.cost).toBe(6); // 10 × 0.75² = 5.625 → 6
+      purchaseRunUpgrade(run, 'damage');
+      expect(run.atp).toBe(99);
+      expect(run.runUpgrades.damage.cost).toBe(12); // 20 × 0.5625 = 11.25 → 12
+    });
+
+    it('never makes a Run Upgrade cheaper than 1 ATP', () => {
+      const free = withConfig({
+        ...adaptationConfig,
+        adaptations: { ...adaptationConfig.adaptations, cheaperSynthesis: { ...adaptation, effectPerLevel: 1 } },
+      });
+      expect(createRun(free, 1, levels({ cheaperSynthesis: 1 })).runUpgrades.damage.cost).toBe(1);
     });
   });
 

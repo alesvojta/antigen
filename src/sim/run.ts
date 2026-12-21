@@ -7,6 +7,7 @@ import {
   type RunUpgradeId,
 } from '../data/config';
 import type { DamageType } from './damage';
+import { noAdaptations, runModifiers, type AdaptationLevels } from './metaProgress';
 import { createRng, type Rng } from './rng';
 
 /** Tolerance for comparing accumulated float time against fixed step boundaries. */
@@ -119,36 +120,47 @@ interface RunState extends Mutable<Run> {
   /** Real time handed to `advanceRun` not yet consumed by a fixed step. */
   unsimulatedSeconds: number;
   secondsSinceSpawn: number;
+  /** Lymph Node stats before Run Upgrades: config plus Adaptations. */
+  startingLymphNode: LymphNodeConfig;
+  runUpgradeCostMultiplier: number;
 }
 
 const internal = (run: Run) => run as RunState;
 
-export function createRun(config: GameConfig, seed: number): Run {
+/** Starts a Run shaped by the player's Adaptations (none by default). */
+export function createRun(config: GameConfig, seed: number, adaptations: AdaptationLevels = noAdaptations): Run {
+  const modifiers = runModifiers(config, adaptations);
+  const start = modifiers.lymphNode;
   const state: RunState = {
     config,
     seed,
     elapsedSeconds: 0,
     stepCount: 0,
     wave: 1,
-    atp: config.startingAtp,
+    atp: modifiers.startingAtp,
     lymphNode: {
       x: 0,
       y: 0,
-      radius: config.lymphNode.radius,
-      hp: config.lymphNode.maxHp,
-      maxHp: config.lymphNode.maxHp,
-      damage: config.lymphNode.damage,
-      attacksPerSecond: config.lymphNode.attacksPerSecond,
-      range: config.lymphNode.range,
-      regenerationPerSecond: config.lymphNode.regenerationPerSecond,
-      atpGainMultiplier: config.lymphNode.atpGainMultiplier,
+      radius: start.radius,
+      hp: start.maxHp,
+      maxHp: start.maxHp,
+      damage: start.damage,
+      attacksPerSecond: start.attacksPerSecond,
+      range: start.range,
+      regenerationPerSecond: start.regenerationPerSecond,
+      atpGainMultiplier: start.atpGainMultiplier,
     },
     pathogens: [],
     projectiles: [],
     pathogensDestroyed: 0,
     runUpgrades: Object.fromEntries(
-      runUpgradeIds.map((id) => [id, { level: 0, cost: runUpgradeCost(config.runUpgrades[id], 0) }]),
+      runUpgradeIds.map((id) => [
+        id,
+        { level: 0, cost: runUpgradeCost(config.runUpgrades[id], 0, modifiers.runUpgradeCostMultiplier) },
+      ]),
     ) as RunState['runUpgrades'],
+    startingLymphNode: start,
+    runUpgradeCostMultiplier: modifiers.runUpgradeCostMultiplier,
     secondsUntilAttack: 0,
     runEnd: null,
     rng: createRng(seed),
@@ -160,10 +172,15 @@ export function createRun(config: GameConfig, seed: number): Run {
   return state;
 }
 
-/** Whole ATP, rounded up, so the cost shown (and the ATP shown, rounded down) match what is purchasable. */
-function runUpgradeCost(upgradeConfig: RunUpgradeConfig, level: number): number {
+/**
+ * Whole ATP, rounded up, so the cost shown (and the ATP shown, rounded down)
+ * match what is purchasable. `multiplier` comes from Cheaper Synthesis; a cost
+ * never drops below 1 ATP.
+ */
+function runUpgradeCost(upgradeConfig: RunUpgradeConfig, level: number, multiplier: number): number {
   // The epsilon keeps float noise (e.g. 20.000000000000004) from adding a whole ATP.
-  return Math.ceil(upgradeConfig.baseCost * upgradeConfig.costGrowth ** level - COST_EPSILON);
+  const cost = Math.ceil(upgradeConfig.baseCost * upgradeConfig.costGrowth ** level * multiplier - COST_EPSILON);
+  return Math.max(1, cost);
 }
 
 /** Buys the next level of a Run Upgrade if the Run has enough ATP. */
@@ -177,11 +194,11 @@ export function purchaseRunUpgrade(run: Run, upgradeId: RunUpgradeId): PurchaseR
 
   state.atp -= upgrade.cost;
   upgrade.level++;
-  upgrade.cost = runUpgradeCost(upgradeConfig, upgrade.level);
+  upgrade.cost = runUpgradeCost(upgradeConfig, upgrade.level, state.runUpgradeCostMultiplier);
 
   const stat = runUpgradeStat[upgradeId];
   const previous = state.lymphNode[stat];
-  state.lymphNode[stat] = state.config.lymphNode[stat] + upgradeConfig.effectPerLevel * upgrade.level;
+  state.lymphNode[stat] = state.startingLymphNode[stat] + upgradeConfig.effectPerLevel * upgrade.level;
   if (stat === 'maxHp') state.lymphNode.hp += state.lymphNode.maxHp - previous;
   return { ok: true };
 }

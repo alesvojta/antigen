@@ -1,12 +1,34 @@
 import { render } from 'preact';
 import { config } from './data/config';
 import { GameController } from './game/controller';
+import { setLanguage } from './i18n';
+import { SaveStore, browserStorage } from './save';
 import { App } from './ui/App';
 import './ui/styles.css';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app element');
 
-const controller = new GameController({ config });
+const save = new SaveStore(browserStorage);
+const { status } = save.load();
+if (status === 'corrupt') console.warn('Antigen: the save could not be read; starting fresh (backup kept in localStorage).');
+if (status === 'unavailable') console.warn('Antigen: localStorage is unavailable; progress will not be saved.');
+if (save.data.language) setLanguage(save.data.language);
+
+const controller = new GameController({
+  config,
+  progress: save.data.progress,
+  onProgressChange: (progress) => save.update({ progress }),
+});
+// A returning player starts in the Memory Tree to spend their Memory; the waiting Run is replaced on New Run.
+const returning = save.data.progress.bestWave > 0;
+if (returning) controller.setPaused(true);
 controller.start();
-render(<App controller={controller} />, root);
+render(
+  <App
+    controller={controller}
+    initialScreen={returning ? 'memoryTree' : 'run'}
+    onLanguageChange={(language) => save.update({ language })}
+  />,
+  root,
+);

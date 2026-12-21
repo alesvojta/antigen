@@ -3,10 +3,10 @@ import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { runUpgradeStat } from '../sim';
 
-export function RunUpgradeList({ controller }: { controller: GameController }) {
+export function RunUpgradeList({ controller, disabled }: { controller: GameController; disabled: boolean }) {
   const run = controller.run;
   const language = getLanguage();
-  const ended = run.runEnd !== null;
+  const ended = disabled || run.runEnd !== null;
 
   return (
     <section class="run-upgrades">

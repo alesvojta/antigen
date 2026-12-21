@@ -11,6 +11,8 @@
   --button: #1e2736;
   --button-hover: #273347;
   --danger: #e0605a;
+  --memory: #c9a8f0;
+  --highlight: #f0d27a;
 }
 
 * {
@@ -259,6 +261,136 @@ button:focus-visible {
   padding: 0.6rem 1.4rem;
   border-color: var(--accent);
   color: var(--accent);
+}
+
+.memory {
+  color: var(--memory);
+  font-variant-numeric: tabular-nums;
+}
+
+.new-best-wave {
+  margin: 0.5rem 0 0;
+  font-weight: 600;
+  color: var(--highlight);
+  letter-spacing: 0.04em;
+}
+
+.overlay-card .stats dd.highlight {
+  color: var(--highlight);
+  font-weight: 600;
+}
+
+.memory-tree {
+  padding: 1rem;
+}
+
+.memory-tree-card {
+  width: min(560px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.memory-tree-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.memory-tree-balance {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.1rem 0.6rem;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.memory-tree-balance dt {
+  color: var(--muted);
+}
+
+.memory-tree-balance dd {
+  margin: 0;
+  text-align: right;
+}
+
+.memory-tree-balance dd.memory {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.memory-tree-intro {
+  color: var(--muted);
+  margin: 0.5rem 0 1rem;
+}
+
+.memory-tree-branch h3 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.memory-tree-branch ul {
+  list-style: none;
+  margin: 0 0 1rem;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.adaptation {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--button);
+}
+
+.adaptation-info {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.1rem 0.5rem;
+}
+
+.adaptation-name {
+  font-weight: 600;
+}
+
+.adaptation-level {
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.adaptation-description {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.adaptation-effect {
+  grid-column: 1 / -1;
+  font-variant-numeric: tabular-nums;
+}
+
+.adaptation-buy {
+  flex: 0 0 auto;
+  min-width: 7.5rem;
+  border-color: var(--memory);
+  color: var(--memory);
+}
+
+.memory-tree-card .primary {
+  display: block;
+  margin: 0.5rem auto 0;
 }
 
 @media (orientation: portrait) {

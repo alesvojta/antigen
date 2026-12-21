@@ -1,0 +1,119 @@
+import { describe, expect, it } from 'vitest';
+import { adaptationIds, config, type AdaptationConfig, type AdaptationId, type GameConfig } from '../data/config';
+import {
+  adaptationCost,
+  memoryPayout,
+  newMetaProgress,
+  noAdaptations,
+  purchaseAdaptation,
+  recordRunEnd,
+  type AdaptationLevels,
+  type MetaProgress,
+} from './metaProgress';
+
+/** The real config with the meta progression numbers replaced, so tests don't move with balancing. */
+function metaConfig(overrides: {
+  memoryPayout?: GameConfig['memoryPayout'];
+  adaptations?: Partial<Record<AdaptationId, Partial<AdaptationConfig>>>;
+}): GameConfig {
+  const plain: AdaptationConfig = { branch: 'body', baseCost: 10, costGrowth: 2, effectPerLevel: 1, maxLevel: 3 };
+  const adaptations = Object.fromEntries(
+    adaptationIds.map((id) => [id, { ...plain, ...overrides.adaptations?.[id] }]),
+  ) as GameConfig['adaptations'];
+  return {
+    ...config,
+    memoryPayout: overrides.memoryPayout ?? { base: 2, exponent: 1.5 },
+    adaptations,
+  };
+}
+
+const levels = (partial: Partial<AdaptationLevels>): AdaptationLevels => ({ ...noAdaptations, ...partial });
+
+describe('Memory Payout', () => {
+  const cfg = metaConfig({
+    memoryPayout: { base: 2, exponent: 1.5 },
+    adaptations: { immunologicalMemory: { effectPerLevel: 0.1 } },
+  });
+
+  it('grows super-linearly with the Wave reached, rounded down to whole Memory', () => {
+    expect(memoryPayout(cfg, 1, noAdaptations)).toBe(2);
+    expect(memoryPayout(cfg, 4, noAdaptations)).toBe(16); // 2 × 4^1.5 = 16
+    expect(memoryPayout(cfg, 5, noAdaptations)).toBe(22); // 2 × 11.18 = 22.36
+    expect(memoryPayout(cfg, 9, noAdaptations)).toBe(54); // 2 × 27 = 54
+  });
+
+  it('is raised by Immunological Memory, a fraction per level', () => {
+    expect(memoryPayout(cfg, 4, levels({ immunologicalMemory: 2 }))).toBe(19); // 16 × 1.2 = 19.2
+    expect(memoryPayout(cfg, 9, levels({ immunologicalMemory: 5 }))).toBe(81); // 54 × 1.5
+  });
+});
+
+describe('purchasing Adaptations', () => {
+  const cfg = metaConfig({
+    adaptations: { resilience: { baseCost: 5, costGrowth: 1.5, maxLevel: 2 } },
+  });
+  const withMemory = (memory: number): MetaProgress => ({ ...newMetaProgress(), memory });
+
+  it('starts with no Memory, no Adaptations and no Best Wave', () => {
+    expect(newMetaProgress()).toEqual({ memory: 0, adaptations: noAdaptations, bestWave: 0 });
+  });
+
+  it('costs whole Memory, rounded up, growing per level', () => {
+    expect(adaptationCost(cfg, 'resilience', 0)).toBe(5);
+    expect(adaptationCost(cfg, 'resilience', 1)).toBe(8); // 7.5 → 8
+    expect(adaptationCost(cfg, 'resilience', 2)).toBe(12); // 11.25 → 12
+  });
+
+  it('spends Memory and raises the level, leaving the previous progress untouched', () => {
+    const before = withMemory(20);
+    const first = purchaseAdaptation(cfg, before, 'resilience');
+    expect(first).toEqual({ ok: true, progress: { ...before, memory: 15, adaptations: { ...noAdaptations, resilience: 1 } } });
+    expect(before.memory).toBe(20);
+    expect(before.adaptations.resilience).toBe(0);
+
+    const second = purchaseAdaptation(cfg, first.ok ? first.progress : before, 'resilience');
+    expect(second.ok && second.progress.memory).toBe(7);
+    expect(second.ok && second.progress.adaptations.resilience).toBe(2);
+  });
+
+  it('fails cleanly without enough Memory', () => {
+    expect(purchaseAdaptation(cfg, withMemory(4), 'resilience')).toEqual({ ok: false, reason: 'insufficientMemory' });
+  });
+
+  it('fails at the max level', () => {
+    const maxed: MetaProgress = { ...withMemory(1000), adaptations: { ...noAdaptations, resilience: 2 } };
+    expect(purchaseAdaptation(cfg, maxed, 'resilience')).toEqual({ ok: false, reason: 'maxLevel' });
+  });
+});
+
+describe('recording a Run End', () => {
+  const cfg = metaConfig({
+    memoryPayout: { base: 2, exponent: 1.5 },
+    adaptations: { immunologicalMemory: { effectPerLevel: 0.5 } },
+  });
+  const runEnd = (waveReached: number) => ({ reason: 'collapse' as const, waveReached, pathogensDestroyed: 0, durationSeconds: 0 });
+
+  it('adds the Memory Payout to Memory and sets a new Best Wave', () => {
+    const progress: MetaProgress = { memory: 3, adaptations: noAdaptations, bestWave: 0 };
+    expect(recordRunEnd(cfg, progress, runEnd(4))).toEqual({
+      progress: { memory: 19, adaptations: noAdaptations, bestWave: 4 },
+      memoryPayout: 16,
+      isNewBestWave: true,
+    });
+  });
+
+  it('keeps the Best Wave when the Run fell short of it, and applies Immunological Memory', () => {
+    const adaptations = levels({ immunologicalMemory: 1 });
+    const progress: MetaProgress = { memory: 0, adaptations, bestWave: 9 };
+    expect(recordRunEnd(cfg, progress, runEnd(4))).toEqual({
+      progress: { memory: 24, adaptations, bestWave: 9 },
+      memoryPayout: 24, // 16 × 1.5
+      isNewBestWave: false,
+    });
+  });
+
+  it('does not count equalling the Best Wave as a new one', () => {
+    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 4 };
+    expect(recordRunEnd(cfg, progress, runEnd(4)).isNewBestWave).toBe(false);
+  });
+});

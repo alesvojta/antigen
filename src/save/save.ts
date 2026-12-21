@@ -1,0 +1,170 @@
+import { adaptationIds, type AdaptationId } from '../data/config';
+import type { Language } from '../i18n';
+import { newMetaProgress, noAdaptations, type AdaptationLevels, type MetaProgress } from '../sim';
+
+/**
+ * Persistent save (DESIGN: Save): localStorage, JSON with a version number
+ * and a chain of migrations from the first version. Holds only what survives
+ * between Runs; a Run in progress is never saved.
+ */
+export interface SaveData {
+  readonly progress: MetaProgress;
+  /** Language picked by the player; null = follow the browser. */
+  readonly language: Language | null;
+}
+
+/** The subset of the Web Storage API the save needs (injectable for tests). */
+export interface KeyValueStorage {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export const SAVE_KEY = 'antigen.save';
+/** A save that could not be read is copied here before anything overwrites it. */
+export const BACKUP_KEY = 'antigen.save.backup';
+
+/** Upgrades a parsed save from version n to n + 1. */
+export type Migration = (save: Record<string, unknown>) => Record<string, unknown>;
+
+export interface SaveFormat {
+  /** Version written by this build. */
+  readonly version: number;
+  /** `migrations[n]` upgrades a version n save to version n + 1. */
+  readonly migrations: Readonly<Record<number, Migration>>;
+}
+
+/** Version 1 is the first format, so there is nothing to migrate yet. */
+export const currentSaveFormat: SaveFormat = { version: 1, migrations: {} };
+
+export interface LoadResult {
+  /**
+   * `empty`: nothing saved. `loaded`/`migrated`: save read (and upgraded).
+   * `corrupt`: unreadable or from a newer build; backed up, starting fresh.
+   * `unavailable`: storage cannot be read (e.g. disabled); playing without saving.
+   */
+  readonly status: 'empty' | 'loaded' | 'migrated' | 'corrupt' | 'unavailable';
+}
+
+const freshData = (): SaveData => ({ progress: newMetaProgress(), language: null });
+
+/** Holds the current save data and writes all of it on every update. */
+export class SaveStore {
+  private current: SaveData = freshData();
+
+  constructor(
+    private readonly storage: KeyValueStorage,
+    private readonly format: SaveFormat = currentSaveFormat,
+  ) {}
+
+  get data(): SaveData {
+    return this.current;
+  }
+
+  /** Reads the save from storage. Never throws: anything unreadable starts fresh. */
+  load(): LoadResult {
+    let raw: string | null;
+    try {
+      raw = this.storage.getItem(SAVE_KEY);
+    } catch {
+      this.current = freshData();
+      return { status: 'unavailable' };
+    }
+    if (raw === null) {
+      this.current = freshData();
+      return { status: 'empty' };
+    }
+
+    const parsed = parseSave(raw, this.format);
+    if (!parsed) {
+      this.current = freshData();
+      try {
+        this.storage.setItem(BACKUP_KEY, raw);
+      } catch {
+        // Nothing more we can do; the original is still under SAVE_KEY until the next write.
+      }
+      return { status: 'corrupt' };
+    }
+    this.current = parsed.data;
+    return { status: parsed.migrated ? 'migrated' : 'loaded' };
+  }
+
+  /** Changes part of the save and writes it. Returns false if storage refused the write. */
+  update(patch: Partial<SaveData>): boolean {
+    this.current = { ...this.current, ...patch };
+    const { progress, language } = this.current;
+    const serialized = {
+      version: this.format.version,
+      memory: progress.memory,
+      adaptations: progress.adaptations,
+      bestWave: progress.bestWave,
+      language,
+    };
+    try {
+      this.storage.setItem(SAVE_KEY, JSON.stringify(serialized));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+}
+
+function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated: boolean } | null {
+  let save: unknown;
+  try {
+    save = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!isRecord(save) || !Number.isInteger(save['version'])) return null;
+  const savedVersion = save['version'] as number;
+  if (savedVersion > format.version) return null;
+
+  for (let version = savedVersion; version < format.version; version++) {
+    const migration = format.migrations[version];
+    if (!migration) return null;
+    try {
+      save = migration(save as Record<string, unknown>);
+    } catch {
+      return null;
+    }
+    if (!isRecord(save)) return null;
+  }
+
+  const data = validate(save as Record<string, unknown>);
+  return data && { data, migrated: savedVersion < format.version };
+}
+
+/** Checks the current-version shape. Adaptations missing from the save start at 0; unknown ones are dropped. */
+function validate(save: Record<string, unknown>): SaveData | null {
+  const { memory, bestWave, adaptations, language } = save;
+  if (typeof memory !== 'number' || !Number.isFinite(memory) || memory < 0) return null;
+  if (!isWholeNumber(bestWave)) return null;
+  if (!isRecord(adaptations)) return null;
+  if (language !== null && language !== undefined && language !== 'en' && language !== 'cs') return null;
+
+  const levels: Record<AdaptationId, number> = { ...noAdaptations };
+  for (const id of adaptationIds) {
+    const level = adaptations[id];
+    if (level === undefined) continue;
+    if (!isWholeNumber(level)) return null;
+    levels[id] = level;
+  }
+  return {
+    progress: { memory, bestWave, adaptations: levels as AdaptationLevels },
+    language: language ?? null,
+  };
+}
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isWholeNumber = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
+
+/**
+ * localStorage, looked up on every call: in some browsers merely touching
+ * `localStorage` throws (storage disabled), which `SaveStore` then handles.
+ */
+export const browserStorage: KeyValueStorage = {
+  getItem: (key) => globalThis.localStorage.getItem(key),
+  setItem: (key, value) => globalThis.localStorage.setItem(key, value),
+};
