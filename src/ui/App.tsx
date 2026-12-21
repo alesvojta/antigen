@@ -3,6 +3,7 @@ import type { GameController, GameSpeed } from '../game/controller';
 import { formatNumber, getLanguage, setLanguage, t, type Language } from '../i18n';
 import { Battlefield } from './Battlefield';
 import { formatClock } from './format';
+import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
@@ -122,6 +123,8 @@ export function App({ controller, initialScreen = 'run', onLanguageChange }: App
             </div>
           )}
         </div>
+
+        <ImmuneCellPanel controller={controller} disabled={ended} />
 
         <RunUpgradeList controller={controller} disabled={ended} />
 

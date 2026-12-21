@@ -1,6 +1,7 @@
 import {
   runUpgradeIds,
   type GameConfig,
+  type ImmuneCellTypeId,
   type LymphNodeConfig,
   type PathogenTypeId,
   type RunUpgradeConfig,
@@ -52,6 +53,48 @@ export interface Pathogen {
   readonly inContact: boolean;
 }
 
+/**
+ * Fixed place on the ring around the Lymph Node (GLOSSARY: Slot). Index 0 is
+ * the first Slot unlocked; Slots unlock in coverage order N, S, E, W, then the
+ * diagonals. Coordinates are screen-like: north is negative y.
+ */
+export interface Slot {
+  readonly index: number;
+  readonly x: number;
+  readonly y: number;
+  readonly unlocked: boolean;
+  readonly immuneCell: ImmuneCell | null;
+}
+
+/** An Immune Cell placed in a Slot for the rest of the Run (GLOSSARY: Immune Cell). */
+export interface ImmuneCell {
+  readonly id: number;
+  readonly immuneCellTypeId: ImmuneCellTypeId;
+  readonly slotIndex: number;
+  /** Same as its Slot's position. */
+  readonly x: number;
+  readonly y: number;
+  readonly level: number;
+  /** Current stats at this Level. */
+  readonly damage: number;
+  readonly attacksPerSecond: number;
+  readonly range: number;
+  /** ATP price of the next Level. */
+  readonly levelCost: number;
+  /** Seconds of Digestion left after an Engulf; 0 when ready to attack. */
+  readonly digestionSeconds: number;
+  /** The latest attack, for rendering (where it struck, whether it was an Engulf, and when). */
+  readonly lastStrike: Strike | null;
+}
+
+export interface Strike {
+  readonly x: number;
+  readonly y: number;
+  readonly engulf: boolean;
+  /** Run time of the strike (`elapsedSeconds`). */
+  readonly atSeconds: number;
+}
+
 export interface RunUpgradeState {
   readonly level: number;
   /** ATP price of the next level. */
@@ -71,6 +114,17 @@ export const runUpgradeStat = {
   regeneration: 'regenerationPerSecond',
   atpGain: 'atpGainMultiplier',
 } as const satisfies Record<RunUpgradeId, keyof LymphNodeConfig & keyof LymphNode>;
+
+export type PlacementResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: 'insufficientAtp' | 'slotLocked' | 'slotOccupied' | 'immuneCellTypeLocked' | 'runEnded';
+    };
+
+export type LevelPurchaseResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly reason: 'insufficientAtp' | 'emptySlot' | 'runEnded' };
 
 export type RunEndReason = 'collapse' | 'retreat';
 
@@ -99,6 +153,10 @@ export interface Run {
   readonly lymphNode: LymphNode;
   readonly pathogens: readonly Pathogen[];
   readonly projectiles: readonly Projectile[];
+  /** All Slot positions, locked or not; `slots[i].index === i`. */
+  readonly slots: readonly Slot[];
+  /** Immune Cell Types the player may place in this Run. */
+  readonly unlockedImmuneCellTypes: readonly ImmuneCellTypeId[];
   readonly pathogensDestroyed: number;
   readonly runUpgrades: Readonly<Record<RunUpgradeId, RunUpgradeState>>;
   /** Set once the Run has ended (Collapse or Retreat); the Run no longer advances. */
@@ -107,10 +165,19 @@ export interface Run {
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
+interface ImmuneCellState extends Mutable<ImmuneCell> {
+  secondsUntilAttack: number;
+}
+
+interface SlotState extends Mutable<Slot> {
+  immuneCell: ImmuneCellState | null;
+}
+
 interface RunState extends Mutable<Run> {
   lymphNode: Mutable<LymphNode>;
   pathogens: Mutable<Pathogen>[];
   projectiles: Mutable<Projectile>[];
+  slots: SlotState[];
   runUpgrades: Record<RunUpgradeId, Mutable<RunUpgradeState>>;
   secondsUntilAttack: number;
   rng: Rng;
@@ -152,6 +219,8 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     },
     pathogens: [],
     projectiles: [],
+    slots: createSlots(config, modifiers.unlockedSlotCount),
+    unlockedImmuneCellTypes: modifiers.unlockedImmuneCellTypes,
     pathogensDestroyed: 0,
     runUpgrades: Object.fromEntries(
       runUpgradeIds.map((id) => [
@@ -172,15 +241,98 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
   return state;
 }
 
+/** Unit directions of the Slots in unlock (coverage) order: N, S, E, W, NE, SW, NW, SE. */
+const SLOT_DIRECTIONS: readonly (readonly [number, number])[] = [
+  [0, -1],
+  [0, 1],
+  [1, 0],
+  [-1, 0],
+  [Math.SQRT1_2, -Math.SQRT1_2],
+  [-Math.SQRT1_2, Math.SQRT1_2],
+  [-Math.SQRT1_2, -Math.SQRT1_2],
+  [Math.SQRT1_2, Math.SQRT1_2],
+];
+
+function createSlots(config: GameConfig, unlockedCount: number): SlotState[] {
+  const { count, ringRadius } = config.slots;
+  return Array.from({ length: count }, (_, index) => {
+    const [dx, dy] = SLOT_DIRECTIONS[index % SLOT_DIRECTIONS.length]!;
+    return { index, x: dx * ringRadius, y: dy * ringRadius, unlocked: index < unlockedCount, immuneCell: null };
+  });
+}
+
 /**
  * Whole ATP, rounded up, so the cost shown (and the ATP shown, rounded down)
  * match what is purchasable. `multiplier` comes from Cheaper Synthesis; a cost
  * never drops below 1 ATP.
  */
 function runUpgradeCost(upgradeConfig: RunUpgradeConfig, level: number, multiplier: number): number {
+  return wholeAtpCost(upgradeConfig.baseCost * upgradeConfig.costGrowth ** level * multiplier);
+}
+
+function wholeAtpCost(exactCost: number): number {
   // The epsilon keeps float noise (e.g. 20.000000000000004) from adding a whole ATP.
-  const cost = Math.ceil(upgradeConfig.baseCost * upgradeConfig.costGrowth ** level * multiplier - COST_EPSILON);
-  return Math.max(1, cost);
+  return Math.max(1, Math.ceil(exactCost - COST_EPSILON));
+}
+
+/**
+ * Places an unlocked Immune Cell Type into an empty unlocked Slot for its
+ * placement cost. It starts at Level 1 and stays for the rest of the Run.
+ */
+export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: ImmuneCellTypeId): PlacementResult {
+  const state = internal(run);
+  const slot = state.slots[slotIndex];
+  if (state.runEnd) return { ok: false, reason: 'runEnded' };
+  if (!slot?.unlocked) return { ok: false, reason: 'slotLocked' };
+  if (slot.immuneCell) return { ok: false, reason: 'slotOccupied' };
+  if (!state.unlockedImmuneCellTypes.includes(immuneCellTypeId)) return { ok: false, reason: 'immuneCellTypeLocked' };
+  const { placementCost } = state.config.immuneCellTypes[immuneCellTypeId];
+  if (state.atp < placementCost) return { ok: false, reason: 'insufficientAtp' };
+
+  state.atp -= placementCost;
+  const immuneCell: ImmuneCellState = {
+    id: state.nextEntityId++,
+    immuneCellTypeId,
+    slotIndex,
+    x: slot.x,
+    y: slot.y,
+    level: 1,
+    damage: 0,
+    attacksPerSecond: 0,
+    range: 0,
+    levelCost: 0,
+    digestionSeconds: 0,
+    lastStrike: null,
+    secondsUntilAttack: 0,
+  };
+  applyLevel(state, immuneCell);
+  slot.immuneCell = immuneCell;
+  return { ok: true };
+}
+
+/** Buys the next Level of the Immune Cell in a Slot. */
+export function purchaseImmuneCellLevel(run: Run, slotIndex: number): LevelPurchaseResult {
+  const state = internal(run);
+  const immuneCell = state.slots[slotIndex]?.immuneCell;
+  if (state.runEnd) return { ok: false, reason: 'runEnded' };
+  if (!immuneCell) return { ok: false, reason: 'emptySlot' };
+  if (state.atp < immuneCell.levelCost) return { ok: false, reason: 'insufficientAtp' };
+
+  state.atp -= immuneCell.levelCost;
+  immuneCell.level++;
+  applyLevel(state, immuneCell);
+  return { ok: true };
+}
+
+/** Sets an Immune Cell's stats and next Level cost from its Immune Cell Type and Level. */
+function applyLevel(state: RunState, immuneCell: ImmuneCellState): void {
+  const typeConfig = state.config.immuneCellTypes[immuneCell.immuneCellTypeId];
+  const levels = state.config.immuneCellLevels;
+  const levelsAbove1 = immuneCell.level - 1;
+  immuneCell.damage = typeConfig.damage * (1 + levels.damagePerLevel * levelsAbove1);
+  immuneCell.attacksPerSecond = typeConfig.attacksPerSecond * (1 + levels.attackSpeedPerLevel * levelsAbove1);
+  immuneCell.range = typeConfig.range;
+  immuneCell.levelCost = wholeAtpCost(levels.baseCost * levels.costGrowth ** levelsAbove1 * state.runUpgradeCostMultiplier);
 }
 
 /** Buys the next level of a Run Upgrade if the Run has enough ATP. */
@@ -246,6 +398,7 @@ function step(state: RunState, dt: number): void {
   regenerate(state, dt);
   movePathogens(state, dt);
   lymphNodeAttack(state, dt);
+  immuneCellsAttack(state, dt);
   moveProjectiles(state, dt);
   spawnPathogens(state, dt);
 }
@@ -255,7 +408,7 @@ function lymphNodeAttack(state: RunState, dt: number): void {
   state.secondsUntilAttack = Math.max(0, state.secondsUntilAttack - dt);
   if (state.secondsUntilAttack > TIME_EPSILON) return;
 
-  const target = nearestPathogenInRange(state, lymphNode.range);
+  const target = nearestPathogenInRange(state, lymphNode, lymphNode.range);
   if (!target) return;
   state.projectiles.push({
     id: state.nextEntityId++,
@@ -268,12 +421,51 @@ function lymphNodeAttack(state: RunState, dt: number): void {
   state.secondsUntilAttack += 1 / lymphNode.attacksPerSecond;
 }
 
-function nearestPathogenInRange(state: RunState, range: number): Pathogen | undefined {
+/**
+ * Immune Cells strike directly, with no projectile: a Macrophage reaches out
+ * with pseudopods at short range. An attack on a Pathogen at or below the
+ * Engulf threshold destroys it outright and starts Digestion; otherwise it
+ * deals the Immune Cell's damage through `damagePathogen`.
+ */
+function immuneCellsAttack(state: RunState, dt: number): void {
+  for (const slot of state.slots) {
+    const immuneCell = slot.immuneCell;
+    if (!immuneCell) continue;
+    immuneCell.secondsUntilAttack = Math.max(0, immuneCell.secondsUntilAttack - dt);
+    if (immuneCell.digestionSeconds > 0) {
+      immuneCell.digestionSeconds = Math.max(0, immuneCell.digestionSeconds - dt);
+      if (immuneCell.digestionSeconds > TIME_EPSILON) continue;
+      immuneCell.digestionSeconds = 0;
+    }
+    if (immuneCell.secondsUntilAttack > TIME_EPSILON) continue;
+
+    const target = nearestPathogenInRange(state, immuneCell, immuneCell.range);
+    if (!target) continue;
+    const typeConfig = state.config.immuneCellTypes[immuneCell.immuneCellTypeId];
+    const engulf = target.hp <= target.maxHp * typeConfig.engulfThreshold;
+    if (engulf) {
+      destroyPathogen(state, target);
+      immuneCell.digestionSeconds = typeConfig.digestionSeconds;
+    } else {
+      damagePathogen(state, target, immuneCell.damage, typeConfig.damageType);
+    }
+    immuneCell.lastStrike = { x: target.x, y: target.y, engulf, atSeconds: state.elapsedSeconds };
+    immuneCell.secondsUntilAttack += 1 / immuneCell.attacksPerSecond;
+  }
+}
+
+function nearestPathogenInRange(
+  state: RunState,
+  origin: { readonly x: number; readonly y: number },
+  range: number,
+): Mutable<Pathogen> | undefined {
   // Ties (e.g. several Pathogens in contact) go to the earliest spawned one.
-  let nearest: Pathogen | undefined;
+  // Pathogens destroyed earlier in this step are skipped until they are removed.
+  let nearest: Mutable<Pathogen> | undefined;
   let nearestDistance = Infinity;
   for (const pathogen of state.pathogens) {
-    const distance = Math.hypot(pathogen.x - state.lymphNode.x, pathogen.y - state.lymphNode.y);
+    if (pathogen.hp <= 0) continue;
+    const distance = Math.hypot(pathogen.x - origin.x, pathogen.y - origin.y);
     if (distance <= range && distance < nearestDistance) {
       nearest = pathogen;
       nearestDistance = distance;
@@ -313,7 +505,12 @@ function damagePathogen(
 ): void {
   if (pathogen.hp <= 0) return;
   pathogen.hp -= amount;
-  if (pathogen.hp > 0) return;
+  if (pathogen.hp <= 0) destroyPathogen(state, pathogen);
+}
+
+/** Removes a Pathogen (at the end of the step) and pays its ATP reward. */
+function destroyPathogen(state: RunState, pathogen: Mutable<Pathogen>): void {
+  pathogen.hp = 0;
   const reward = state.config.pathogenTypes[pathogen.pathogenTypeId].atpReward;
   state.atp += reward * state.lymphNode.atpGainMultiplier;
   state.pathogensDestroyed++;

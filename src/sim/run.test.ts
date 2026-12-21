@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adaptationIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig, type RunUpgradeId } from '../data/config';
 import { noAdaptations, type AdaptationLevels } from './metaProgress';
-import { advanceRun, createRun, purchaseRunUpgrade, retreat } from './run';
+import { advanceRun, createRun, placeImmuneCell, purchaseImmuneCellLevel, purchaseRunUpgrade, retreat } from './run';
 
 type ConfigOverrides = {
   [K in keyof GameConfig]?: GameConfig[K] extends number ? number : Partial<GameConfig[K]>;
@@ -434,14 +434,18 @@ describe('Run', () => {
       lymphNode: run.lymphNode,
       pathogens: run.pathogens,
       projectiles: run.projectiles,
+      slots: run.slots,
       runEnd: run.runEnd,
     });
 
-    it('gives the same Run for the same seed', () => {
-      const a = createRun(config, 42);
-      const b = createRun(config, 42);
+    it('gives the same Run for the same seed, Immune Cells included', () => {
+      const allSlots = { ...noAdaptations, macrophage: 1, lymphVessel: 7, atpReserve: 100 };
+      const a = createRun(config, 42, allSlots);
+      const b = createRun(config, 42, allSlots);
+      for (const run of [a, b]) for (let slot = 0; slot < 4; slot++) placeImmuneCell(run, slot, 'macrophage');
       advanceRun(a, 60);
       advanceRun(b, 60);
+      expect(a.slots[0]!.immuneCell!.lastStrike).not.toBeNull();
       expect(snapshot(a)).toEqual(snapshot(b));
     });
 
@@ -458,5 +462,262 @@ describe('Run', () => {
       expect(snapshot(normalFrames)).toEqual(snapshot(oneCall));
       expect(snapshot(doubleSpeed)).toEqual(snapshot(oneCall));
     });
+  });
+});
+
+describe('Slots', () => {
+  const levels = (partial: Partial<AdaptationLevels>): AdaptationLevels => ({ ...noAdaptations, ...partial });
+  const slotConfig = withConfig({ slots: { count: 8, ringRadius: 100 } });
+
+  it('a Run has 8 Slots on a ring around the Lymph Node, all locked and empty without Adaptations', () => {
+    const run = createRun(slotConfig, 1);
+    expect(run.slots).toHaveLength(8);
+    for (const slot of run.slots) {
+      expect(Math.hypot(slot.x, slot.y)).toBeCloseTo(100, 9);
+      expect(slot.unlocked).toBe(false);
+      expect(slot.immuneCell).toBeNull();
+    }
+    expect(run.unlockedImmuneCellTypes).toEqual([]);
+  });
+
+  it('Macrophage unlocks the Macrophage Immune Cell Type and the first Slot, north of the Lymph Node', () => {
+    const run = createRun(slotConfig, 1, levels({ macrophage: 1 }));
+    expect(run.unlockedImmuneCellTypes).toEqual(['macrophage']);
+    expect(run.slots.filter((s) => s.unlocked)).toHaveLength(1);
+    const first = run.slots[0]!;
+    expect(first.unlocked).toBe(true);
+    // Screen coordinates: north is up, i.e. negative y.
+    expect(first.x).toBeCloseTo(0, 9);
+    expect(first.y).toBeCloseTo(-100, 9);
+  });
+
+  it('each Lymph Vessel level unlocks one more Slot, in coverage order N, S, E, W, then the diagonals', () => {
+    const run = createRun(slotConfig, 1, levels({ macrophage: 1, lymphVessel: 7 }));
+    const d = 100 / Math.SQRT2;
+    const expected = [
+      [0, -100], [0, 100], [100, 0], [-100, 0],
+      [d, -d], [-d, d], [-d, -d], [d, d],
+    ];
+    expect(run.slots.every((s) => s.unlocked)).toBe(true);
+    run.slots.forEach((slot, index) => {
+      expect(slot.index).toBe(index);
+      expect(slot.x).toBeCloseTo(expected[index]![0]!, 9);
+      expect(slot.y).toBeCloseTo(expected[index]![1]!, 9);
+    });
+
+    const three = createRun(slotConfig, 1, levels({ macrophage: 1, lymphVessel: 2 }));
+    expect(three.slots.map((s) => s.unlocked)).toEqual([true, true, true, false, false, false, false, false]);
+  });
+});
+
+describe('placing Immune Cells', () => {
+  const levels = (partial: Partial<AdaptationLevels>): AdaptationLevels => ({ ...noAdaptations, ...partial });
+  const placementConfig = withConfig({
+    startingAtp: 50,
+    immuneCellTypes: { macrophage: { ...config.immuneCellTypes.macrophage, placementCost: 20, damage: 15, attacksPerSecond: 0.8, range: 90 } },
+  });
+  const twoSlots = levels({ macrophage: 1, lymphVessel: 1 });
+
+  it('spends ATP to put an unlocked Immune Cell Type into an empty unlocked Slot, at Level 1', () => {
+    const run = createRun(placementConfig, 1, twoSlots);
+    expect(placeImmuneCell(run, 1, 'macrophage')).toEqual({ ok: true });
+    expect(run.atp).toBe(30);
+    const immuneCell = run.slots[1]!.immuneCell!;
+    expect(immuneCell).toMatchObject({
+      immuneCellTypeId: 'macrophage',
+      slotIndex: 1,
+      x: run.slots[1]!.x,
+      y: run.slots[1]!.y,
+      level: 1,
+      damage: 15,
+      attacksPerSecond: 0.8,
+      range: 90,
+      digestionSeconds: 0,
+      lastStrike: null,
+    });
+    expect(run.slots[0]!.immuneCell).toBeNull();
+  });
+
+  it('refuses a locked Slot, an occupied Slot, a locked Immune Cell Type and a lack of ATP, changing nothing', () => {
+    const run = createRun(placementConfig, 1, twoSlots);
+    expect(placeImmuneCell(run, 2, 'macrophage')).toEqual({ ok: false, reason: 'slotLocked' });
+    placeImmuneCell(run, 0, 'macrophage');
+    expect(placeImmuneCell(run, 0, 'macrophage')).toEqual({ ok: false, reason: 'slotOccupied' });
+    placeImmuneCell(run, 1, 'macrophage');
+    expect(run.atp).toBe(10);
+
+    const poor = createRun(withConfig({ ...placementConfig, startingAtp: 19 }), 1, twoSlots);
+    expect(placeImmuneCell(poor, 0, 'macrophage')).toEqual({ ok: false, reason: 'insufficientAtp' });
+    expect(poor.slots[0]!.immuneCell).toBeNull();
+    expect(poor.atp).toBe(19);
+
+    const noMacrophage = createRun(placementConfig, 1, levels({ lymphVessel: 2 }));
+    expect(noMacrophage.slots[0]!.unlocked).toBe(true);
+    expect(placeImmuneCell(noMacrophage, 0, 'macrophage')).toEqual({ ok: false, reason: 'immuneCellTypeLocked' });
+  });
+
+  it('refuses placement after Run End', () => {
+    const run = createRun(placementConfig, 1, twoSlots);
+    retreat(run);
+    expect(placeImmuneCell(run, 0, 'macrophage')).toEqual({ ok: false, reason: 'runEnded' });
+  });
+});
+
+describe('Immune Cell Levels', () => {
+  const levels = (partial: Partial<AdaptationLevels>): AdaptationLevels => ({ ...noAdaptations, ...partial });
+  const adaptation: AdaptationConfig = { branch: 'body', baseCost: 1, costGrowth: 1, effectPerLevel: 0, maxLevel: Infinity };
+  const levelConfig = withConfig({
+    startingAtp: 1000,
+    immuneCellTypes: {
+      macrophage: { ...config.immuneCellTypes.macrophage, placementCost: 20, damage: 20, attacksPerSecond: 1, range: 90 },
+    },
+    immuneCellLevels: { baseCost: 10, costGrowth: 1.5, damagePerLevel: 0.25, attackSpeedPerLevel: 0.1 },
+    adaptations: { ...config.adaptations, cheaperSynthesis: { ...adaptation, effectPerLevel: 0.2 } },
+  });
+  const oneSlot = levels({ macrophage: 1 });
+
+  it('each Level costs more ATP, rounded up, and adds a share of the Level 1 damage and attack speed', () => {
+    const run = createRun(levelConfig, 1, oneSlot);
+    placeImmuneCell(run, 0, 'macrophage');
+    expect(run.slots[0]!.immuneCell!.levelCost).toBe(10);
+
+    expect(purchaseImmuneCellLevel(run, 0)).toEqual({ ok: true });
+    expect(run.atp).toBe(970);
+    expect(run.slots[0]!.immuneCell).toMatchObject({ level: 2, damage: 25, attacksPerSecond: 1.1, levelCost: 15 });
+
+    purchaseImmuneCellLevel(run, 0);
+    expect(run.atp).toBe(955);
+    const immuneCell = run.slots[0]!.immuneCell!;
+    expect(immuneCell.level).toBe(3);
+    expect(immuneCell.damage).toBe(30);
+    expect(immuneCell.attacksPerSecond).toBeCloseTo(1.2, 9);
+    expect(immuneCell.levelCost).toBe(23); // 10 × 1.5² = 22.5 → 23
+  });
+
+  it('Level costs honour Cheaper Synthesis like Run Upgrades do', () => {
+    const run = createRun(levelConfig, 1, levels({ macrophage: 1, cheaperSynthesis: 1 }));
+    placeImmuneCell(run, 0, 'macrophage');
+    expect(run.atp).toBe(980); // placement is not a Level: full price
+    expect(run.slots[0]!.immuneCell!.levelCost).toBe(8);
+    purchaseImmuneCellLevel(run, 0);
+    expect(run.slots[0]!.immuneCell!.levelCost).toBe(12);
+  });
+
+  it('refuses an empty Slot, a lack of ATP and a Run that has ended', () => {
+    const run = createRun(withConfig({ ...levelConfig, startingAtp: 29 }), 1, oneSlot);
+    expect(purchaseImmuneCellLevel(run, 0)).toEqual({ ok: false, reason: 'emptySlot' });
+    placeImmuneCell(run, 0, 'macrophage');
+    expect(purchaseImmuneCellLevel(run, 0)).toEqual({ ok: false, reason: 'insufficientAtp' });
+    expect(run.slots[0]!.immuneCell!.level).toBe(1);
+    expect(run.atp).toBe(9);
+    retreat(run);
+    expect(purchaseImmuneCellLevel(run, 0)).toEqual({ ok: false, reason: 'runEnded' });
+  });
+});
+
+describe('Macrophage', () => {
+  const macrophageOnly = { ...noAdaptations, macrophage: 1 };
+  /** All Slots at the Lymph Node centre, a passive Lymph Node and still Pathogens, so only the Macrophage acts. */
+  const arena = (overrides: {
+    macrophage?: Partial<GameConfig['immuneCellTypes']['macrophage']>;
+    pathogen?: Partial<GameConfig['pathogenTypes']['streptococcus']>;
+    spawnIntervalSeconds?: number;
+    battlefieldRadius?: number;
+  }) =>
+    withConfig({
+      startingAtp: 100,
+      battlefield: { radius: overrides.battlefieldRadius ?? 60 },
+      slots: { count: 8, ringRadius: 0 },
+      lymphNode: { ...passiveLymphNode, radius: 40, atpGainMultiplier: 1, maxHp: 1e9 },
+      immuneCellTypes: {
+        macrophage: {
+          damageType: 'phagocytosis',
+          placementCost: 0,
+          damage: 15,
+          attacksPerSecond: 1,
+          range: 90,
+          engulfThreshold: 0.3,
+          digestionSeconds: 1.5,
+          ...overrides.macrophage,
+        },
+      },
+      pathogenTypes: {
+        streptococcus: { radius: 10, hp: 100, speed: 0, contactDamagePerSecond: 0, atpReward: 3, ...overrides.pathogen },
+      },
+      waves: { durationSeconds: 1000, spawnIntervalSeconds: overrides.spawnIntervalSeconds ?? 100, spawnRateGrowth: 1, hpGrowth: 1 },
+    });
+
+  const withMacrophage = (cfg: GameConfig) => {
+    const run = createRun(cfg, 1, macrophageOnly);
+    placeImmuneCell(run, 0, 'macrophage');
+    return run;
+  };
+
+  it('strikes the nearest Pathogen within range at once, at its attack speed, without projectiles', () => {
+    // Pathogens spawn 80 from the Slot each second and close in at 10/s; range 65 is reached 1.5 s after spawning.
+    const cfg = arena({
+      battlefieldRadius: 80,
+      macrophage: { damage: 1, attacksPerSecond: 2, range: 65, engulfThreshold: 0 },
+      pathogen: { hp: 1000, speed: 10 },
+      spawnIntervalSeconds: 1,
+    });
+    const run = withMacrophage(cfg);
+
+    advanceRun(run, 1.4);
+    expect(run.pathogens.every((p) => p.hp === 1000)).toBe(true);
+    expect(run.slots[0]!.immuneCell!.lastStrike).toBeNull();
+
+    advanceRun(run, 1.5); // t = 2.9: the first Pathogen has been in range for ~1.4 s
+    const [first, second] = run.pathogens;
+    expect(first!.hp).toBe(1000 - 3);
+    expect(second!.hp).toBe(1000); // in range since t ≈ 2.5, but farther than the first
+    expect(run.projectiles).toEqual([]);
+    expect(run.slots[0]!.immuneCell!.lastStrike).toMatchObject({ engulf: false });
+  });
+
+  it('destroys a Pathogen with damage and pays its ATP reward', () => {
+    const run = withMacrophage(arena({ pathogen: { hp: 10 } }));
+    advanceRun(run, 0.5);
+    expect(run.pathogens).toEqual([]);
+    expect(run.pathogensDestroyed).toBe(1);
+    expect(run.atp).toBe(103);
+    expect(run.slots[0]!.immuneCell!.digestionSeconds).toBe(0);
+  });
+
+  it('Engulfs a Pathogen at or below the Engulf threshold of its max HP instead of hitting it', () => {
+    // 100 HP, 15 damage: 85, 70, 55, 40, 25 after five hits; the sixth attack finds it below 30 HP.
+    const run = withMacrophage(arena({}));
+    advanceRun(run, 4.5);
+    expect(run.pathogens[0]!.hp).toBe(25);
+
+    advanceRun(run, 1);
+    expect(run.pathogens).toEqual([]);
+    expect(run.pathogensDestroyed).toBe(1);
+    expect(run.atp).toBe(103);
+    const macrophage = run.slots[0]!.immuneCell!;
+    expect(macrophage.lastStrike).toMatchObject({ engulf: true });
+    expect(macrophage.digestionSeconds).toBeGreaterThan(0.9);
+  });
+
+  it('does not attack during Digestion after an Engulf', () => {
+    // Engulf threshold 90 %: the second attack Engulfs. A new 100 HP Pathogen spawns every second.
+    const run = withMacrophage(arena({ macrophage: { engulfThreshold: 0.9 }, spawnIntervalSeconds: 1 }));
+    advanceRun(run, 1.5); // hit the first (t ≈ 0.03), Engulf it (t ≈ 1.03)
+    expect(run.pathogensDestroyed).toBe(1);
+    expect(run.slots[0]!.immuneCell!.digestionSeconds).toBeCloseTo(1.03, 1);
+
+    advanceRun(run, 0.9); // t = 2.4: still digesting, although its attack would be ready again
+    expect(run.pathogens.every((p) => p.hp === 100)).toBe(true);
+
+    advanceRun(run, 0.2); // t = 2.6: Digestion over at t ≈ 2.53
+    expect(run.pathogens.map((p) => p.hp).sort((a, b) => a - b)).toEqual([85, 100]);
+    expect(run.slots[0]!.immuneCell!.digestionSeconds).toBe(0);
+  });
+
+  it('is never attacked: Pathogens keep heading for the Lymph Node', () => {
+    const cfg = arena({ battlefieldRadius: 200, macrophage: { damage: 0.001, engulfThreshold: 0 }, pathogen: { speed: 50 } });
+    const run = withMacrophage(cfg);
+    advanceRun(run, 2 + cfg.simStepSeconds);
+    expect(Math.hypot(run.pathogens[0]!.x, run.pathogens[0]!.y)).toBeCloseTo(100, 6);
   });
 });

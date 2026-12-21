@@ -10,7 +10,14 @@
  * seconds, rates per second.
  */
 
+import type { DamageType } from '../sim/damage';
+
 export type PathogenTypeId = 'streptococcus';
+
+/** Immune Cell Types (GLOSSARY: Immune Cell Type). */
+export type ImmuneCellTypeId = 'macrophage';
+
+export const immuneCellTypeIds: readonly ImmuneCellTypeId[] = ['macrophage'];
 
 export type RunUpgradeId =
   | 'damage'
@@ -31,6 +38,8 @@ export const runUpgradeIds: readonly RunUpgradeId[] = [
 
 /** Adaptations in the Memory Tree (GLOSSARY: Adaptation). */
 export type AdaptationId =
+  | 'macrophage'
+  | 'lymphVessel'
   | 'strongerLymphNode'
   | 'resilience'
   | 'healing'
@@ -42,6 +51,8 @@ export type AdaptationId =
 
 /** Display order of Adaptations within their Memory Tree branch. */
 export const adaptationIds: readonly AdaptationId[] = [
+  'macrophage',
+  'lymphVessel',
   'strongerLymphNode',
   'resilience',
   'healing',
@@ -79,6 +90,43 @@ export interface LymphNodeConfig {
   readonly projectileSpeed: number;
 }
 
+export interface SlotConfig {
+  /** Number of Slot positions around the Lymph Node (unlocked one by one through Adaptations). */
+  readonly count: number;
+  /** Slots sit on this circle around the Lymph Node centre. */
+  readonly ringRadius: number;
+}
+
+export interface ImmuneCellTypeConfig {
+  readonly damageType: DamageType;
+  /** ATP to place this Immune Cell Type into an empty Slot during a Run. */
+  readonly placementCost: number;
+  /** Damage per attack at Level 1. */
+  readonly damage: number;
+  /** Attacks per second at Level 1. */
+  readonly attacksPerSecond: number;
+  /** Attack range, measured from the Slot position to the Pathogen centre. */
+  readonly range: number;
+  /**
+   * Engulf: an attack on a Pathogen at or below this fraction of its max HP
+   * destroys it outright (0 = this Immune Cell Type never Engulfs).
+   */
+  readonly engulfThreshold: number;
+  /** Digestion after an Engulf: seconds without attacking. */
+  readonly digestionSeconds: number;
+}
+
+/** One formula for the Levels of every Immune Cell Type (GLOSSARY: Level). */
+export interface ImmuneCellLevelConfig {
+  /** ATP to go from Level L to L + 1: ⌈baseCost × costGrowth^(L − 1) × Cheaper Synthesis⌉ */
+  readonly baseCost: number;
+  readonly costGrowth: number;
+  /** Each Level above 1 adds this fraction of the Level 1 damage (0.25 = +25 %). */
+  readonly damagePerLevel: number;
+  /** Each Level above 1 adds this fraction of the Level 1 attack speed. */
+  readonly attackSpeedPerLevel: number;
+}
+
 export interface PathogenTypeConfig {
   readonly radius: number;
   /** HP in Wave 1; scaled by `waves.hpGrowth` per Wave. */
@@ -114,6 +162,8 @@ export interface RunUpgradeConfig {
 
 export interface AdaptationConfig {
   readonly branch: MemoryTreeBranch;
+  /** Adaptation that must be bought (level ≥ 1) before this one can be. */
+  readonly requires?: AdaptationId;
   /** cost(level) = ⌈baseCost × costGrowth^level⌉ (whole Memory) */
   readonly baseCost: number;
   readonly costGrowth: number;
@@ -121,8 +171,9 @@ export interface AdaptationConfig {
    * Effect of each level; its meaning depends on the Adaptation:
    * a flat bonus to a starting Lymph Node stat or starting ATP, a fraction
    * (0.1 = +10 %) for ATP gain and Memory Payout, a per-level cost factor
-   * reduction for Cheaper Synthesis (cost × (1 − effect)^level), or extra
-   * game speed steps for Acceleration.
+   * reduction for Cheaper Synthesis (cost × (1 − effect)^level), extra
+   * game speed steps for Acceleration, or unlocked Slots for Macrophage
+   * (which also unlocks the Macrophage Immune Cell Type) and Lymph Vessel.
    */
   readonly effectPerLevel: number;
   /** Highest purchasable level (`Infinity` for no cap). */
@@ -142,6 +193,9 @@ export interface GameConfig {
   readonly startingAtp: number;
   readonly battlefield: BattlefieldConfig;
   readonly lymphNode: LymphNodeConfig;
+  readonly slots: SlotConfig;
+  readonly immuneCellTypes: Readonly<Record<ImmuneCellTypeId, ImmuneCellTypeConfig>>;
+  readonly immuneCellLevels: ImmuneCellLevelConfig;
   readonly pathogenTypes: Readonly<Record<PathogenTypeId, PathogenTypeConfig>>;
   readonly waves: WaveConfig;
   /** Each Run Upgrade raises the Lymph Node stat of the same name. */
@@ -167,6 +221,29 @@ export const config: GameConfig = {
     regenerationPerSecond: 0,
     atpGainMultiplier: 1,
     projectileSpeed: 500,
+  },
+  slots: {
+    count: 8,
+    // Between the Lymph Node body (40) and the battlefield edge (300); with the
+    // Macrophage range it reaches the Lymph Node, so Pathogens in contact are covered too.
+    ringRadius: 90,
+  },
+  immuneCellTypes: {
+    macrophage: {
+      damageType: 'phagocytosis',
+      placementCost: 20,
+      damage: 25,
+      attacksPerSecond: 0.8,
+      range: 90,
+      engulfThreshold: 0.3,
+      digestionSeconds: 1.5,
+    },
+  },
+  immuneCellLevels: {
+    baseCost: 10,
+    costGrowth: 1.15,
+    damagePerLevel: 0.25,
+    attackSpeedPerLevel: 0.05,
   },
   pathogenTypes: {
     streptococcus: {
@@ -197,6 +274,9 @@ export const config: GameConfig = {
     exponent: 1.5,
   },
   adaptations: {
+    macrophage: { branch: 'innate', baseCost: 12, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    // Up to 7 more Slots: with the Macrophage's first Slot, all 8.
+    lymphVessel: { branch: 'body', requires: 'macrophage', baseCost: 15, costGrowth: 1.5, effectPerLevel: 1, maxLevel: 7 },
     strongerLymphNode: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 3, maxLevel: Infinity },
     resilience: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 25, maxLevel: Infinity },
     healing: { branch: 'body', baseCost: 12, costGrowth: 1.45, effectPerLevel: 0.3, maxLevel: Infinity },

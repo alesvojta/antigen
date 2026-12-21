@@ -1,14 +1,19 @@
-import type { AdaptationId, GameConfig, RunUpgradeId } from '../data/config';
+import type { AdaptationId, GameConfig, ImmuneCellTypeId, RunUpgradeId } from '../data/config';
 import {
   advanceRun,
   createRun,
   maxGameSpeed,
   newMetaProgress,
+  placeImmuneCell,
   purchaseAdaptation,
+  purchaseImmuneCellLevel,
   purchaseRunUpgrade,
   recordRunEnd,
   retreat,
+  type AdaptationPurchaseResult,
+  type LevelPurchaseResult,
   type MetaProgress,
+  type PlacementResult,
   type PurchaseResult,
   type Run,
   type RunEndRecord,
@@ -19,7 +24,7 @@ export type GameSpeed = 1 | 2;
 
 export type AdaptationPurchaseOutcome =
   | { readonly ok: true }
-  | { readonly ok: false; readonly reason: 'insufficientMemory' | 'maxLevel' };
+  | Extract<AdaptationPurchaseResult, { readonly ok: false }>;
 
 /** Longest real frame time fed to the simulation, so a backgrounded tab doesn't fast-forward. */
 export const MAX_FRAME_SECONDS = 0.25;
@@ -73,6 +78,7 @@ export class GameController {
   private secondsSinceNotify = 0;
   private currentProgress: MetaProgress;
   private currentRunEndRecord: RunEndRecord | null = null;
+  private currentSelectedSlotIndex: number | null = null;
   private readonly onProgressChange: (progress: MetaProgress) => void;
 
   constructor(options: GameControllerOptions) {
@@ -101,6 +107,11 @@ export class GameController {
 
   get run(): Run {
     return this.currentRun;
+  }
+
+  /** The Slot the player selected (on the battlefield or in the panel), or null. */
+  get selectedSlotIndex(): number | null {
+    return this.currentSelectedSlotIndex;
   }
 
   get speed(): GameSpeed {
@@ -165,6 +176,28 @@ export class GameController {
     return result;
   }
 
+  /** Places an Immune Cell Type into an empty unlocked Slot for ATP. */
+  placeImmuneCell(slotIndex: number, immuneCellTypeId: ImmuneCellTypeId): PlacementResult {
+    const result = placeImmuneCell(this.currentRun, slotIndex, immuneCellTypeId);
+    if (result.ok) this.notify();
+    return result;
+  }
+
+  /** Buys the next Level of the Immune Cell in a Slot. */
+  purchaseImmuneCellLevel(slotIndex: number): LevelPurchaseResult {
+    const result = purchaseImmuneCellLevel(this.currentRun, slotIndex);
+    if (result.ok) this.notify();
+    return result;
+  }
+
+  /** Selects an unlocked Slot (null clears the selection); locked Slots are ignored. */
+  selectSlot(slotIndex: number | null): void {
+    if (slotIndex !== null && !this.currentRun.slots[slotIndex]?.unlocked) return;
+    if (this.currentSelectedSlotIndex === slotIndex) return;
+    this.currentSelectedSlotIndex = slotIndex;
+    this.notify();
+  }
+
   retreat(): void {
     if (this.currentRun.runEnd) return;
     retreat(this.currentRun);
@@ -185,6 +218,7 @@ export class GameController {
   newRun(): void {
     this.currentRun = this.createRun();
     this.currentRunEndRecord = null;
+    this.currentSelectedSlotIndex = null;
     this.isPaused = false;
     this.notify();
   }

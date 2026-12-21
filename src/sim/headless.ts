@@ -1,6 +1,7 @@
 import { adaptationIds, runUpgradeIds, type AdaptationId, type GameConfig } from '../data/config';
 import {
   adaptationCost,
+  isAdaptationAvailable,
   newMetaProgress,
   noAdaptations,
   purchaseAdaptation,
@@ -8,7 +9,16 @@ import {
   type AdaptationLevels,
   type MetaProgress,
 } from './metaProgress';
-import { advanceRun, createRun, purchaseRunUpgrade, retreat, type Run, type RunEndSummary } from './run';
+import {
+  advanceRun,
+  createRun,
+  placeImmuneCell,
+  purchaseImmuneCellLevel,
+  purchaseRunUpgrade,
+  retreat,
+  type Run,
+  type RunEndSummary,
+} from './run';
 
 /** A scripted player for headless Runs (balancing, smoke checks). */
 export interface Strategy {
@@ -18,20 +28,45 @@ export interface Strategy {
   decide(run: Run): void;
 }
 
-/** Each second, buy the cheapest affordable Run Upgrade (repeatedly, while any is affordable). */
+/** A purchase the greedy strategy can make, with its ATP cost. */
+interface Purchase {
+  readonly cost: number;
+  readonly buy: () => boolean;
+}
+
+/**
+ * Each second: while a Slot is empty, save ATP to place the first unlocked
+ * Immune Cell Type there (Slots in unlock order). With every unlocked Slot
+ * filled, repeatedly buy the cheapest affordable Run Upgrade or Level.
+ */
 export const greedyStrategy: Strategy = {
   decisionIntervalSeconds: 1,
   decide: (run: Run) => {
+    const immuneCellTypeId = run.unlockedImmuneCellTypes[0];
+    if (immuneCellTypeId) {
+      for (const slot of run.slots) {
+        if (!slot.unlocked || slot.immuneCell) continue;
+        if (!placeImmuneCell(run, slot.index, immuneCellTypeId).ok) return;
+      }
+    }
     for (;;) {
-      const affordable = runUpgradeIds
-        .filter((id) => run.runUpgrades[id].level < run.config.runUpgrades[id].maxLevel)
-        .filter((id) => run.runUpgrades[id].cost <= run.atp)
-        .sort((a, b) => run.runUpgrades[a].cost - run.runUpgrades[b].cost);
-      const cheapest = affordable[0];
-      if (!cheapest || !purchaseRunUpgrade(run, cheapest).ok) return;
+      const cheapest = purchases(run)
+        .filter((purchase) => purchase.cost <= run.atp)
+        .reduce<Purchase | undefined>((best, next) => (!best || next.cost < best.cost ? next : best), undefined);
+      if (!cheapest || !cheapest.buy()) return;
     }
   },
 };
+
+function purchases(run: Run): Purchase[] {
+  const runUpgrades = runUpgradeIds
+    .filter((id) => run.runUpgrades[id].level < run.config.runUpgrades[id].maxLevel)
+    .map((id) => ({ cost: run.runUpgrades[id].cost, buy: () => purchaseRunUpgrade(run, id).ok }));
+  const levels = run.slots.flatMap(({ index, immuneCell }) =>
+    immuneCell ? [{ cost: immuneCell.levelCost, buy: () => purchaseImmuneCellLevel(run, index).ok }] : [],
+  );
+  return [...runUpgrades, ...levels];
+}
 
 /**
  * Plays a whole Run without rendering. If the Run is still going after
@@ -56,7 +91,10 @@ export function simulateRun(
   return run.runEnd!;
 }
 
-/** Repeatedly buys the cheapest affordable Adaptation (ties: Memory Tree order) until none is affordable. */
+/**
+ * Repeatedly buys the cheapest affordable Adaptation (ties: Memory Tree order)
+ * until none is affordable. Adaptations whose requirement is unmet are skipped.
+ */
 export function spendMemoryGreedily(
   config: GameConfig,
   progress: MetaProgress,
@@ -66,6 +104,7 @@ export function spendMemoryGreedily(
   for (;;) {
     const cheapest = adaptationIds
       .filter((id) => current.adaptations[id] < config.adaptations[id].maxLevel)
+      .filter((id) => isAdaptationAvailable(config, current.adaptations, id))
       .map((id) => ({ id, cost: adaptationCost(config, id, current.adaptations[id]) }))
       .filter(({ cost }) => cost <= current.memory)
       .reduce<{ id: AdaptationId; cost: number } | undefined>((best, next) => (!best || next.cost < best.cost ? next : best), undefined);

@@ -74,6 +74,10 @@ _Avoid_: Skill, Spell, Power
 Okamžité zničení Pathogenu pod určitým podílem zbývajícího zdraví, efekt Phagocytosis.
 _Avoid_: Execute, Instakill
 
+**Digestion** (cz: Trávení):
+Doba po Engulf, během které Immune Cell neútočí.
+_Avoid_: Cooldown, Stun
+
 **Opsonization** (cz: Opsonizace):
 Označení Pathogenu protilátkami, díky kterému dostává zvýšené poškození ze všech zdrojů. Označený Pathogen je **Opsonized** (cz: Opsonizovaný).
 _Avoid_: Mark, Tag, Debuff

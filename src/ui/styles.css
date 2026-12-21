@@ -13,6 +13,7 @@
   --danger: #e0605a;
   --memory: #c9a8f0;
   --highlight: #f0d27a;
+  --immune-cell: #e3b77f;
 }
 
 * {
@@ -192,6 +193,90 @@ button:focus-visible {
 .run-upgrade-level {
   grid-column: 2;
   grid-row: 2;
+}
+
+.immune-cells ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.immune-cells .hint {
+  margin: 0 0 0.5rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.35rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.slot.selected {
+  border-color: var(--immune-cell);
+}
+
+.slot-select,
+.slot-action {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  text-align: left;
+}
+
+.slot-select {
+  background: transparent;
+  border-color: transparent;
+  padding: 0.15rem 0.35rem;
+}
+
+.slot-select[aria-pressed='true'] {
+  border-color: transparent;
+  color: inherit;
+}
+
+.slot-name {
+  font-weight: 600;
+}
+
+.slot-content {
+  color: var(--muted);
+}
+
+.digesting {
+  color: var(--immune-cell);
+}
+
+.slot-cost {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.immune-cell-stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.2rem 1rem;
+  margin: 0;
+  padding: 0 0.35rem 0.2rem;
+  font-size: 0.85rem;
+}
+
+.immune-cell-stats dt {
+  color: var(--muted);
+}
+
+.immune-cell-stats dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .retreat {

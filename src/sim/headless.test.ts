@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptationIds, config, type AdaptationConfig, type GameConfig } from '../data/config';
+import { adaptationIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig } from '../data/config';
 import { advanceRun, createRun } from './run';
 import {
   greedyStrategy as greedy,
@@ -72,6 +72,54 @@ describe('spending Memory greedily between Runs', () => {
   });
 });
 
+describe('spending Memory greedily on Adaptations with requirements', () => {
+  const adaptation: AdaptationConfig = { branch: 'body', baseCost: 100, costGrowth: 2, effectPerLevel: 1, maxLevel: Infinity };
+  const cfg: GameConfig = {
+    ...config,
+    adaptations: {
+      ...(Object.fromEntries(adaptationIds.map((id) => [id, adaptation])) as GameConfig['adaptations']),
+      macrophage: { ...adaptation, branch: 'innate', baseCost: 12, maxLevel: 1 },
+      lymphVessel: { ...adaptation, baseCost: 5, requires: 'macrophage' },
+    },
+  };
+
+  it('skips an Adaptation until its requirement is bought, then buys it', () => {
+    const { bought, progress } = spendMemoryGreedily(cfg, { ...newMetaProgress(), memory: 30 });
+    // Lymph Vessel (5) is cheapest but needs Macrophage (12) first; then 5 and 10.
+    expect(bought).toEqual(['macrophage', 'lymphVessel', 'lymphVessel']);
+    expect(progress.memory).toBe(3);
+  });
+});
+
+describe('greedy strategy with Immune Cells', () => {
+  const unlocked = { ...noAdaptations, macrophage: 1, lymphVessel: 2 };
+
+  it('saves ATP for an empty Slot first, placing a Macrophage before any other purchase', () => {
+    const cfg: GameConfig = { ...config, startingAtp: config.immuneCellTypes.macrophage.placementCost + 4 };
+    const run = createRun(cfg, 1, unlocked);
+    greedy.decide(run);
+    expect(run.slots[0]!.immuneCell?.immuneCellTypeId).toBe('macrophage');
+    expect(run.slots[1]!.immuneCell).toBeNull();
+    expect(Object.values(run.runUpgrades).every((u) => u.level === 0)).toBe(true);
+    expect(run.atp).toBe(4); // too little for another Macrophage, and nothing else is bought while a Slot is empty
+  });
+
+  it('with every Slot filled, buys the cheapest of Run Upgrades and Levels', () => {
+    const cfg: GameConfig = { ...config, startingAtp: 3 * config.immuneCellTypes.macrophage.placementCost + 500 };
+    const run = createRun(cfg, 1, unlocked);
+    greedy.decide(run);
+    const immuneCells = run.slots.filter((s) => s.unlocked).map((s) => s.immuneCell!);
+    expect(immuneCells).toHaveLength(3);
+    expect(immuneCells.every((c) => c.level > 1)).toBe(true);
+    expect(Object.values(run.runUpgrades).some((u) => u.level > 0)).toBe(true);
+    const cheapestLeft = Math.min(
+      ...immuneCells.map((c) => c.levelCost),
+      ...runUpgradeIds.filter((id) => run.runUpgrades[id].level < cfg.runUpgrades[id].maxLevel).map((id) => run.runUpgrades[id].cost),
+    );
+    expect(run.atp).toBeLessThan(cheapestLeft);
+  });
+});
+
 describe('meta progression (balancing)', () => {
   const runs = simulateMetaProgression(config, { runCount: 10, firstSeed: 1, strategy: greedy, maxSeconds: TEN_MINUTES });
 
@@ -111,6 +159,20 @@ describe('meta progression (balancing)', () => {
     for (let i = 1; i < runs.length; i++) {
       expect(runs[i]!.waveReached).toBeGreaterThanOrEqual(runs[i - 1]!.waveReached - 1);
     }
+  });
+
+  it('Macrophage is bought after Run 1 or 2, and Lymph Vessel follows within a few Runs', () => {
+    const macrophageRun = runs.findIndex((r) => r.adaptationsBought.includes('macrophage'));
+    expect(macrophageRun).toBeGreaterThanOrEqual(0);
+    expect(macrophageRun).toBeLessThanOrEqual(1);
+    const lymphVesselRun = runs.findIndex((r) => r.adaptationsBought.includes('lymphVessel'));
+    expect(lymphVesselRun).toBeGreaterThan(macrophageRun);
+    expect(lymphVesselRun).toBeLessThanOrEqual(macrophageRun + 3);
+  });
+
+  it('with Immune Cells, the plateau moves beyond Wave 11: Wave 13–15 by Run 10', () => {
+    expect(runs[9]!.waveReached).toBeGreaterThanOrEqual(13);
+    expect(runs[9]!.waveReached).toBeLessThanOrEqual(15);
   });
 
   it('costs stay in reach: the cheapest Adaptation never costs more than a Run pays', () => {

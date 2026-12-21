@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { adaptationIds, config, type AdaptationConfig, type AdaptationId, type GameConfig } from '../data/config';
 import {
   adaptationCost,
+  isAdaptationAvailable,
   memoryPayout,
   newMetaProgress,
   noAdaptations,
@@ -83,6 +84,32 @@ describe('purchasing Adaptations', () => {
   it('fails at the max level', () => {
     const maxed: MetaProgress = { ...withMemory(1000), adaptations: { ...noAdaptations, resilience: 2 } };
     expect(purchaseAdaptation(cfg, maxed, 'resilience')).toEqual({ ok: false, reason: 'maxLevel' });
+  });
+});
+
+describe('Adaptations that require another one', () => {
+  const cfg = metaConfig({
+    adaptations: {
+      macrophage: { baseCost: 5, maxLevel: 1 },
+      lymphVessel: { baseCost: 10, requires: 'macrophage' },
+    },
+  });
+
+  it('cannot be bought before the required Adaptation, and can afterwards', () => {
+    const progress: MetaProgress = { ...newMetaProgress(), memory: 100 };
+    expect(purchaseAdaptation(cfg, progress, 'lymphVessel')).toEqual({ ok: false, reason: 'requiresAdaptation' });
+
+    const withMacrophage = purchaseAdaptation(cfg, progress, 'macrophage');
+    expect(withMacrophage.ok).toBe(true);
+    const lymphVessel = purchaseAdaptation(cfg, withMacrophage.ok ? withMacrophage.progress : progress, 'lymphVessel');
+    expect(lymphVessel.ok && lymphVessel.progress.adaptations.lymphVessel).toBe(1);
+    expect(lymphVessel.ok && lymphVessel.progress.memory).toBe(85);
+  });
+
+  it('isAdaptationAvailable tells whether the requirement is met', () => {
+    expect(isAdaptationAvailable(cfg, noAdaptations, 'lymphVessel')).toBe(false);
+    expect(isAdaptationAvailable(cfg, levels({ macrophage: 1 }), 'lymphVessel')).toBe(true);
+    expect(isAdaptationAvailable(cfg, noAdaptations, 'macrophage')).toBe(true);
   });
 });
 

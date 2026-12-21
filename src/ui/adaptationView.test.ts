@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config, type GameConfig } from '../data/config';
 import { setLanguage } from '../i18n';
-import { adaptationEffectText } from './adaptationView';
+import { noAdaptations } from '../sim';
+import { adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -30,5 +31,35 @@ describe('adaptationEffectText', () => {
     setLanguage('cs');
     expect(adaptationEffectText(cfg, 'cheaperSynthesis', 2)).toBe('−9,75 %');
     expect(adaptationEffectText(cfg, 'resilience', 1)).toBe('+25 HP');
+  });
+});
+
+describe('adaptationEffectText for unlocks', () => {
+  it('shows Macrophage as locked or unlocked', () => {
+    expect(adaptationEffectText(cfg, 'macrophage', 0)).toBe('Locked');
+    expect(adaptationEffectText(cfg, 'macrophage', 1)).toBe('Unlocked');
+    setLanguage('cs');
+    expect(adaptationEffectText(cfg, 'macrophage', 1)).toBe('Odemčeno');
+  });
+
+  it('counts the extra Slots of Lymph Vessel, with Czech plurals', () => {
+    expect(adaptationEffectText(cfg, 'lymphVessel', 1)).toBe('+1 Slot');
+    expect(adaptationEffectText(cfg, 'lymphVessel', 3)).toBe('+3 Slots');
+    setLanguage('cs');
+    expect(adaptationEffectText(cfg, 'lymphVessel', 1)).toBe('+1 pozice');
+    expect(adaptationEffectText(cfg, 'lymphVessel', 3)).toBe('+3 pozice');
+    expect(adaptationEffectText(cfg, 'lymphVessel', 5)).toBe('+5 pozic');
+  });
+});
+
+describe('memoryTreeBranchesShown', () => {
+  it('lists the Innate branch first, and hides Lymph Vessel until Macrophage is bought', () => {
+    const before = memoryTreeBranchesShown(config, noAdaptations);
+    expect(before.map((b) => b.branch)).toEqual(['innate', 'adaptive', 'body']);
+    expect(before[0]!.adaptationIds).toEqual(['macrophage']);
+    expect(before.flatMap((b) => b.adaptationIds)).not.toContain('lymphVessel');
+
+    const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
+    expect(after.find((b) => b.branch === 'body')!.adaptationIds).toContain('lymphVessel');
   });
 });

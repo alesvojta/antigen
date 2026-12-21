@@ -17,6 +17,20 @@ export const palette = {
   hpCritical: 0xe0605a,
   hpTrack: 0x1e2633,
 
+  /** Slot markers (empty and locked) and the selected Slot. */
+  slotMarker: 0x8fb8de,
+  slotSelected: 0xe3b77f,
+  /** Macrophage: pale, granular, warm-stained cytoplasm. */
+  macrophage: 0xd9a86c,
+  macrophageMembrane: 0xf2d6ae,
+  macrophageNucleus: 0x9c6a3c,
+  lysosome: 0xf7e3c4,
+  /** Digestion: the phagosome holding an engulfed Pathogen. */
+  phagosome: 0x4a3358,
+  /** Ripple where a Pathogen was engulfed. */
+  engulf: 0xf2d6ae,
+  immuneCellRange: 0xe3b77f,
+
   streptococcus: 0xb58be0,
   streptococcusMembrane: 0xd9c2f2,
   /** Tint applied to a damaged Pathogen at zero HP (lerped by missing HP). */

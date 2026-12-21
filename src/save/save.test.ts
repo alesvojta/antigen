@@ -79,6 +79,21 @@ describe('SaveStore', () => {
     expect(store.data.progress).toEqual({ memory: 3, adaptations: { ...noAdaptations, resilience: 2 }, bestWave: 5 });
   });
 
+  it('loads a save from before Immune Cells with Macrophage and Lymph Vessel at 0, and keeps them once bought', () => {
+    const storage = memoryStorage({
+      [SAVE_KEY]: JSON.stringify({ version: 1, memory: 12, adaptations: { resilience: 1 }, bestWave: 8, language: null }),
+    });
+    const store = new SaveStore(storage);
+    expect(store.load()).toEqual({ status: 'loaded' });
+    expect(store.data.progress.adaptations).toMatchObject({ macrophage: 0, lymphVessel: 0, resilience: 1 });
+
+    const bought: MetaProgress = { ...store.data.progress, adaptations: { ...store.data.progress.adaptations, macrophage: 1, lymphVessel: 2 } };
+    store.update({ progress: bought });
+    const reloaded = new SaveStore(storage);
+    reloaded.load();
+    expect(reloaded.data.progress).toEqual(bought);
+  });
+
   it('survives storage that throws (e.g. disabled localStorage) by playing without saving', () => {
     const broken: KeyValueStorage = {
       getItem: () => {

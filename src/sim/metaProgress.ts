@@ -1,4 +1,10 @@
-import { adaptationIds, type AdaptationId, type GameConfig, type LymphNodeConfig } from '../data/config';
+import {
+  adaptationIds,
+  type AdaptationId,
+  type GameConfig,
+  type ImmuneCellTypeId,
+  type LymphNodeConfig,
+} from '../data/config';
 import type { RunEndSummary } from './run';
 
 /** Purchased level of every Adaptation; 0 = not bought. */
@@ -22,7 +28,8 @@ const FLOOR_EPSILON = 1e-9;
  * Total effect of an Adaptation at `level`: the flat bonus for stat and ATP
  * Adaptations, the fraction for Efficient Metabolism and Immunological
  * Memory, the Run Upgrade cost reduction fraction (1 − (1 − effect)^level)
- * for Cheaper Synthesis, and extra speed steps for Acceleration.
+ * for Cheaper Synthesis, extra speed steps for Acceleration, and unlocked
+ * Slots for Macrophage and Lymph Vessel.
  */
 export function adaptationEffect(config: GameConfig, id: AdaptationId, level: number): number {
   const { effectPerLevel } = config.adaptations[id];
@@ -43,9 +50,20 @@ export interface RunModifiers {
   /** Lymph Node stats at the start of the Run (config values plus Adaptations). */
   readonly lymphNode: LymphNodeConfig;
   readonly startingAtp: number;
-  /** Applied to every Run Upgrade cost before rounding up (never below 1 ATP). */
+  /** Applied to every Run Upgrade and Level cost before rounding up (never below 1 ATP). */
   readonly runUpgradeCostMultiplier: number;
+  /** How many Slots are unlocked, in the fixed unlock order (Macrophage's first Slot plus Lymph Vessel). */
+  readonly unlockedSlotCount: number;
+  readonly unlockedImmuneCellTypes: readonly ImmuneCellTypeId[];
 }
+
+/** Which Immune Cell Type each unlocking Adaptation makes available. */
+const immuneCellTypeUnlocks = {
+  macrophage: 'macrophage',
+} as const satisfies Partial<Record<AdaptationId, ImmuneCellTypeId>>;
+
+/** Adaptations whose effect is a number of unlocked Slots. */
+const slotAdaptations = ['macrophage', 'lymphVessel'] as const satisfies readonly AdaptationId[];
 
 export function runModifiers(config: GameConfig, adaptations: AdaptationLevels): RunModifiers {
   const lymphNode = { ...config.lymphNode };
@@ -56,6 +74,13 @@ export function runModifiers(config: GameConfig, adaptations: AdaptationLevels):
     lymphNode,
     startingAtp: config.startingAtp + adaptationEffect(config, 'atpReserve', adaptations.atpReserve),
     runUpgradeCostMultiplier: 1 - adaptationEffect(config, 'cheaperSynthesis', adaptations.cheaperSynthesis),
+    unlockedSlotCount: Math.min(
+      config.slots.count,
+      slotAdaptations.reduce((sum, id) => sum + adaptationEffect(config, id, adaptations[id]), 0),
+    ),
+    unlockedImmuneCellTypes: (Object.entries(immuneCellTypeUnlocks) as [AdaptationId, ImmuneCellTypeId][])
+      .filter(([id]) => adaptations[id] > 0)
+      .map(([, immuneCellTypeId]) => immuneCellTypeId),
   };
 }
 
@@ -87,7 +112,13 @@ export function adaptationCost(config: GameConfig, id: AdaptationId, level: numb
 
 export type AdaptationPurchaseResult =
   | { readonly ok: true; readonly progress: MetaProgress }
-  | { readonly ok: false; readonly reason: 'insufficientMemory' | 'maxLevel' };
+  | { readonly ok: false; readonly reason: 'insufficientMemory' | 'maxLevel' | 'requiresAdaptation' };
+
+/** False while the Adaptation this one `requires` has not been bought yet. */
+export function isAdaptationAvailable(config: GameConfig, adaptations: AdaptationLevels, id: AdaptationId): boolean {
+  const required = config.adaptations[id].requires;
+  return required === undefined || adaptations[required] > 0;
+}
 
 /** Buys the next level of an Adaptation with Memory. */
 export function purchaseAdaptation(
@@ -95,6 +126,7 @@ export function purchaseAdaptation(
   progress: MetaProgress,
   id: AdaptationId,
 ): AdaptationPurchaseResult {
+  if (!isAdaptationAvailable(config, progress.adaptations, id)) return { ok: false, reason: 'requiresAdaptation' };
   const level = progress.adaptations[id];
   if (level >= config.adaptations[id].maxLevel) return { ok: false, reason: 'maxLevel' };
   const cost = adaptationCost(config, id, level);

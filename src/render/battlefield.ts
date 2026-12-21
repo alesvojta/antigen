@@ -2,6 +2,7 @@ import { Application, Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { PathogenTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import type { LymphNode, Pathogen, Projectile, Run } from '../sim';
+import { createImmuneCellLayer } from './immuneCells';
 import { cocciChainLength, fitScale, idUnit, lerpColor, MAX_COCCI_CHAIN, MIN_COCCI_CHAIN } from './geometry';
 import { palette } from './palette';
 
@@ -63,9 +64,10 @@ export async function createBattlefield(
   const rangeRing = new Graphics();
   const lymphNodeBody = new Graphics();
   const hpRing = new Graphics();
+  const immuneCellLayer = createImmuneCellLayer(controller);
   const pathogenLayer = new Container();
   const projectileLayer = new Container();
-  world.addChild(slide, rangeRing, lymphNodeBody, hpRing, pathogenLayer, projectileLayer);
+  world.addChild(slide, rangeRing, lymphNodeBody, hpRing, immuneCellLayer.container, pathogenLayer, projectileLayer);
   app.stage.addChild(background, world);
 
   const cocciContexts = createCocciContexts();
@@ -194,6 +196,7 @@ export async function createBattlefield(
     visualTime += realSeconds;
     layout(run);
     updateLymphNode(run.lymphNode);
+    immuneCellLayer.update(run, visualTime);
     updatePathogens(run.pathogens, run.config.pathogenTypes);
     updateProjectiles(run.projectiles);
     app.render();
@@ -210,6 +213,7 @@ export async function createBattlefield(
       for (const graphics of projectileGraphics) graphics.destroy();
       for (const context of cocciContexts.values()) context.destroy();
       projectileContext.destroy();
+      immuneCellLayer.destroy();
       app.destroy(true, { children: true });
     },
   };

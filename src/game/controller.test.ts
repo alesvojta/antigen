@@ -181,4 +181,61 @@ describe('GameController', () => {
       expect(saved).toEqual([]);
     });
   });
+
+  describe('Immune Cells', () => {
+    const macrophageUnlocked: MetaProgress = {
+      ...newMetaProgress(),
+      adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 1, atpReserve: 10 },
+    };
+    const richConfig: GameConfig = { ...config, adaptations: { ...config.adaptations, atpReserve: { ...config.adaptations.atpReserve, effectPerLevel: 100 } } };
+
+    it('places an Immune Cell and buys its Levels, notifying the UI', () => {
+      const controller = createController({ progress: macrophageUnlocked, config: richConfig });
+      const listener = vi.fn();
+      controller.subscribe(listener);
+
+      expect(controller.placeImmuneCell(1, 'macrophage')).toEqual({ ok: true });
+      expect(controller.run.slots[1]!.immuneCell?.immuneCellTypeId).toBe('macrophage');
+      expect(controller.purchaseImmuneCellLevel(1)).toEqual({ ok: true });
+      expect(controller.run.slots[1]!.immuneCell?.level).toBe(2);
+      expect(listener).toHaveBeenCalledTimes(2);
+
+      expect(controller.purchaseImmuneCellLevel(0)).toEqual({ ok: false, reason: 'emptySlot' });
+      expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('selects a Slot (for the panel and the range shown on the battlefield), only an unlocked one', () => {
+      const controller = createController({ progress: macrophageUnlocked });
+      const listener = vi.fn();
+      controller.subscribe(listener);
+      expect(controller.selectedSlotIndex).toBeNull();
+
+      controller.selectSlot(1);
+      expect(controller.selectedSlotIndex).toBe(1);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      controller.selectSlot(5); // locked
+      expect(controller.selectedSlotIndex).toBe(1);
+      controller.selectSlot(null);
+      expect(controller.selectedSlotIndex).toBeNull();
+    });
+
+    it('a New Run starts with every Slot empty and nothing selected', () => {
+      const controller = createController({ progress: macrophageUnlocked, config: richConfig });
+      controller.placeImmuneCell(0, 'macrophage');
+      controller.selectSlot(0);
+      controller.retreat();
+      controller.newRun();
+      expect(controller.run.slots.every((slot) => slot.immuneCell === null)).toBe(true);
+      expect(controller.run.slots.filter((slot) => slot.unlocked)).toHaveLength(2);
+      expect(controller.selectedSlotIndex).toBeNull();
+    });
+
+    it('refuses buying Lymph Vessel before Macrophage', () => {
+      const controller = createController({ progress: { ...newMetaProgress(), memory: 1000 } });
+      expect(controller.purchaseAdaptation('lymphVessel')).toEqual({ ok: false, reason: 'requiresAdaptation' });
+      expect(controller.purchaseAdaptation('macrophage')).toEqual({ ok: true });
+      expect(controller.purchaseAdaptation('lymphVessel')).toEqual({ ok: true });
+    });
+  });
 });

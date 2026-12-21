@@ -1,18 +1,15 @@
-import { adaptationIds, memoryTreeBranches, type AdaptationId } from '../data/config';
+import type { AdaptationId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { adaptationCost } from '../sim';
-import { adaptationEffectText } from './adaptationView';
+import { adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
 
 /** Between Runs: spend Memory on Adaptations, then start a New Run. */
 export function MemoryTreeScreen({ controller, onNewRun }: { controller: GameController; onNewRun: () => void }) {
   const { progress } = controller;
   const { config } = controller.run;
   const language = getLanguage();
-  // Empty branches (e.g. Innate before Immune Cells exist) are left out.
-  const branches = memoryTreeBranches
-    .map((branch) => ({ branch, ids: adaptationIds.filter((id) => config.adaptations[id].branch === branch) }))
-    .filter(({ ids }) => ids.length > 0);
+  const branches = memoryTreeBranchesShown(config, progress.adaptations);
 
   return (
     <div class="overlay memory-tree" role="dialog" aria-modal="true" aria-labelledby="memory-tree-title">
@@ -27,7 +24,7 @@ export function MemoryTreeScreen({ controller, onNewRun }: { controller: GameCon
           </dl>
         </header>
         <p class="memory-tree-intro">{t('memoryTree.intro')}</p>
-        {branches.map(({ branch, ids }) => (
+        {branches.map(({ branch, adaptationIds: ids }) => (
           <section key={branch} class="memory-tree-branch">
             <h3>{t(`memoryTree.branches.${branch}`)}</h3>
             <ul>
