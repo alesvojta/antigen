@@ -220,6 +220,14 @@ export class GameController {
     this.notify();
   }
 
+  /** A tap on the battlefield outside any Slot: clears the selection and closes the Slot menu. */
+  tapBattlefield(): void {
+    if (this.currentSelectedSlotIndex === null && this.currentSlotMenuSlotIndex === null) return;
+    this.currentSelectedSlotIndex = null;
+    this.currentSlotMenuSlotIndex = null;
+    this.notify();
+  }
+
   /** Closes the Slot menu; the Slot stays selected. */
   closeSlotMenu(): void {
     if (this.currentSlotMenuSlotIndex === null) return;

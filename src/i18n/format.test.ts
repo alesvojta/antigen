@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatNumber } from './format';
+import { formatNumber, formatStat } from './format';
 
 describe('formatNumber', () => {
   it('shows small numbers plainly with up to 2 decimals', () => {
@@ -41,5 +41,53 @@ describe('formatNumber', () => {
   it('supports forced scientific notation', () => {
     expect(formatNumber(1234, 'en', 'scientific')).toBe('1.23e3');
     expect(formatNumber(12, 'en', 'scientific')).toBe('12');
+  });
+});
+
+describe('formatStat', () => {
+  it('shows values of 10 and more as whole numbers', () => {
+    expect(formatStat(15.63, 'en')).toBe('16');
+    expect(formatStat(15.63, 'cs')).toBe('16');
+    expect(formatStat(10, 'en')).toBe('10');
+    expect(formatStat(999.4, 'en')).toBe('999');
+  });
+
+  it('shows values below 10 with one decimal, with the localised separator', () => {
+    expect(formatStat(0.84, 'en')).toBe('0.8');
+    expect(formatStat(1.16, 'cs')).toBe('1,2');
+    expect(formatStat(9.94, 'en')).toBe('9.9');
+  });
+
+  it('drops a zero decimal, like formatNumber', () => {
+    expect(formatStat(2, 'cs')).toBe('2');
+    expect(formatStat(2.04, 'en')).toBe('2');
+    expect(formatStat(0, 'en')).toBe('0');
+  });
+
+  it('keeps K/M/B suffixes from 1000 up, also when rounding reaches 1000', () => {
+    expect(formatStat(1234.5, 'en')).toBe('1.23K');
+    expect(formatStat(4_560_000, 'cs')).toBe('4,56M');
+    expect(formatStat(999.6, 'en')).toBe('1K');
+  });
+});
+
+describe('formatStat with two decimals (attack speed)', () => {
+  const twoDecimals = { smallValueDecimals: 2 } as const;
+
+  it('shows values below 10 with up to two decimals, so small gains stay visible', () => {
+    expect(formatStat(0.84, 'en', twoDecimals)).toBe('0.84');
+    expect(formatStat(0.876, 'cs', twoDecimals)).toBe('0,88');
+    expect(formatStat(9.994, 'en', twoDecimals)).toBe('9.99');
+  });
+
+  it('drops trailing zeros', () => {
+    expect(formatStat(0.8, 'en', twoDecimals)).toBe('0.8');
+    expect(formatStat(2, 'cs', twoDecimals)).toBe('2');
+    expect(formatStat(1.004, 'en', twoDecimals)).toBe('1');
+  });
+
+  it('keeps whole numbers from 10 up', () => {
+    expect(formatStat(12.345, 'en', twoDecimals)).toBe('12');
+    expect(formatStat(9.996, 'en', twoDecimals)).toBe('10');
   });
 });

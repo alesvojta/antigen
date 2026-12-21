@@ -258,6 +258,26 @@ describe('GameController', () => {
       expect(controller.slotMenuSlotIndex).toBeNull();
     });
 
+    it('tapping the battlefield outside any Slot clears the selection and closes the Slot menu', () => {
+      const controller = createController({ progress: macrophageUnlocked });
+      const listener = vi.fn();
+      controller.subscribe(listener);
+
+      controller.tapSlot(1);
+      controller.tapBattlefield();
+      expect(controller.selectedSlotIndex).toBeNull();
+      expect(controller.slotMenuSlotIndex).toBeNull();
+      expect(listener).toHaveBeenCalledTimes(2);
+
+      controller.selectSlot(0); // selected in the panel, no menu open
+      controller.tapBattlefield();
+      expect(controller.selectedSlotIndex).toBeNull();
+
+      listener.mockClear();
+      controller.tapBattlefield(); // nothing selected: nothing changes
+      expect(listener).not.toHaveBeenCalled();
+    });
+
     it('a New Run starts with every Slot empty and nothing selected', () => {
       const controller = createController({ progress: macrophageUnlocked, config: richConfig });
       controller.placeImmuneCell(0, 'macrophage');

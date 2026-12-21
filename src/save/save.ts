@@ -11,6 +11,8 @@ export interface SaveData {
   readonly progress: MetaProgress;
   /** Language picked by the player; null = follow the browser. */
   readonly language: Language | null;
+  /** UI preference: the Immune Cells section in the panel is collapsed (default: expanded). */
+  readonly immuneCellsCollapsed: boolean;
 }
 
 /** The subset of the Web Storage API the save needs (injectable for tests). */
@@ -45,7 +47,7 @@ export interface LoadResult {
   readonly status: 'empty' | 'loaded' | 'migrated' | 'corrupt' | 'unavailable';
 }
 
-const freshData = (): SaveData => ({ progress: newMetaProgress(), language: null });
+const freshData = (): SaveData => ({ progress: newMetaProgress(), language: null, immuneCellsCollapsed: false });
 
 /** Holds the current save data and writes all of it on every update. */
 export class SaveStore {
@@ -91,13 +93,14 @@ export class SaveStore {
   /** Changes part of the save and writes it. Returns false if storage refused the write. */
   update(patch: Partial<SaveData>): boolean {
     this.current = { ...this.current, ...patch };
-    const { progress, language } = this.current;
+    const { progress, language, immuneCellsCollapsed } = this.current;
     const serialized = {
       version: this.format.version,
       memory: progress.memory,
       adaptations: progress.adaptations,
       bestWave: progress.bestWave,
       language,
+      immuneCellsCollapsed,
     };
     try {
       this.storage.setItem(SAVE_KEY, JSON.stringify(serialized));
@@ -134,9 +137,13 @@ function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated:
   return data && { data, migrated: savedVersion < format.version };
 }
 
-/** Checks the current-version shape. Adaptations missing from the save start at 0; unknown ones are dropped. */
+/**
+ * Checks the current-version shape. Adaptations missing from the save start at
+ * 0; unknown ones are dropped. A missing or unreadable UI preference falls back
+ * to its default rather than discarding progress.
+ */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, adaptations, language } = save;
+  const { memory, bestWave, adaptations, language, immuneCellsCollapsed } = save;
   if (typeof memory !== 'number' || !Number.isFinite(memory) || memory < 0) return null;
   if (!isWholeNumber(bestWave)) return null;
   if (!isRecord(adaptations)) return null;
@@ -152,6 +159,7 @@ function validate(save: Record<string, unknown>): SaveData | null {
   return {
     progress: { memory, bestWave, adaptations: levels as AdaptationLevels },
     language: language ?? null,
+    immuneCellsCollapsed: immuneCellsCollapsed === true,
   };
 }
 

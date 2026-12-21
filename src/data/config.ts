@@ -109,7 +109,8 @@ export interface ImmuneCellTypeConfig {
   readonly range: number;
   /**
    * Engulf: an attack on a Pathogen at or below this fraction of its max HP
-   * destroys it outright (0 = this Immune Cell Type never Engulfs).
+   * destroys it outright, unless the normal hit would destroy it anyway
+   * (then it is a normal kill, without Digestion). 0 = this Immune Cell Type never Engulfs.
    */
   readonly engulfThreshold: number;
   /** Digestion after an Engulf: seconds without attacking. */
@@ -244,7 +245,7 @@ export const config: GameConfig = {
       damage: 25,
       attacksPerSecond: 0.8,
       range: 90,
-      engulfThreshold: 0.3,
+      engulfThreshold: 0.5,
       digestionSeconds: 1,
     },
   },

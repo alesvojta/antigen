@@ -67,6 +67,12 @@ export const cs: Dictionary = {
     closeMenu: 'Zavřít',
     cost: '{cost} ATP',
     digesting: 'Tráví',
+    occupiedSummary: 'obsazeno {occupied}/{total}',
+    hints: {
+      engulf:
+        'Pohlcení: útok na patogen, kterému zbývá tolik HP nebo méně, ho rovnou zničí – ale jen když by ho nezničil už samotný zásah. Každé pohlcení spustí trávení.',
+      digestion: 'Trávení: po pohlcení imunitní buňka patogen tráví a po tuto dobu neútočí.',
+    },
     stats: {
       damage: 'Poškození',
       attackSpeed: 'Rychlost útoku',

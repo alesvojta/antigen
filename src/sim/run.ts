@@ -459,9 +459,11 @@ function lymphNodeAttack(state: RunState, dt: number): void {
 
 /**
  * Immune Cells strike directly, with no projectile: a Macrophage reaches out
- * with pseudopods at short range. An attack on a Pathogen at or below the
- * Engulf threshold destroys it outright and starts Digestion; otherwise it
- * deals the Immune Cell's damage through `damagePathogen`.
+ * with pseudopods at short range. An attack deals the Immune Cell's damage
+ * through `damagePathogen`, except on a Pathogen at or below the Engulf
+ * threshold that the hit would not destroy: that one is Engulfed (destroyed
+ * outright) and Digestion starts. A hit that destroys the Pathogen anyway is
+ * a normal kill, without Digestion.
  */
 function immuneCellsAttack(state: RunState, dt: number): void {
   for (const slot of state.slots) {
@@ -478,7 +480,8 @@ function immuneCellsAttack(state: RunState, dt: number): void {
     const target = nearestPathogenInRange(state, immuneCell, immuneCell.range);
     if (!target) continue;
     const typeConfig = state.config.immuneCellTypes[immuneCell.immuneCellTypeId];
-    const engulf = target.hp <= target.maxHp * typeConfig.engulfThreshold;
+    const hitDestroys = damageTaken(state, target, immuneCell.damage, typeConfig.damageType) >= target.hp;
+    const engulf = !hitDestroys && target.hp <= target.maxHp * typeConfig.engulfThreshold;
     if (engulf) {
       destroyPathogen(state, target);
       immuneCell.digestionSeconds = typeConfig.digestionSeconds;
@@ -537,11 +540,20 @@ function damagePathogen(
   state: RunState,
   pathogen: Mutable<Pathogen>,
   amount: number,
-  _damageType: DamageType,
+  damageType: DamageType,
 ): void {
   if (pathogen.hp <= 0) return;
-  pathogen.hp -= amount;
+  pathogen.hp -= damageTaken(state, pathogen, amount, damageType);
   if (pathogen.hp <= 0) destroyPathogen(state, pathogen);
+}
+
+/**
+ * HP a Pathogen loses from a hit of `amount` of `damageType`, after every
+ * damage modifier (Resistance and Opsonization hook in here). Engulf asks it
+ * whether a hit would destroy the Pathogen anyway.
+ */
+function damageTaken(_state: RunState, _pathogen: Pathogen, amount: number, _damageType: DamageType): number {
+  return amount;
 }
 
 /** Removes a Pathogen (at the end of the step) and pays its ATP reward. */

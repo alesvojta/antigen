@@ -1,7 +1,10 @@
 import { runUpgradeIds } from '../data/config';
 import type { GameController } from '../game/controller';
-import { formatNumber, getLanguage, t } from '../i18n';
+import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import { runUpgradeStat } from '../sim';
+
+/** Attack speed shows two decimals, so its small per-Level gains stay visible. */
+const attackSpeedFormat: FormatStatOptions = { smallValueDecimals: 2 };
 
 export function RunUpgradeList({ controller, disabled }: { controller: GameController; disabled: boolean }) {
   const run = controller.run;
@@ -27,7 +30,11 @@ export function RunUpgradeList({ controller, disabled }: { controller: GameContr
               >
                 <span class="run-upgrade-name">{t(`runUpgrades.names.${id}`)}</span>
                 <span class="run-upgrade-level">{t('runUpgrades.level', { level: upgrade.level })}</span>
-                <span class="run-upgrade-value">{t(`runUpgrades.values.${id}`, { value: formatNumber(value, language) })}</span>
+                <span class="run-upgrade-value">
+                  {t(`runUpgrades.values.${id}`, {
+                    value: formatStat(value, language, id === 'attackSpeed' ? attackSpeedFormat : undefined),
+                  })}
+                </span>
                 <span class="run-upgrade-cost">
                   {maxed ? t('runUpgrades.maxLevel') : t('runUpgrades.cost', { cost: formatNumber(upgrade.cost, language) })}
                 </span>

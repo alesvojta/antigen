@@ -724,11 +724,13 @@ describe('Macrophage', () => {
     expect(run.slots[0]!.immuneCell!.digestionSeconds).toBe(0);
   });
 
-  it('Engulfs a Pathogen at or below the Engulf threshold of its max HP instead of hitting it', () => {
-    // 100 HP, 15 damage: 85, 70, 55, 40, 25 after five hits; the sixth attack finds it below 30 HP.
+  it('Engulfs a Pathogen at or below the Engulf threshold of its max HP that its hit would not destroy', () => {
+    // 100 HP, 15 damage: 85, 70, 55, 40, 25 after five normal hits above 30 HP;
+    // the sixth attack finds it below 30 HP, and 15 damage would leave it alive.
     const run = withMacrophage(arena({}));
     advanceRun(run, 4.5);
     expect(run.pathogens[0]!.hp).toBe(25);
+    expect(run.slots[0]!.immuneCell!.lastStrike).toMatchObject({ engulf: false });
 
     advanceRun(run, 1);
     expect(run.pathogens).toEqual([]);
@@ -737,6 +739,21 @@ describe('Macrophage', () => {
     const macrophage = run.slots[0]!.immuneCell!;
     expect(macrophage.lastStrike).toMatchObject({ engulf: true });
     expect(macrophage.digestionSeconds).toBeGreaterThan(0.9);
+  });
+
+  it('kills normally, without Engulf or Digestion, a Pathogen at or below the Engulf threshold that its hit destroys anyway', () => {
+    // 100 HP, 35 damage, threshold 50 %: 65, 30 after two hits; the third attack finds 30 HP ≤ 50 HP but deals 35.
+    const run = withMacrophage(arena({ macrophage: { damage: 35, engulfThreshold: 0.5 } }));
+    advanceRun(run, 1.5);
+    expect(run.pathogens[0]!.hp).toBe(30);
+
+    advanceRun(run, 1);
+    expect(run.pathogens).toEqual([]);
+    expect(run.pathogensDestroyed).toBe(1);
+    expect(run.atp).toBe(103);
+    const macrophage = run.slots[0]!.immuneCell!;
+    expect(macrophage.lastStrike).toMatchObject({ engulf: false });
+    expect(macrophage.digestionSeconds).toBe(0);
   });
 
   it('does not attack during Digestion after an Engulf', () => {

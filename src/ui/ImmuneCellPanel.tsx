@@ -1,37 +1,73 @@
 import type { GameController } from '../game/controller';
-import { formatNumber, getLanguage, t } from '../i18n';
+import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import type { ImmuneCell, Slot } from '../sim';
 import { milestoneProgressText, nextLevelPreview } from './immuneCellView';
 import { LevelUpButton } from './LevelUpButton';
+
+/** Attack speed shows two decimals, so its small per-Level gains stay visible. */
+const attackSpeedFormat: FormatStatOptions = { smallValueDecimals: 2 };
+
+const CONTENT_ID = 'immune-cells-content';
 
 /**
  * Slots and their Immune Cells during a Run. Appears only once an Immune Cell
  * Type is unlocked (progressive reveal). Selecting a Slot here or on the
  * battlefield expands it: place an Immune Cell into an empty Slot, or see the
- * Immune Cell's stats and buy its next Level.
+ * Immune Cell's stats and buy its next Level. The heading collapses the whole
+ * section (a saved UI preference) to make room for the Run Upgrades.
  */
-export function ImmuneCellPanel({ controller, disabled }: { controller: GameController; disabled: boolean }) {
+export function ImmuneCellPanel({
+  controller,
+  disabled,
+  collapsed,
+  onCollapsedChange,
+}: {
+  controller: GameController;
+  disabled: boolean;
+  collapsed: boolean;
+  onCollapsedChange: (collapsed: boolean) => void;
+}) {
   const run = controller.run;
   if (run.unlockedImmuneCellTypes.length === 0) return null;
   const slots = run.slots.filter((slot) => slot.unlocked);
   const ended = disabled || run.runEnd !== null;
-  const allEmpty = slots.every((slot) => slot.immuneCell === null);
+  const occupied = slots.filter((slot) => slot.immuneCell !== null).length;
 
   return (
     <section class="immune-cells">
-      <h2>{t('immuneCells.title')}</h2>
-      {allEmpty && !ended && <p class="hint">{t('immuneCells.hint')}</p>}
-      <ul>
-        {slots.map((slot) => (
-          <SlotItem
-            key={slot.index}
-            controller={controller}
-            slot={slot}
-            selected={controller.selectedSlotIndex === slot.index}
-            ended={ended}
-          />
-        ))}
-      </ul>
+      <h2>
+        <button
+          type="button"
+          class="section-toggle"
+          aria-expanded={!collapsed}
+          aria-controls={CONTENT_ID}
+          onClick={() => onCollapsedChange(!collapsed)}
+        >
+          <span class="chevron" aria-hidden="true" />
+          <span>{t('immuneCells.title')}</span>
+          {collapsed && (
+            <span class="section-summary">
+              {t('immuneCells.occupiedSummary', { occupied, total: slots.length })}
+            </span>
+          )}
+        </button>
+      </h2>
+      {!collapsed && (
+        <div id={CONTENT_ID}>
+          {occupied === 0 && !ended && <p class="hint">{t('immuneCells.hint')}</p>}
+          <ul>
+            {slots.map((slot) => (
+              <SlotItem
+                key={slot.index}
+                controller={controller}
+                slot={slot}
+                selected={controller.selectedSlotIndex === slot.index}
+                ended={ended}
+              />
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   );
 }
@@ -100,7 +136,7 @@ function ImmuneCellStats({ controller, immuneCell }: { controller: GameControlle
   const language = getLanguage();
   const { config } = controller.run;
   const typeConfig = config.immuneCellTypes[immuneCell.immuneCellTypeId];
-  const number = (value: number) => formatNumber(value, language);
+  const stat = (value: number) => formatStat(value, language);
   const preview = nextLevelPreview(config, immuneCell.immuneCellTypeId, immuneCell.level);
   return (
     <>
@@ -109,28 +145,40 @@ function ImmuneCellStats({ controller, immuneCell }: { controller: GameControlle
         <dt>{t('immuneCells.stats.damage')}</dt>
         <dd>
           {t('immuneCells.values.damage', {
-            value: number(immuneCell.damage),
+            value: stat(immuneCell.damage),
             damageType: t(`immuneCells.damageTypes.${typeConfig.damageType}`),
           })}
         </dd>
         {immuneCell.damageMultiplier > 1 && (
           <>
             <dt>{t('immuneCells.stats.damageMultiplier')}</dt>
-            <dd>{t('immuneCells.values.damageMultiplier', { value: number(immuneCell.damageMultiplier) })}</dd>
+            <dd>{t('immuneCells.values.damageMultiplier', { value: stat(immuneCell.damageMultiplier) })}</dd>
           </>
         )}
         <dt>{t('immuneCells.stats.nextLevel')}</dt>
         <dd class={preview.milestone ? 'milestone' : undefined}>{preview.text}</dd>
         <dt>{t('immuneCells.stats.attackSpeed')}</dt>
-        <dd>{t('immuneCells.values.attackSpeed', { value: number(immuneCell.attacksPerSecond) })}</dd>
+        <dd>
+          {t('immuneCells.values.attackSpeed', {
+            value: formatStat(immuneCell.attacksPerSecond, language, attackSpeedFormat),
+          })}
+        </dd>
         <dt>{t('immuneCells.stats.range')}</dt>
-        <dd>{t('immuneCells.values.range', { value: number(immuneCell.range) })}</dd>
+        <dd>{t('immuneCells.values.range', { value: stat(immuneCell.range) })}</dd>
         {typeConfig.engulfThreshold > 0 && (
           <>
-            <dt>{t('immuneCells.stats.engulf')}</dt>
-            <dd>{t('immuneCells.values.engulf', { value: number(typeConfig.engulfThreshold * 100) })}</dd>
-            <dt>{t('immuneCells.stats.digestion')}</dt>
-            <dd>{t('immuneCells.values.digestion', { value: number(typeConfig.digestionSeconds) })}</dd>
+            <dt class="has-hint" title={t('immuneCells.hints.engulf')}>
+              {t('immuneCells.stats.engulf')}
+            </dt>
+            <dd title={t('immuneCells.hints.engulf')}>
+              {t('immuneCells.values.engulf', { value: stat(typeConfig.engulfThreshold * 100) })}
+            </dd>
+            <dt class="has-hint" title={t('immuneCells.hints.digestion')}>
+              {t('immuneCells.stats.digestion')}
+            </dt>
+            <dd title={t('immuneCells.hints.digestion')}>
+              {t('immuneCells.values.digestion', { value: stat(typeConfig.digestionSeconds) })}
+            </dd>
           </>
         )}
       </dl>

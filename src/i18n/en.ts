@@ -68,6 +68,12 @@ export const en = {
     closeMenu: 'Close',
     cost: '{cost} ATP',
     digesting: 'Digesting',
+    occupiedSummary: '{occupied}/{total} occupied',
+    hints: {
+      engulf:
+        'Engulf: an attack on a Pathogen with this much HP left or less destroys it at once, but only if the hit alone would not. Every Engulf starts Digestion.',
+      digestion: 'Digestion: after an Engulf, the Immune Cell digests the Pathogen and does not attack for this long.',
+    },
     stats: {
       damage: 'Damage',
       attackSpeed: 'Attack Speed',

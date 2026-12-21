@@ -195,6 +195,55 @@ button:focus-visible {
   grid-row: 2;
 }
 
+/* A section heading that collapses its section (aria-expanded), styled like the plain h2. */
+.section-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.1rem 0;
+  background: transparent;
+  border-color: transparent;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  color: inherit;
+  text-align: left;
+}
+
+.section-toggle:hover:not(:disabled) {
+  background: transparent;
+  color: var(--accent);
+}
+
+.section-toggle .chevron {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.15s;
+  margin: 0 0.1rem 0.15rem;
+}
+
+.section-toggle[aria-expanded='false'] .chevron {
+  transform: rotate(-45deg);
+  margin-bottom: 0;
+}
+
+.section-summary {
+  margin-left: auto;
+  text-transform: none;
+  letter-spacing: normal;
+  font-weight: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.immune-cells h2:has(.section-toggle[aria-expanded='false']) {
+  margin-bottom: 0;
+}
+
 .immune-cells ul {
   list-style: none;
   margin: 0;
@@ -271,6 +320,12 @@ button:focus-visible {
 
 .immune-cell-stats dt {
   color: var(--muted);
+}
+
+.immune-cell-stats .has-hint {
+  cursor: help;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
 }
 
 .immune-cell-stats dd {

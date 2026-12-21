@@ -69,11 +69,11 @@ export async function createBattlefield(
   const projectileLayer = new Container();
   world.addChild(slide, rangeRing, lymphNodeBody, hpRing, immuneCellLayer.container, pathogenLayer, projectileLayer);
   app.stage.addChild(background, world);
-  // A tap on the battlefield outside any Slot closes the Slot menu (Slot taps bubble here too).
+  // A tap on the battlefield outside any Slot clears the selection and closes the Slot menu (Slot taps bubble here too).
   app.stage.eventMode = 'static';
   app.stage.hitArea = app.screen;
   app.stage.on('pointertap', (event) => {
-    if (event.target === app.stage) controller.closeSlotMenu();
+    if (event.target === app.stage) controller.tapBattlefield();
   });
 
   const cocciContexts = createCocciContexts();

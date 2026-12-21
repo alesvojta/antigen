@@ -47,3 +47,28 @@ export function formatNumber(
     .format(value)
     .replace('E', 'e');
 }
+
+export interface FormatStatOptions {
+  /**
+   * Decimals shown below 10 (default 1). Attack speed uses 2, so small gains
+   * (0.84 → 0.88 attacks/s) stay visible.
+   */
+  readonly smallValueDecimals?: 1 | 2;
+}
+
+/**
+ * Format a stat (damage, attack speed, range, HP…) for display: whole numbers
+ * from 10 up, one decimal below 10 (two with `smallValueDecimals: 2`; trailing
+ * zeros are dropped, as in `formatNumber`), and `formatNumber`'s K/M/B/T
+ * suffixes from 1000 up. The simulation keeps the exact values; this only
+ * rounds what players see.
+ */
+export function formatStat(value: number, language: Language, options: FormatStatOptions = {}): string {
+  if (!Number.isFinite(value) || Math.abs(value) >= 1000) return formatNumber(value, language);
+  const rounded = Math.abs(value) >= 10 ? Math.round(value) : value;
+  if (Math.abs(rounded) >= 1000) return formatNumber(rounded, language); // 999.6 → "1K"
+  return new Intl.NumberFormat(language, {
+    maximumFractionDigits: options.smallValueDecimals ?? 1,
+    useGrouping: false,
+  }).format(rounded);
+}

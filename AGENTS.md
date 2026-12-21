@@ -16,4 +16,4 @@ Browser incremental tower defense: Immune Cells defend a Lymph Node against Path
 
 - `src/sim/` is a pure, deterministic, fixed-step simulation (ADR 0001): plain TypeScript, randomness only from the seeded RNG in `src/sim/rng.ts`, time only from the simulation step. `src/sim/purity.test.ts` enforces this. Rendering (`src/render/`, PixiJS) and UI (`src/ui/`, Preact) read sim state; they own no game logic.
 - Every balancing number (HP, damage, costs, growth rates, wave scaling) lives in `src/data/`; sim code reads it from there.
-- Every user-facing string goes through `t()` from `src/i18n/`, with the key added to both `en.ts` (source of truth) and `cs.ts`. Czech plurals need `one`/`few`/`many`/`other`. Display numbers with `formatNumber`.
+- Every user-facing string goes through `t()` from `src/i18n/`, with the key added to both `en.ts` (source of truth) and `cs.ts`. Czech plurals need `one`/`few`/`many`/`other`. Display numbers with `formatNumber`, and stats (damage, attack speed, range, HP…) with `formatStat`.

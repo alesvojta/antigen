@@ -20,12 +20,23 @@ export interface AppProps {
   readonly initialScreen?: Screen;
   /** Called after the player picks a language (to save it). */
   readonly onLanguageChange?: (language: Language) => void;
+  /** Whether the Immune Cells section starts collapsed (saved UI preference). */
+  readonly initialImmuneCellsCollapsed?: boolean;
+  /** Called after the player collapses or expands the Immune Cells section (to save it). */
+  readonly onImmuneCellsCollapsedChange?: (collapsed: boolean) => void;
 }
 
-export function App({ controller, initialScreen = 'run', onLanguageChange }: AppProps) {
+export function App({
+  controller,
+  initialScreen = 'run',
+  onLanguageChange,
+  initialImmuneCellsCollapsed = false,
+  onImmuneCellsCollapsedChange,
+}: AppProps) {
   useGameUpdates(controller);
   const [language, setLanguageState] = useState(getLanguage());
   const [screen, setScreen] = useState<Screen>(initialScreen);
+  const [immuneCellsCollapsed, setImmuneCellsCollapsed] = useState(initialImmuneCellsCollapsed);
   useKeyboardShortcuts(controller, screen === 'run');
 
   useEffect(() => {
@@ -36,6 +47,11 @@ export function App({ controller, initialScreen = 'run', onLanguageChange }: App
     setLanguage(next);
     setLanguageState(next);
     onLanguageChange?.(next);
+  };
+
+  const changeImmuneCellsCollapsed = (collapsed: boolean) => {
+    setImmuneCellsCollapsed(collapsed);
+    onImmuneCellsCollapsedChange?.(collapsed);
   };
 
   const startNewRun = () => {
@@ -124,7 +140,12 @@ export function App({ controller, initialScreen = 'run', onLanguageChange }: App
           )}
         </div>
 
-        <ImmuneCellPanel controller={controller} disabled={ended} />
+        <ImmuneCellPanel
+          controller={controller}
+          disabled={ended}
+          collapsed={immuneCellsCollapsed}
+          onCollapsedChange={changeImmuneCellsCollapsed}
+        />
 
         <RunUpgradeList controller={controller} disabled={ended} />
 

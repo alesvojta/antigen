@@ -26,6 +26,17 @@ describe('nextLevelPreview', () => {
     expect(nextLevelPreview(cfg, 'macrophage', 7)).toEqual({ text: '50 → 55 damage', milestone: false });
   });
 
+  it('rounds the damage like other stats: whole from 10 up, one decimal below', () => {
+    const withDamage = (damage: number): GameConfig => ({
+      ...cfg,
+      immuneCellTypes: { macrophage: { ...cfg.immuneCellTypes.macrophage, damage } },
+    });
+    // Level 2: × 1.25, Level 3: × 1.5
+    expect(nextLevelPreview(withDamage(25), 'macrophage', 2).text).toBe('31 → 38 damage');
+    setLanguage('cs');
+    expect(nextLevelPreview(withDamage(3), 'macrophage', 2).text).toBe('3,8 → 4,5 poškození');
+  });
+
   it('calls out a milestone when the next Level is one', () => {
     // Level 9: 20 × (1 + 8 × 0.25) = 60; Level 10: 20 × (1 + 9 × 0.25) × 2 = 130
     expect(nextLevelPreview(cfg, 'macrophage', 9)).toEqual({ text: '60 → 130 damage (milestone ×2)', milestone: true });
