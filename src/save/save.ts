@@ -16,13 +16,20 @@ export interface SaveData {
 }
 
 /** Collapsible sections of the side panel. */
-export const panelSectionIds = ['runUpgrades', 'immuneCells'] as const;
+export const panelSectionIds = ['runUpgrades', 'immuneCells', 'resistanceAndDamage'] as const;
 export type PanelSectionId = (typeof panelSectionIds)[number];
 /** Per section: true = collapsed. */
 export type CollapsedPanelSections = Readonly<Record<PanelSectionId, boolean>>;
 
-/** Run Upgrades start expanded, Immune Cells collapsed (to keep the panel short). */
-export const defaultCollapsedPanelSections: CollapsedPanelSections = { runUpgrades: false, immuneCells: true };
+/**
+ * Run Upgrades start expanded, the others collapsed (to keep the panel short).
+ * A section missing from a save (added after it was written) starts at its default.
+ */
+export const defaultCollapsedPanelSections: CollapsedPanelSections = {
+  runUpgrades: false,
+  immuneCells: true,
+  resistanceAndDamage: true,
+};
 
 /** The subset of the Web Storage API the save needs (injectable for tests). */
 export interface KeyValueStorage {

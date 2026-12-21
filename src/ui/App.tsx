@@ -7,7 +7,8 @@ import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
 import { Notice, type NoticeContent } from './Notice';
-import { MutationNoticeDetail, ResistanceIndicators } from './ResistanceIndicators';
+import { MutationNoticeDetail } from './ResistanceIndicators';
+import { ResistanceDamageSection } from './ResistanceDamageSection';
 import { mutationNotice } from './resistanceView';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
@@ -127,7 +128,6 @@ export function App({
           </dd>
           <dt>{t('hud.elapsed')}</dt>
           <dd>{formatClock(run.elapsedSeconds)}</dd>
-          <ResistanceIndicators run={run} />
         </dl>
 
         <div class="controls">
@@ -150,6 +150,12 @@ export function App({
             </div>
           )}
         </div>
+
+        <ResistanceDamageSection
+          run={run}
+          collapsed={collapsedSections.resistanceAndDamage}
+          onCollapsedChange={setSectionCollapsed('resistanceAndDamage')}
+        />
 
         <RunUpgradeList
           controller={controller}

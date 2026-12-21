@@ -3,12 +3,14 @@ import type { ComponentChildren } from 'preact';
 /**
  * A side panel section whose heading collapses it (a saved UI preference).
  * While collapsed, the heading shows an optional compact summary instead.
+ * Optional `pinned` content stays visible under the heading in both states.
  */
 export function CollapsibleSection({
   id,
   class: className,
   title,
   summary,
+  pinned,
   collapsed,
   onCollapsedChange,
   children,
@@ -18,6 +20,7 @@ export function CollapsibleSection({
   class: string;
   title: string;
   summary?: string;
+  pinned?: ComponentChildren;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   children: ComponentChildren;
@@ -38,6 +41,7 @@ export function CollapsibleSection({
           {collapsed && summary !== undefined && <span class="section-summary">{summary}</span>}
         </button>
       </h2>
+      {pinned !== undefined && <div class="section-pinned">{pinned}</div>}
       <div id={contentId} hidden={collapsed}>
         {!collapsed && children}
       </div>

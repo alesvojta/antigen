@@ -18,8 +18,8 @@ const someProgress: MetaProgress = {
   runsCompleted: 7,
 };
 
-/** Default panel layout: Run Upgrades expanded, Immune Cells collapsed. */
-const defaultCollapsed = { runUpgrades: false, immuneCells: true };
+/** Default panel layout: Run Upgrades expanded, Immune Cells and Resistance and damage collapsed. */
+const defaultCollapsed = { runUpgrades: false, immuneCells: true, resistanceAndDamage: true };
 
 describe('SaveStore', () => {
   it('starts fresh when nothing is saved', () => {
@@ -52,19 +52,34 @@ describe('SaveStore', () => {
     expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed });
   });
 
-  it('starts with Run Upgrades expanded and Immune Cells collapsed', () => {
-    expect(new SaveStore(memoryStorage()).data.collapsedPanelSections).toEqual({ runUpgrades: false, immuneCells: true });
+  it('starts with Run Upgrades expanded, Immune Cells and Resistance and damage collapsed', () => {
+    expect(new SaveStore(memoryStorage()).data.collapsedPanelSections).toEqual({ runUpgrades: false, immuneCells: true, resistanceAndDamage: true });
+  });
+
+  it('loads a save from before the Resistance and damage section with that section collapsed and the rest kept', () => {
+    const before = JSON.stringify({
+      version: 2,
+      runsCompleted: 3,
+      memory: 3,
+      adaptations: {},
+      bestWave: 5,
+      language: null,
+      collapsedPanelSections: { runUpgrades: true, immuneCells: false },
+    });
+    const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
+    expect(store.load()).toEqual({ status: 'loaded' });
+    expect(store.data.collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false, resistanceAndDamage: true });
   });
 
   it('round-trips which panel sections are collapsed', () => {
     const storage = memoryStorage();
     const store = new SaveStore(storage);
-    store.update({ collapsedPanelSections: { runUpgrades: true, immuneCells: false } });
+    store.update({ collapsedPanelSections: { runUpgrades: true, immuneCells: false, resistanceAndDamage: false } });
     store.update({ language: 'cs' });
 
     const reloaded = new SaveStore(storage);
     reloaded.load();
-    expect(reloaded.data.collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false });
+    expect(reloaded.data.collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false, resistanceAndDamage: false });
   });
 
   it('ignores the old immuneCellsCollapsed preference, so its saved default does not keep Immune Cells expanded', () => {
@@ -206,7 +221,7 @@ describe('SaveStore', () => {
       expect(store.data).toEqual({
         progress: { memory: 12, adaptations: { ...noAdaptations, resilience: 1 }, bestWave: 8, runsCompleted: 0 },
         language: 'cs',
-        collapsedPanelSections: { runUpgrades: true, immuneCells: false },
+        collapsedPanelSections: { runUpgrades: true, immuneCells: false, resistanceAndDamage: true },
       });
 
       store.update({ progress: { ...store.data.progress, runsCompleted: 1 } });

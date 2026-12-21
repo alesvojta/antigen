@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { config } from '../data/config';
 import { setLanguage } from '../i18n';
 import type { Mutation, ResistanceValues } from '../sim';
-import { mutationNotice, resistanceIndicators } from './resistanceView';
+import { mutationNotice, resistanceHint, resistanceIndicators } from './resistanceView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -67,5 +68,18 @@ describe('mutationNotice', () => {
   it('says nothing when no Resistance rose (drops show only as arrows), or before any Mutation', () => {
     expect(mutationNotice({ wave: 3, changes: { phagocytosis: -0.02, chemical: 0, targeted: 0 } })).toBeNull();
     expect(mutationNotice(null)).toBeNull();
+  });
+});
+
+describe('resistanceHint', () => {
+  it('explains how Mutation changes Resistance, with the growth threshold from config', () => {
+    expect(resistanceHint(config)).toBe(
+      'Mutation raises Resistance to Damage Types that dealt at least 33% of the Immune Cells’ damage in the last Wave; the others slowly drop.',
+    );
+    const half = { ...config, mutation: { ...config.mutation, decayBelowShare: 0.5 } };
+    setLanguage('cs');
+    expect(resistanceHint(half)).toBe(
+      'Mutace zvyšuje rezistenci vůči typům poškození, které v minulé vlně udělily aspoň 50 % poškození imunitních buněk; ostatní pomalu klesají.',
+    );
   });
 });

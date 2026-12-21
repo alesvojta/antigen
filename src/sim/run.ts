@@ -1,4 +1,5 @@
 import {
+  immuneCellTypeIds,
   runUpgradeIds,
   type GameConfig,
   type ImmuneCellTypeId,
@@ -184,6 +185,21 @@ export interface RunEndSummary {
   readonly resistance: ResistanceValues;
 }
 
+/** Who dealt damage: an Immune Cell Type (all its Immune Cells, antibodies included) or the Lymph Node. */
+export type DamageSource = ImmuneCellTypeId | 'lymphNode';
+
+export const damageSources: readonly DamageSource[] = [...immuneCellTypeIds, 'lymphNode'];
+
+/**
+ * Damage dealt over a stretch of the Run (the whole Run or one Wave): HP
+ * actually removed per source (no overkill; an Engulf counts the HP left),
+ * and the Pathogens destroyed. Mutation reads the previous Wave's.
+ */
+export interface DamageRecord {
+  readonly bySource: Readonly<Record<DamageSource, number>>;
+  readonly pathogensDestroyed: number;
+}
+
 /** The result of a Mutation (GLOSSARY: Mutation), for the UI to show. */
 export interface Mutation {
   /** The Wave it ran at the start of. */
@@ -223,6 +239,10 @@ export interface Run {
   readonly resistance: ResistanceValues;
   /** The latest Mutation, or null before the first one (and always without Mutation). */
   readonly lastMutation: Mutation | null;
+  /** Damage dealt so far in this Run, including by Immune Cells since removed by Apoptosis. */
+  readonly damageThisRun: DamageRecord;
+  /** Damage dealt in the previous (completed) Wave, which the latest Mutation used; null in Wave 1. */
+  readonly damageLastWave: DamageRecord | null;
   /** Set once the Run has ended (Collapse or Retreat); the Run no longer advances. */
   readonly runEnd: RunEndSummary | null;
 }
@@ -266,8 +286,15 @@ interface RunState extends Mutable<Run> {
   lymphNodeMultipliers: LymphNodeMultipliers;
   runUpgradeCostMultiplier: number;
   resistance: Record<ResistedDamageType, number>;
-  /** HP actually removed in the current Wave per Damage Type (no overkill), for the next Mutation. */
-  waveDamage: Record<DamageType, number>;
+  damageThisRun: MutableDamageRecord;
+  damageLastWave: MutableDamageRecord | null;
+  /** Damage dealt in the current Wave, for the next Mutation. */
+  damageThisWave: MutableDamageRecord;
+}
+
+interface MutableDamageRecord {
+  bySource: Record<DamageSource, number>;
+  pathogensDestroyed: number;
 }
 
 const internal = (run: Run) => run as RunState;
@@ -313,7 +340,9 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     mutationEnabled: modifiers.mutationEnabled,
     resistance: { phagocytosis: 0, chemical: 0, targeted: 0 },
     lastMutation: null,
-    waveDamage: noWaveDamage(),
+    damageThisRun: noDamage(),
+    damageLastWave: null,
+    damageThisWave: noDamage(),
     secondsUntilAttack: 0,
     runEnd: null,
     rng: createRng(seed),
@@ -326,8 +355,20 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
   return state;
 }
 
-function noWaveDamage(): Record<DamageType, number> {
-  return { phagocytosis: 0, chemical: 0, targeted: 0, neutral: 0 };
+function noDamage(): MutableDamageRecord {
+  const bySource = Object.fromEntries(damageSources.map((source) => [source, 0])) as Record<DamageSource, number>;
+  return { bySource, pathogensDestroyed: 0 };
+}
+
+/** The Damage Type a source deals: its Immune Cell Type's, or Neutral for the Lymph Node. */
+function sourceDamageType(config: GameConfig, source: DamageSource): DamageType {
+  return source === 'lymphNode' ? 'neutral' : config.immuneCellTypes[source].damageType;
+}
+
+/** Records `hp` removed from a Pathogen by `source`, in the Run and the current Wave. */
+function recordDamage(state: RunState, source: DamageSource, hp: number): void {
+  state.damageThisRun.bySource[source] += hp;
+  state.damageThisWave.bySource[source] += hp;
 }
 
 /** Unit directions of the Slots in unlock (coverage) order: N, S, E, W, NE, SW, NW, SE. */
@@ -542,8 +583,10 @@ function step(state: RunState, dt: number): void {
   const wave = 1 + Math.floor(state.elapsedSeconds / state.config.waves.durationSeconds + TIME_EPSILON);
   if (wave > state.wave) {
     state.wave = wave;
-    if (state.mutationEnabled) mutate(state);
-    state.waveDamage = noWaveDamage();
+    const lastWave = state.damageThisWave;
+    state.damageLastWave = lastWave;
+    state.damageThisWave = noDamage();
+    if (state.mutationEnabled) mutate(state, lastWave);
   }
   dealContactDamage(state, dt);
   if (state.lymphNode.hp <= 0) {
@@ -566,22 +609,47 @@ function step(state: RunState, dt: number): void {
  * `decay` instead. Resistance stays within 0 and `maxResistance`. A Wave
  * without non-Neutral damage changes nothing.
  */
-function mutate(state: RunState): void {
-  const { resistancePerShare, decay, decayBelowShare, maxResistance } = state.config.mutation;
-  const total = resistedDamageTypes.reduce((sum, damageType) => sum + state.waveDamage[damageType], 0);
+function mutate(state: RunState, lastWave: DamageRecord): void {
+  const { resistancePerShare, decay, maxResistance } = state.config.mutation;
+  const shares = mutationShares(state.config, lastWave);
   const changes = {} as Record<ResistedDamageType, number>;
   for (const damageType of resistedDamageTypes) {
-    if (total <= 0) {
+    if (!shares) {
       changes[damageType] = 0;
       continue;
     }
-    const share = state.waveDamage[damageType] / total;
+    const share = shares[damageType];
     const previous = state.resistance[damageType];
-    const next = share < decayBelowShare ? previous - decay : previous + resistancePerShare * share;
+    const next = resistanceGrows(state.config, share) ? previous + resistancePerShare * share : previous - decay;
     state.resistance[damageType] = Math.min(maxResistance, Math.max(0, next));
     changes[damageType] = state.resistance[damageType] - previous;
   }
   state.lastMutation = { wave: state.wave, changes };
+}
+
+/**
+ * Each non-Neutral Damage Type's share of the non-Neutral HP removed in a
+ * damage record, as Mutation weighs it; null when there was none.
+ */
+export function mutationShares(config: GameConfig, record: DamageRecord): ResistanceValues | null {
+  const byDamageType = damageByDamageType(config, record);
+  const total = resistedDamageTypes.reduce((sum, damageType) => sum + byDamageType[damageType], 0);
+  if (total <= 0) return null;
+  const shares = {} as Record<ResistedDamageType, number>;
+  for (const damageType of resistedDamageTypes) shares[damageType] = byDamageType[damageType] / total;
+  return shares;
+}
+
+/** Whether a Damage Type with this share makes its Resistance grow at a Mutation (below `decayBelowShare` it drops). */
+export function resistanceGrows(config: GameConfig, share: number): boolean {
+  return share >= config.mutation.decayBelowShare;
+}
+
+/** A damage record summed per Damage Type of its sources. */
+export function damageByDamageType(config: GameConfig, record: DamageRecord): Record<DamageType, number> {
+  const byDamageType: Record<DamageType, number> = { phagocytosis: 0, chemical: 0, targeted: 0, neutral: 0 };
+  for (const source of damageSources) byDamageType[sourceDamageType(config, source)] += record.bySource[source];
+  return byDamageType;
 }
 
 function lymphNodeAttack(state: RunState, dt: number): void {
@@ -656,14 +724,15 @@ function immuneCellsAttack(state: RunState, dt: number): void {
     const splash = typeConfig.splashRadius === undefined ? [] : pathogensWithin(state, target, typeConfig.splashRadius);
     const hitDestroys = damageTaken(state, target, immuneCell.damage, typeConfig.damageType) >= target.hp;
     const engulf = !hitDestroys && target.hp <= target.maxHp * (typeConfig.engulfThreshold ?? 0);
+    const source = immuneCell.immuneCellTypeId;
     if (engulf) {
-      state.waveDamage[typeConfig.damageType] += target.hp;
+      recordDamage(state, source, target.hp);
       destroyPathogen(state, target);
       immuneCell.digestionSeconds = typeConfig.digestionSeconds ?? 0;
     } else {
-      damagePathogen(state, target, immuneCell.damage, typeConfig.damageType);
+      damagePathogen(state, target, immuneCell.damage, source);
     }
-    for (const pathogen of splash) damagePathogen(state, pathogen, immuneCell.damage, typeConfig.damageType);
+    for (const pathogen of splash) damagePathogen(state, pathogen, immuneCell.damage, source);
     for (const pathogen of [target, ...splash]) applyHitStatuses(pathogen, typeConfig);
     immuneCell.lastStrike = { x, y, engulf, atSeconds: state.elapsedSeconds };
   }
@@ -730,7 +799,7 @@ function moveProjectiles(state: RunState, dt: number): void {
     const distance = Math.hypot(dx, dy);
     const travel = projectile.speed * dt;
     if (distance <= travel) {
-      damagePathogen(state, target, projectile.damage, projectile.damageType);
+      damagePathogen(state, target, projectile.damage, projectile.immuneCellTypeId ?? 'lymphNode');
       if (projectile.immuneCellTypeId) applyHitStatuses(target, state.config.immuneCellTypes[projectile.immuneCellTypeId]);
       continue;
     }
@@ -744,18 +813,13 @@ function moveProjectiles(state: RunState, dt: number): void {
 
 /**
  * Single entry point for damage to Pathogens; modifiers (Resistance,
- * Opsonization) apply in `damageTaken`. Records the HP actually removed
- * (without overkill) for the next Mutation.
+ * Opsonization) apply in `damageTaken` for the source's Damage Type. Records
+ * the HP actually removed (without overkill) for the source.
  */
-function damagePathogen(
-  state: RunState,
-  pathogen: PathogenState,
-  amount: number,
-  damageType: DamageType,
-): void {
+function damagePathogen(state: RunState, pathogen: PathogenState, amount: number, source: DamageSource): void {
   if (pathogen.hp <= 0) return;
-  const taken = damageTaken(state, pathogen, amount, damageType);
-  state.waveDamage[damageType] += Math.min(taken, pathogen.hp);
+  const taken = damageTaken(state, pathogen, amount, sourceDamageType(state.config, source));
+  recordDamage(state, source, Math.min(taken, pathogen.hp));
   pathogen.hp -= taken;
   if (pathogen.hp <= 0) destroyPathogen(state, pathogen);
 }
@@ -781,6 +845,8 @@ function destroyPathogen(state: RunState, pathogen: PathogenState): void {
   const typeConfig = state.config.pathogenTypes[pathogen.pathogenTypeId];
   state.atp += typeConfig.atpReward * state.lymphNode.atpGainMultiplier;
   state.pathogensDestroyed++;
+  state.damageThisRun.pathogensDestroyed++;
+  state.damageThisWave.pathogensDestroyed++;
   const split = typeConfig.split;
   if (!split) return;
   const startAngle = state.rng.next() * 2 * Math.PI;

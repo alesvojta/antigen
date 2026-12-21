@@ -24,6 +24,7 @@ export const en = {
   },
   resistance: {
     title: 'Resistance',
+    hint: 'Mutation raises Resistance to Damage Types that dealt at least {threshold} of the Immune Cells’ damage in the last Wave; the others slowly drop.',
     percent: '{value}%',
     label: '{name}: {value}',
     labelWithChange: '{name}: {value} ({change})',
@@ -32,6 +33,24 @@ export const en = {
       chemical: 'Chemical Resistance',
       targeted: 'Targeted Resistance',
     },
+  },
+  damage: {
+    sectionTitle: 'Resistance and damage',
+    period: 'Period',
+    periods: {
+      run: 'Run',
+      lastWave: 'Last Wave',
+    },
+    total: 'Total damage',
+    pathogensDestroyed: {
+      one: '{count} Pathogen destroyed',
+      other: '{count} Pathogens destroyed',
+    },
+    immuneCellCount: '{name} ×{count}',
+    lymphNode: 'Lymph Node',
+    growth: 'Resistance grows: {share} of the Immune Cells’ damage (Lymph Node not counted), at least {threshold} needed',
+    growthLegend: '▲ Resistance grows: the Damage Type dealt at least {threshold} of the Immune Cells’ damage (Lymph Node not counted).',
+    noWaveYet: 'No Wave completed yet.',
   },
   notices: {
     mutationTitle: 'Pathogens mutated',

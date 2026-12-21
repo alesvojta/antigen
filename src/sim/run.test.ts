@@ -1549,3 +1549,104 @@ describe('Resistance and Mutation', () => {
     expect(run.runEnd!.resistance).toEqual({ phagocytosis: 0.06, chemical: 0, targeted: 0 });
   });
 });
+
+describe('damage dealt', () => {
+  const allImmuneCellTypes = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, lymphVessel: 2 };
+  /**
+   * All Slots at the Lymph Node centre, a passive Lymph Node and still
+   * Streptococci 100 away, one every `spawnIntervalSeconds`; Waves last 2 s.
+   */
+  const arena = (overrides: {
+    macrophage?: Partial<GameConfig['immuneCellTypes']['macrophage']>;
+    neutrophil?: Partial<GameConfig['immuneCellTypes']['neutrophil']>;
+    bCell?: Partial<GameConfig['immuneCellTypes']['bCell']>;
+    lymphNode?: Partial<GameConfig['lymphNode']>;
+    pathogen?: Partial<GameConfig['pathogenTypes']['streptococcus']>;
+    spawnIntervalSeconds?: number;
+  }) =>
+    withConfig({
+      startingAtp: 100,
+      battlefield: { radius: 100 },
+      slots: { count: 8, ringRadius: 0 },
+      lymphNode: { ...passiveLymphNode, radius: 40, atpGainMultiplier: 1, maxHp: 1e9, projectileSpeed: 500, ...overrides.lymphNode },
+      immuneCellTypes: {
+        macrophage: { damageType: 'phagocytosis', placementCost: 0, damage: 10, attacksPerSecond: 1, range: 170, engulfThreshold: 0, ...overrides.macrophage },
+        neutrophil: { damageType: 'chemical', placementCost: 0, damage: 10, attacksPerSecond: 1, range: 170, ...overrides.neutrophil },
+        bCell: { damageType: 'targeted', placementCost: 0, damage: 5, attacksPerSecond: 1, range: 170, projectileSpeed: 1000, ...overrides.bCell },
+      },
+      pathogenTypes: {
+        streptococcus: { radius: 10, hp: 1e6, speed: 0, contactDamagePerSecond: 0, atpReward: 0, spawnWeight: 1, ...overrides.pathogen },
+      },
+      waves: { durationSeconds: 2, spawnIntervalSeconds: overrides.spawnIntervalSeconds ?? 1000, spawnRateGrowth: 1, hpGrowth: 1, firstThemedWave: 1000 },
+      mutation: { ...config.mutation, resistancePerShare: 0 },
+    });
+
+  const withImmuneCells = (cfg: GameConfig, ...types: ('macrophage' | 'neutrophil' | 'bCell')[]) => {
+    const run = createRun(cfg, 1, allImmuneCellTypes);
+    types.forEach((type, slotIndex) => placeImmuneCell(run, slotIndex, type));
+    return run;
+  };
+
+  it('starts every Run at zero for every source', () => {
+    const run = createRun(config, 1);
+    expect(run.damageThisRun).toEqual({
+      bySource: { macrophage: 0, neutrophil: 0, bCell: 0, lymphNode: 0 },
+      pathogensDestroyed: 0,
+    });
+  });
+
+  it('adds up the HP each Immune Cell Type and the Lymph Node removed over the Run', () => {
+    // Two Macrophage strikes of 10 and two Lymph Node shots of 7 land within 1.5 s.
+    const run = withImmuneCells(arena({ lymphNode: { range: 200, damage: 7, attacksPerSecond: 1 } }), 'macrophage');
+    advanceRun(run, 1.5);
+    expect(run.damageThisRun.bySource).toEqual({ macrophage: 20, neutrophil: 0, bCell: 0, lymphNode: 14 });
+  });
+
+  it('credits antibodies to the B Cell that fired them', () => {
+    // Antibodies fly 100 at 1000/s: two hits of 5 land within 1.5 s.
+    const run = withImmuneCells(arena({}), 'bCell');
+    advanceRun(run, 1.5);
+    expect(run.damageThisRun.bySource).toEqual({ macrophage: 0, neutrophil: 0, bCell: 10, lymphNode: 0 });
+  });
+
+  it('counts only HP actually removed: no overkill, an Engulf counts the HP left', () => {
+    // One 40 HP Pathogen: the Macrophage strikes for 30, then the Neutrophil's 30 removes the last 10.
+    const overkill = withImmuneCells(
+      arena({ macrophage: { damage: 30, attacksPerSecond: 0.1 }, neutrophil: { damage: 30, attacksPerSecond: 0.1 }, pathogen: { hp: 40 } }),
+      'macrophage',
+      'neutrophil',
+    );
+    advanceRun(overkill, 1);
+    expect(overkill.damageThisRun).toEqual({ bySource: { macrophage: 30, neutrophil: 10, bCell: 0, lymphNode: 0 }, pathogensDestroyed: 1 });
+
+    // 25 HP, strikes of 10 with Engulf at 60 %: the second strike Engulfs the 15 HP left.
+    const engulf = withImmuneCells(arena({ macrophage: { engulfThreshold: 0.6, digestionSeconds: 1 }, pathogen: { hp: 25 } }), 'macrophage');
+    advanceRun(engulf, 1.5);
+    expect(engulf.slots[0]!.immuneCell!.lastStrike).toMatchObject({ engulf: true });
+    expect(engulf.damageThisRun).toEqual({ bySource: { macrophage: 25, neutrophil: 0, bCell: 0, lymphNode: 0 }, pathogensDestroyed: 1 });
+  });
+
+  it('keeps the previous Wave apart: none in Wave 1, then the damage and Pathogens destroyed of the Wave just completed', () => {
+    // 25 HP Pathogens, Macrophage strikes of 10 per second. Wave 1 (strikes at about 0 and 1 s): 20 HP, nothing destroyed.
+    // Wave 2 (about 2 and 3 s): the last 5 HP of the first Pathogen, then 10 on the next.
+    const run = withImmuneCells(arena({ pathogen: { hp: 25 }, spawnIntervalSeconds: 0.5 }), 'macrophage');
+    advanceRun(run, 1.9);
+    expect(run.damageLastWave).toBeNull();
+    advanceRun(run, 0.2); // Wave 2 starts at t = 2
+    expect(run.wave).toBe(2);
+    expect(run.damageLastWave).toEqual({ bySource: { macrophage: 20, neutrophil: 0, bCell: 0, lymphNode: 0 }, pathogensDestroyed: 0 });
+    advanceRun(run, 1.8);
+    expect(run.damageLastWave!.bySource.macrophage).toBe(20);
+    advanceRun(run, 0.1); // Wave 3
+    expect(run.damageLastWave).toEqual({ bySource: { macrophage: 15, neutrophil: 0, bCell: 0, lymphNode: 0 }, pathogensDestroyed: 1 });
+    expect(run.damageThisRun).toEqual({ bySource: { macrophage: 35, neutrophil: 0, bCell: 0, lymphNode: 0 }, pathogensDestroyed: 1 });
+  });
+
+  it('keeps the damage of an Immune Cell removed by Apoptosis in the Run total', () => {
+    const run = withImmuneCells(arena({}), 'macrophage');
+    advanceRun(run, 1.5);
+    triggerApoptosis(run, 0);
+    advanceRun(run, 1);
+    expect(run.damageThisRun.bySource.macrophage).toBe(20);
+  });
+});

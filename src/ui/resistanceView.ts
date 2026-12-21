@@ -1,3 +1,4 @@
+import type { GameConfig } from '../data/config';
 import { formatStat, getLanguage, t } from '../i18n';
 import { resistedDamageTypes, type Mutation, type ResistedDamageType, type Run } from '../sim';
 
@@ -39,6 +40,11 @@ export function resistanceIndicators(
     const label = trend ? t('resistance.labelWithChange', { name, value, change }) : t('resistance.label', { name, value });
     return { damageType, value, trend, change, label };
   });
+}
+
+/** Hover hint on the Resistance indicators: how Mutation raises and lowers Resistance. */
+export function resistanceHint(config: GameConfig): string {
+  return t('resistance.hint', { threshold: percent(config.mutation.decayBelowShare) });
 }
 
 export interface MutationNoticeItem {

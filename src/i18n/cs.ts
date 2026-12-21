@@ -23,6 +23,7 @@ export const cs: Dictionary = {
   },
   resistance: {
     title: 'Rezistence',
+    hint: 'Mutace zvyšuje rezistenci vůči typům poškození, které v minulé vlně udělily aspoň {threshold} poškození imunitních buněk; ostatní pomalu klesají.',
     percent: '{value} %',
     label: '{name}: {value}',
     labelWithChange: '{name}: {value} ({change})',
@@ -31,6 +32,26 @@ export const cs: Dictionary = {
       chemical: 'Rezistence vůči chemickému poškození',
       targeted: 'Rezistence vůči cílenému poškození',
     },
+  },
+  damage: {
+    sectionTitle: 'Rezistence a poškození',
+    period: 'Období',
+    periods: {
+      run: 'Run',
+      lastWave: 'Minulá vlna',
+    },
+    total: 'Celkové poškození',
+    pathogensDestroyed: {
+      one: 'Zničen {count} patogen',
+      few: 'Zničeny {count} patogeny',
+      many: 'Zničeno {count} patogenu',
+      other: 'Zničeno {count} patogenů',
+    },
+    immuneCellCount: '{name} ×{count}',
+    lymphNode: 'Uzlina',
+    growth: 'Rezistence roste: {share} poškození imunitních buněk (bez uzliny), potřeba aspoň {threshold}',
+    growthLegend: '▲ Rezistence roste: typ poškození udělil aspoň {threshold} poškození imunitních buněk (bez uzliny).',
+    noWaveYet: 'Zatím neskončila žádná vlna.',
   },
   notices: {
     mutationTitle: 'Patogeny zmutovaly',
