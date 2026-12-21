@@ -33,7 +33,7 @@ export const defaultCollapsedPanelSections: CollapsedPanelSections = {
 };
 
 /** Floating windows over the battlefield. */
-export const floatingWindowIds = ['damage'] as const;
+export const floatingWindowIds = ['damage', 'pathogenLegend'] as const;
 export type FloatingWindowId = (typeof floatingWindowIds)[number];
 
 export const windowCorners = ['topLeft', 'topRight', 'bottomLeft', 'bottomRight'] as const;
@@ -61,11 +61,12 @@ export type FloatingWindows = Readonly<Record<FloatingWindowId, FloatingWindowSt
 export const FLOATING_WINDOW_MARGIN_PX = 12;
 
 /**
- * Default placement per window (DESIGN: Plovoucí okna): the damage overview
- * bottom left, expanded; the Pathogen legend will take the top left.
+ * Default placement per window (DESIGN: Plovoucí okna), both expanded: the
+ * damage overview bottom left, the Pathogen legend top left.
  */
 export const defaultFloatingWindows: FloatingWindows = {
   damage: { corner: 'bottomLeft', offsetX: FLOATING_WINDOW_MARGIN_PX, offsetY: FLOATING_WINDOW_MARGIN_PX, collapsed: false },
+  pathogenLegend: { corner: 'topLeft', offsetX: FLOATING_WINDOW_MARGIN_PX, offsetY: FLOATING_WINDOW_MARGIN_PX, collapsed: false },
 };
 
 /** The subset of the Web Storage API the save needs (injectable for tests). */

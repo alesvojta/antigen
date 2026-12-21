@@ -57,6 +57,34 @@ export const cs: Dictionary = {
     collapse: 'Sbalit: {title}',
     expand: 'Rozbalit: {title}',
   },
+  pathogenLegend: {
+    windowTitle: 'Patogeny',
+    new: 'Novinka',
+    newLabel: '{name} (v tomto runu poprvé)',
+  },
+  pathogenTypes: {
+    streptococcus: {
+      name: 'Streptokok',
+      description: 'Průměrná rychlost i zdraví. Bakterie v řetízcích.',
+    },
+    influenza: {
+      name: 'Chřipka',
+      description: 'Roj: rychlá a slabá, chodí ve skupinách po {size}. Pomůže plošné poškození.',
+    },
+    candida: {
+      name: 'Candida',
+      description: {
+        one: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} sporu.',
+        few: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spory.',
+        many: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spory.',
+        other: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spor.',
+      },
+    },
+    candidaSpore: {
+      name: 'Spora Candidy',
+      description: 'Malá a rychlá, má málo zdraví.',
+    },
+  },
   notices: {
     mutationTitle: 'Patogeny zmutovaly',
     mutationLabel: 'Rezistence:',

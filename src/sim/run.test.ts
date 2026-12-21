@@ -12,6 +12,9 @@ import {
   purchaseRunUpgrade,
   retreat,
   triggerApoptosis,
+  newPathogenTypes,
+  secondsIntoWave,
+  wavePathogenTypes,
 } from './run';
 
 type ConfigOverrides = {
@@ -1040,6 +1043,48 @@ describe('Pathogen Types and themed Waves', () => {
     expect(typesAndHp(spawnedDuring(run, 10))).toEqual(['streptococcus 40']); // Wave 3: 10 HP × 2²
     expect(typesAndHp(spawnedDuring(run, 10))).toEqual(['candida 320']); // Wave 4: 40 HP × 2³
     expect(typesAndHp(spawnedDuring(run, 10))).toEqual(['influenza 48']); // Wave 5: the cycle repeats
+  });
+
+  it('lists the Pathogen Types of a Wave: main type first, a split type after its parent, then the rest', () => {
+    expect(wavePathogenTypes(config, 1)).toEqual(['streptococcus']);
+    expect(wavePathogenTypes(config, 5)).toEqual(['streptococcus']);
+    expect(wavePathogenTypes(config, 6)).toEqual(['influenza', 'streptococcus']);
+    expect(wavePathogenTypes(config, 7)).toEqual(['streptococcus']);
+    expect(wavePathogenTypes(config, 8)).toEqual(['candida', 'candidaSpore', 'streptococcus']);
+    expect(wavePathogenTypes(config, 9)).toEqual(['influenza', 'streptococcus']);
+    // A theme share of 1 leaves no room for the base type.
+    expect(wavePathogenTypes(themed({ firstThemedWave: 1, themeCycle: ['candida'], themeShare: 1 }), 3)).toEqual([
+      'candida',
+      'candidaSpore',
+    ]);
+  });
+
+  it('names the Pathogen Types that appear for the first time in the Run in a Wave', () => {
+    const firstAppearances = Array.from({ length: 12 }, (_, i) => newPathogenTypes(config, i + 1));
+    expect(firstAppearances).toEqual([
+      ['streptococcus'],
+      [],
+      [],
+      [],
+      [],
+      ['influenza'],
+      [],
+      ['candida', 'candidaSpore'],
+      [],
+      [],
+      [],
+      [],
+    ]);
+  });
+
+  it('counts the seconds since the current Wave started', () => {
+    const run = createRun(themed({ durationSeconds: 10 }), 1);
+    expect(secondsIntoWave(run)).toBe(0);
+    advanceRun(run, 4);
+    expect(secondsIntoWave(run)).toBeCloseTo(4);
+    advanceRun(run, 8);
+    expect(run.wave).toBe(2);
+    expect(secondsIntoWave(run)).toBeCloseTo(2);
   });
 
   it('spawns Influenza in groups of 5 around one point of the battlefield edge, one group per 2 spawn intervals', () => {

@@ -181,7 +181,8 @@ M2c se dělí na tři kroky. Po každém se hraje a commituje:
   - Je to malé okno v levém horním rohu bojiště a ukazuje Pathogen Types, které se objevují v aktuální Wave.
   - U každého typu je ikona (stejná kresba jako na bojišti) a jméno, pod nimi menším písmem krátký popis, např. „Roj: rychlá, slabá, chodí v pětici“.
   - Okno je poloprůhledné a sbalitelné, protože z okrajů bojiště přicházejí Pathogeny.
-  - Typ, který se v Runu objeví poprvé, se krátce zvýrazní.
+  - Typ, který se v Runu objeví poprvé, se na 8 s zvýrazní štítkem „Novinka“. Výjimkou je Wave 1, protože Streptococcus otevírá každý Run.
+  - Spolu s Candidou se ukáže i Candida Spore.
   - Pathogen Types tím dostanou jména v i18n, která později využije Immunopedia.
 - **Slabá B Cell** zůstává otevřená až do M2c-2 (Plasma Cell) a M2d (boss). Resistance proti Phagocytosis a Chemical ji nepřímo posílí.
 

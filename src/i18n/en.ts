@@ -56,6 +56,33 @@ export const en = {
     collapse: 'Collapse {title}',
     expand: 'Expand {title}',
   },
+  pathogenLegend: {
+    windowTitle: 'Pathogens',
+    new: 'New',
+    newLabel: '{name} (new in this Run)',
+  },
+  /** Pathogen Types (GLOSSARY): names and short descriptions, shared with the future Immunopedia. */
+  pathogenTypes: {
+    streptococcus: {
+      name: 'Streptococcus',
+      description: 'Average speed and health. Bacteria in chains.',
+    },
+    influenza: {
+      name: 'Influenza',
+      description: 'Swarm: fast and weak, comes in groups of {size}. Area damage helps.',
+    },
+    candida: {
+      name: 'Candida',
+      description: {
+        one: 'Tank: slow with lots of health. Breaks into {count} spore when destroyed.',
+        other: 'Tank: slow with lots of health. Breaks into {count} spores when destroyed.',
+      },
+    },
+    candidaSpore: {
+      name: 'Candida Spore',
+      description: 'Small and fast, little health.',
+    },
+  },
   notices: {
     mutationTitle: 'Pathogens mutated',
     mutationLabel: 'Resistance:',

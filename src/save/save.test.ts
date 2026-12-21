@@ -21,8 +21,11 @@ const someProgress: MetaProgress = {
 /** Default panel layout: Run Upgrades expanded, Immune Cells collapsed. */
 const defaultCollapsed = { runUpgrades: false, immuneCells: true };
 
-/** Default floating windows: the damage overview expanded, 12 px in from the bottom left corner. */
-const defaultWindows = { damage: { corner: 'bottomLeft', offsetX: 12, offsetY: 12, collapsed: false } };
+/** Default floating windows, both expanded and 12 px in from their corner: the damage overview bottom left, the Pathogen legend top left. */
+const defaultWindows = {
+  damage: { corner: 'bottomLeft', offsetX: 12, offsetY: 12, collapsed: false },
+  pathogenLegend: { corner: 'topLeft', offsetX: 12, offsetY: 12, collapsed: false },
+};
 
 describe('SaveStore', () => {
   it('starts fresh when nothing is saved', () => {
@@ -78,7 +81,7 @@ describe('SaveStore', () => {
     expect(JSON.parse(storage.entries.get(SAVE_KEY)!).collapsedPanelSections).toEqual({ runUpgrades: true, immuneCells: false });
   });
 
-  it('starts with the damage overview window expanded in the bottom left corner', () => {
+  it('starts with the damage overview expanded bottom left and the Pathogen legend expanded top left', () => {
     expect(new SaveStore(memoryStorage()).data.floatingWindows).toEqual(defaultWindows);
   });
 
@@ -91,7 +94,10 @@ describe('SaveStore', () => {
 
   it('round-trips where each floating window is and whether it is collapsed', () => {
     const storage = memoryStorage();
-    const moved = { damage: { corner: 'topRight', offsetX: 40.5, offsetY: 0, collapsed: true } } as const;
+    const moved = {
+      damage: { corner: 'topRight', offsetX: 40.5, offsetY: 0, collapsed: true },
+      pathogenLegend: { corner: 'bottomRight', offsetX: 3, offsetY: 7, collapsed: true },
+    } as const;
     new SaveStore(storage).update({ floatingWindows: moved });
 
     const reloaded = new SaveStore(storage);
@@ -120,7 +126,18 @@ describe('SaveStore', () => {
       memoryStorage({ [SAVE_KEY]: withWindows({ removedWindow: { corner: 'topLeft' }, damage: { corner: 'topLeft', offsetX: 3, offsetY: 4, collapsed: true } }) }),
     );
     withUnknown.load();
-    expect(withUnknown.data.floatingWindows).toEqual({ damage: { corner: 'topLeft', offsetX: 3, offsetY: 4, collapsed: true } });
+    expect(withUnknown.data.floatingWindows).toEqual({
+      ...defaultWindows,
+      damage: { corner: 'topLeft', offsetX: 3, offsetY: 4, collapsed: true },
+    });
+  });
+
+  it('loads a save from before the Pathogen legend with the default legend and the saved damage window', () => {
+    const damage = { corner: 'topRight', offsetX: 5, offsetY: 6, collapsed: true };
+    const before = JSON.stringify({ version: 2, runsCompleted: 0, memory: 0, adaptations: {}, bestWave: 0, language: null, floatingWindows: { damage } });
+    const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
+    expect(store.load()).toEqual({ status: 'loaded' });
+    expect(store.data.floatingWindows).toEqual({ damage, pathogenLegend: defaultWindows.pathogenLegend });
   });
 
   it('round-trips which panel sections are collapsed', () => {

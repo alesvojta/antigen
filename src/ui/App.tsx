@@ -16,6 +16,7 @@ import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
 import { Notice, type NoticeContent } from './Notice';
 import { DamageWindow } from './DamageWindow';
+import { PathogenLegendWindow } from './PathogenLegendWindow';
 import { MutationNoticeDetail, ResistanceSection } from './ResistanceIndicators';
 import { mutationNotice } from './resistanceView';
 import { RunEndOverlay } from './RunEndOverlay';
@@ -106,7 +107,10 @@ export function App({
         <Battlefield controller={controller} />
         {/* Floating windows during play only; the Run End summary and Memory Tree cover the battlefield. */}
         {screen === 'run' && !run.runEnd && (
-          <DamageWindow run={run} state={floatingWindows.damage} onStateChange={setWindowState('damage')} />
+          <>
+            <PathogenLegendWindow run={run} state={floatingWindows.pathogenLegend} onStateChange={setWindowState('pathogenLegend')} />
+            <DamageWindow run={run} state={floatingWindows.damage} onStateChange={setWindowState('damage')} />
+          </>
         )}
         {screen === 'run' && !run.runEnd && <Notice notice={notice} />}
         {controller.paused && !ended && (

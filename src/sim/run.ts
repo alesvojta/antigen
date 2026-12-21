@@ -970,17 +970,56 @@ function spawnPathogens(state: RunState, dt: number): void {
   spawnGroup(state, pathogenTypeId);
 }
 
-/** The current Wave's main Pathogen Type (GLOSSARY: Wave): the base type before the themed Waves. */
-function wavePathogenTypeId(state: RunState): PathogenTypeId {
-  const { basePathogenTypeId, firstThemedWave, themeCycle } = state.config.waves;
-  if (state.wave < firstThemedWave || themeCycle.length === 0) return basePathogenTypeId;
-  return themeCycle[(state.wave - firstThemedWave) % themeCycle.length]!;
+/** A Wave's main Pathogen Type (GLOSSARY: Wave): the base type before the themed Waves. */
+function mainPathogenTypeId(waves: GameConfig['waves'], wave: number): PathogenTypeId {
+  const { basePathogenTypeId, firstThemedWave, themeCycle } = waves;
+  if (wave < firstThemedWave || themeCycle.length === 0) return basePathogenTypeId;
+  return themeCycle[(wave - firstThemedWave) % themeCycle.length]!;
+}
+
+/**
+ * The Pathogen Types that appear in a Wave, for display (the Pathogen
+ * legend): its main type first, the type a Pathogen splits into right after
+ * it (Candida → Candida Spore), then the base type making up the rest of a
+ * themed Wave.
+ */
+export function wavePathogenTypes(config: GameConfig, wave: number): PathogenTypeId[] {
+  const { basePathogenTypeId, themeShare } = config.waves;
+  const mainTypeId = mainPathogenTypeId(config.waves, wave);
+  const spawned = mainTypeId === basePathogenTypeId || themeShare >= 1 ? [mainTypeId] : [mainTypeId, basePathogenTypeId];
+  const types: PathogenTypeId[] = [];
+  for (const typeId of spawned) {
+    for (let id: PathogenTypeId | undefined = typeId; id && !types.includes(id); id = config.pathogenTypes[id].split?.pathogenTypeId) {
+      types.push(id);
+    }
+  }
+  return types;
+}
+
+/**
+ * The Pathogen Types of a Wave that appear in no earlier Wave, i.e. for the
+ * first time in a Run (Wave composition depends only on the Wave number).
+ */
+export function newPathogenTypes(config: GameConfig, wave: number): PathogenTypeId[] {
+  const { firstThemedWave, themeCycle } = config.waves;
+  // Waves after the first full theme cycle only repeat earlier ones.
+  const lastDistinctWave = Math.max(firstThemedWave + themeCycle.length - 1, 1);
+  const seen = new Set<PathogenTypeId>();
+  for (let earlier = 1; earlier < Math.min(wave, lastDistinctWave + 1); earlier++) {
+    for (const id of wavePathogenTypes(config, earlier)) seen.add(id);
+  }
+  return wavePathogenTypes(config, wave).filter((id) => !seen.has(id));
+}
+
+/** Game seconds since the current Wave started. */
+export function secondsIntoWave(run: Pick<Run, 'config' | 'wave' | 'elapsedSeconds'>): number {
+  return Math.max(run.elapsedSeconds - (run.wave - 1) * run.config.waves.durationSeconds, 0);
 }
 
 /** A themed Wave's main type with the theme share, otherwise the base type (seeded RNG). */
 function choosePathogenType(state: RunState): PathogenTypeId {
   const { basePathogenTypeId, themeShare } = state.config.waves;
-  const mainTypeId = wavePathogenTypeId(state);
+  const mainTypeId = mainPathogenTypeId(state.config.waves, state.wave);
   // Draw only in themed Waves, so the base-type Waves keep their spawn positions.
   if (mainTypeId === basePathogenTypeId) return basePathogenTypeId;
   return state.rng.next() < themeShare ? mainTypeId : basePathogenTypeId;

@@ -3,7 +3,8 @@ import type { PathogenTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import type { LymphNode, Pathogen, Projectile, Run } from '../sim';
 import { createImmuneCellLayer } from './immuneCells';
-import { battlefieldTransform, cocciChainLength, idUnit, lerpColor, MAX_COCCI_CHAIN, MIN_COCCI_CHAIN } from './geometry';
+import { battlefieldTransform, cocciChainLength, idUnit, lerpColor } from './geometry';
+import { cocciChainLengths, pathogenShape, type PathogenShape } from './pathogenShapes';
 import { palette } from './palette';
 
 /**
@@ -292,10 +293,10 @@ interface PathogenContexts {
 
 function createPathogenContexts(): PathogenContexts {
   return {
-    cocci: createCocciContexts(),
-    influenza: createInfluenzaContext(),
-    candida: createCandidaContext(),
-    candidaSpore: createCandidaSporeContext(),
+    cocci: new Map(cocciChainLengths.map((length) => [length, shapeContext(pathogenShape('streptococcus', length))])),
+    influenza: shapeContext(pathogenShape('influenza')),
+    candida: shapeContext(pathogenShape('candida')),
+    candidaSpore: shapeContext(pathogenShape('candidaSpore')),
   };
 }
 
@@ -314,90 +315,25 @@ function shapeFor(pathogen: Pathogen, contexts: PathogenContexts): GraphicsConte
   }
 }
 
-/** Influenza: a small sphere with a fringe of knobbed radial spikes, ~6 units radius overall. */
-function createInfluenzaContext(): GraphicsContext {
-  const coreRadius = 3.8;
-  const spikeLength = 2.4;
-  const spikes = 12;
-  const context = new GraphicsContext().circle(0, 0, coreRadius + spikeLength + 1).fill({ color: palette.influenza, alpha: 0.1 });
-  for (let i = 0; i < spikes; i++) {
-    const angle = (i / spikes) * Math.PI * 2;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    const tip = coreRadius + spikeLength;
-    context
-      .moveTo(cos * coreRadius, sin * coreRadius)
-      .lineTo(cos * tip, sin * tip)
-      .stroke({ color: palette.influenzaSpike, alpha: 0.85, width: 0.8 })
-      .circle(cos * tip, sin * tip, 0.7)
-      .fill({ color: palette.influenzaSpike, alpha: 0.9 });
+/** Draws shape data (shared with the legend icons) into a GraphicsContext, step by step in order. */
+function shapeContext(shape: PathogenShape): GraphicsContext {
+  const context = new GraphicsContext();
+  for (const primitive of shape) {
+    switch (primitive.kind) {
+      case 'circle':
+        context.circle(primitive.x, primitive.y, primitive.radius);
+        break;
+      case 'ellipse':
+        context.ellipse(primitive.x, primitive.y, primitive.radiusX, primitive.radiusY);
+        break;
+      case 'line':
+        context.moveTo(primitive.x1, primitive.y1).lineTo(primitive.x2, primitive.y2);
+        break;
+    }
+    if (primitive.kind !== 'line' && primitive.fill) context.fill(primitive.fill);
+    if (primitive.stroke) context.stroke(primitive.stroke);
   }
-  return context
-    .circle(0, 0, coreRadius)
-    .fill({ color: palette.influenza, alpha: 0.6 })
-    .stroke({ color: palette.influenzaSpike, alpha: 0.9, width: 1 })
-    .circle(-coreRadius * 0.3, -coreRadius * 0.3, coreRadius * 0.35)
-    .fill({ color: 0xffffff, alpha: 0.25 });
-}
-
-/** Candida: a large oval yeast cell with a smaller bud on one end, ~16 units radius overall. */
-function createCandidaContext(): GraphicsContext {
-  const context = new GraphicsContext()
-    .ellipse(1.5, 0, 17, 12)
-    .fill({ color: palette.candida, alpha: 0.1 });
-  // The bud first, so the mother cell's membrane overlaps the neck between them.
-  context
-    .ellipse(10.5, -2, 5.5, 4.2)
-    .fill({ color: palette.candida, alpha: 0.5 })
-    .stroke({ color: palette.candidaMembrane, alpha: 0.85, width: 1 });
-  return context
-    .ellipse(-2.5, 0.5, 11, 8.5)
-    .fill({ color: palette.candida, alpha: 0.5 })
-    .stroke({ color: palette.candidaMembrane, alpha: 0.9, width: 1.2 })
-    .circle(-3.5, 1.5, 3)
-    .fill({ color: palette.candidaNucleus, alpha: 0.45 })
-    .ellipse(-6, -3.5, 3, 1.6)
-    .fill({ color: 0xffffff, alpha: 0.22 });
-}
-
-/** Candida Spore: a small plain oval, ~5 units radius. */
-function createCandidaSporeContext(): GraphicsContext {
-  return new GraphicsContext()
-    .ellipse(0, 0, 6.5, 5)
-    .fill({ color: palette.candida, alpha: 0.12 })
-    .ellipse(0, 0, 5, 3.4)
-    .fill({ color: palette.candida, alpha: 0.6 })
-    .stroke({ color: palette.candidaMembrane, alpha: 0.9, width: 1 })
-    .circle(-1.4, -1, 1)
-    .fill({ color: 0xffffff, alpha: 0.25 });
-}
-
-/** Streptococcus: a short chain of cocci (spheres) along the local x axis, ~10 units radius overall. */
-function createCocciContexts(): Map<number, GraphicsContext> {
-  const contexts = new Map<number, GraphicsContext>();
-  const beadRadius = 4.6;
-  const spacing = beadRadius * 1.75;
-  for (let length = MIN_COCCI_CHAIN; length <= MAX_COCCI_CHAIN; length++) {
-    const context = new GraphicsContext();
-    const start = (-(length - 1) * spacing) / 2;
-    // Faint halo (capsule) around the chain, then the beads, then highlights.
-    for (let bead = 0; bead < length; bead++) {
-      context.circle(start + bead * spacing, 0, beadRadius * 1.45).fill({ color: palette.streptococcus, alpha: 0.12 });
-    }
-    for (let bead = 0; bead < length; bead++) {
-      context
-        .circle(start + bead * spacing, 0, beadRadius)
-        .fill({ color: palette.streptococcus, alpha: 0.55 })
-        .stroke({ color: palette.streptococcusMembrane, alpha: 0.85, width: 1 });
-    }
-    for (let bead = 0; bead < length; bead++) {
-      context
-        .circle(start + bead * spacing - beadRadius * 0.3, -beadRadius * 0.3, beadRadius * 0.35)
-        .fill({ color: 0xffffff, alpha: 0.25 });
-    }
-    contexts.set(length, context);
-  }
-  return contexts;
+  return context;
 }
 
 /**
