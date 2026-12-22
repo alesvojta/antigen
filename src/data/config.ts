@@ -470,6 +470,11 @@ export interface RunUpgradeConfig {
 
 export interface AdaptationConfig {
   readonly branch: MemoryTreeBranch;
+  /**
+   * Reveal Wave: the Memory Tree shows the Adaptation, and it can be bought,
+   * once Best Wave reaches this (docs/design/progressive-reveal.md).
+   */
+  readonly revealWave: number;
   /** Adaptation that must be bought (level ≥ 1) before this one can be. */
   readonly requires?: AdaptationId;
   /** cost(level) = ⌈baseCost × costGrowth^level⌉ (whole Memory) */
@@ -835,28 +840,28 @@ export const config: GameConfig = {
     bossShare: 0.3,
   },
   adaptations: {
-    macrophage: { branch: 'innate', baseCost: 12, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    macrophage: { branch: 'innate', revealWave: 1, baseCost: 12, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     // Unlocks the Neutrophil Immune Cell Type only, no Slot (effectPerLevel is unused).
-    neutrophil: { branch: 'innate', requires: 'macrophage', baseCost: 60, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    neutrophil: { branch: 'innate', revealWave: 9, requires: 'macrophage', baseCost: 60, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     // Unlocks the B Cell Immune Cell Type only, no Slot (effectPerLevel is unused).
-    bCell: { branch: 'adaptive', requires: 'macrophage', baseCost: 90, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    bCell: { branch: 'adaptive', revealWave: 12, requires: 'macrophage', baseCost: 90, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     // Unlocks the Dendritic Cell Immune Cell Type only, no Slot (effectPerLevel is unused).
-    dendriticCell: { branch: 'innate', requires: 'neutrophil', baseCost: 120, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    dendriticCell: { branch: 'innate', revealWave: 14, requires: 'neutrophil', baseCost: 120, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     // Up to 7 more Slots: with the Macrophage's first Slot, all 8.
-    lymphVessel: { branch: 'body', requires: 'macrophage', baseCost: 15, costGrowth: 1.5, effectPerLevel: 1, maxLevel: 7 },
+    lymphVessel: { branch: 'body', revealWave: 1, requires: 'macrophage', baseCost: 15, costGrowth: 1.5, effectPerLevel: 1, maxLevel: 7 },
     // Percentage Adaptations: × 1.25 per level, compounding, on (base + Run Upgrades).
-    strongerLymphNode: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 0.25, maxLevel: Infinity },
-    resilience: { branch: 'body', baseCost: 8, costGrowth: 1.45, effectPerLevel: 0.25, maxLevel: Infinity },
-    healing: { branch: 'body', baseCost: 12, costGrowth: 1.45, effectPerLevel: 0.3, maxLevel: Infinity },
-    atpReserve: { branch: 'body', baseCost: 10, costGrowth: 1.45, effectPerLevel: 10, maxLevel: Infinity },
-    efficientMetabolism: { branch: 'body', baseCost: 15, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },
-    cheaperSynthesis: { branch: 'body', baseCost: 20, costGrowth: 1.7, effectPerLevel: 0.05, maxLevel: 10 },
-    acceleration: { branch: 'body', baseCost: 30, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
-    immunologicalMemory: { branch: 'adaptive', baseCost: 25, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },
+    strongerLymphNode: { branch: 'body', revealWave: 1, baseCost: 8, costGrowth: 1.45, effectPerLevel: 0.25, maxLevel: Infinity },
+    resilience: { branch: 'body', revealWave: 1, baseCost: 8, costGrowth: 1.45, effectPerLevel: 0.25, maxLevel: Infinity },
+    healing: { branch: 'body', revealWave: 6, baseCost: 12, costGrowth: 1.45, effectPerLevel: 0.3, maxLevel: Infinity },
+    atpReserve: { branch: 'body', revealWave: 6, baseCost: 10, costGrowth: 1.45, effectPerLevel: 10, maxLevel: Infinity },
+    efficientMetabolism: { branch: 'body', revealWave: 9, baseCost: 15, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },
+    cheaperSynthesis: { branch: 'body', revealWave: 12, baseCost: 20, costGrowth: 1.7, effectPerLevel: 0.05, maxLevel: 10 },
+    acceleration: { branch: 'body', revealWave: 12, baseCost: 30, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    immunologicalMemory: { branch: 'adaptive', revealWave: 9, baseCost: 25, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },
     // Unlock their Ability only (effectPerLevel is unused). Vaccination needs Mutation, so Neutrophil first.
-    fever: { branch: 'body', baseCost: 40, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
-    inflammation: { branch: 'body', baseCost: 60, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
-    vaccination: { branch: 'adaptive', requires: 'neutrophil', baseCost: 100, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    fever: { branch: 'body', revealWave: 12, baseCost: 40, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    inflammation: { branch: 'body', revealWave: 12, baseCost: 60, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    vaccination: { branch: 'adaptive', revealWave: 14, requires: 'neutrophil', baseCost: 100, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
   },
   // 5 %: 8 h away pays as much as 24 minutes of the best Run, about two good Runs (docs/design/offline-gain.md).
   offlineGain: { fraction: 0.05, maxAwayHours: 8, minAwaySeconds: 60 },

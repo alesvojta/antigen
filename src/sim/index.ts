@@ -79,6 +79,7 @@ export {
   applyOfflineGain,
   bossMemoryBonus,
   isAdaptationAvailable,
+  nextRevealWave,
   maxGameSpeed,
   memoryPayout,
   newMetaProgress,

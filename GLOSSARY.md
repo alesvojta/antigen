@@ -230,6 +230,10 @@ _Avoid_: Memory Upgrade, Upgrade (samostatně), Perk, Research
 Nejvyšší Wave dosažená v kterémkoli Runu.
 _Avoid_: Highscore, Record
 
+**Reveal Wave** (cz: Vlna odhalení):
+Best Wave, od které je Adaptation v Memory Tree vidět a jde koupit.
+_Avoid_: Unlock Wave (odemčení je koupě Adaptation), Tier, Level
+
 **Best Memory per Minute** (cz: Rekordní paměť za minutu):
 Nejvyšší Memory Payout na minutu Runu ze všech Runů. Každá dosažená Wave se počítá celá, takže se nevyplatí brzký Retreat. Je základem pro Offline Gain.
 _Avoid_: Income Rate, Idle Rate, DPS
@@ -267,3 +271,7 @@ _Avoid_: Card, Page, Article
 **Fact** (cz: Zajímavost):
 Krátký skutečný fakt o imunitě zobrazený při Run End.
 _Avoid_: Tip, Trivia, Hint
+
+**Nudge** (cz: Rada):
+Jednořádková rada dole na bojišti, která se jednou ukáže, když je něco poprvé relevantní, a zmizí, až to hráč udělá. Nahrazuje tutoriál.
+_Avoid_: Tip, Hint (koliduje s nápovědou při najetí myší), Tutorial

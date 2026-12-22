@@ -452,6 +452,8 @@ export const en = {
   memoryTree: {
     title: 'Memory Tree',
     intro: 'Spend Memory on Adaptations. They are permanent and shape every new Run.',
+    /** Under the branches while some Adaptations are still hidden (docs/design/progressive-reveal.md). */
+    revealHint: 'Reach Wave {wave} to reveal more Adaptations.',
     memory: 'Memory',
     bestWave: 'Best Wave',
     runsCompleted: 'Runs played',
@@ -593,6 +595,14 @@ export const en = {
     sources: 'Sources',
     close: 'Close',
     nothingYet: 'Nothing discovered yet.',
+  },
+  /** One-line Nudges at the bottom of the battlefield (docs/design/progressive-reveal.md). */
+  nudges: {
+    runUpgrades: 'Spend ATP on Run Upgrades in the panel on the right.',
+    placeImmuneCell: 'Click an empty Slot around the Lymph Node to place an Immune Cell.',
+    levelUp: 'Click an Immune Cell to buy it a Level.',
+    ability: 'Press {key} or click {name} when Pathogens close in.',
+    dismiss: 'Dismiss',
   },
   fact: {
     title: 'Fact',

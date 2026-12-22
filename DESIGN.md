@@ -17,6 +17,7 @@
 | Offline Gain, export a import uložené hry | [offline-gain.md](docs/design/offline-gain.md) |
 | Abilities: Fever, Inflammation, Vaccination, lišta Abilities | [abilities.md](docs/design/abilities.md) |
 | Immunopedia, Entries, Facts, zdroje | [immunopedia.md](docs/design/immunopedia.md) |
+| Postupné odhalování UI, Reveal Wave, Nudges | [progressive-reveal.md](docs/design/progressive-reveal.md) |
 
 ## Vize
 
@@ -202,6 +203,7 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 ## UX
 
 - **Onboarding:** žádný tutoriál. UI se odhaluje postupně (panel se objeví, až je poprvé relevantní), doplněné jednořádkovými tipy.
+  - (M4-3) Adaptations se v Memory Tree odhalují podle Best Wave (Reveal Wave v datech), Retreat až po prvním Run End, okno Poškození až s Mutation. Čtyři Nudges dole na bojišti (Run Upgrades, umístění, Level, Ability), každá jen jednou. Viz [progressive-reveal.md](docs/design/progressive-reveal.md).
 - **Přístupnost:** Damage Types se rozlišují barvou i tvarem a ikonou. Paleta je ověřená na deuteranopii, UI má minimální velikost písma.
 - **Čísla:** suffixy K/M/B/T, potom vědecký zápis, s přepínačem v nastavení. Lokalizuje se jen desetinný oddělovač.
 - **Zvuk (konec MVP):** procedurální SFX a ambientní „mikroskopický“ loop. Globální limiter souběžných zvuků je nutnost.
@@ -250,4 +252,4 @@ Hotovo: Memory Tree, odemykání, uložená hra a migrace, headless simulace, Of
 
 ### Stav M4
 
-Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Hotovo: M4-2 Immunopedia a Facts (19 Entries, 20 Facts, ilustrace kreslené kódem bojiště). Na řadě: postupné odhalování UI, kontrola kompletní češtiny.
+Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Hotovo: M4-2 Immunopedia a Facts (19 Entries, 20 Facts, ilustrace kreslené kódem bojiště). Hotovo (čeká na dojmy): M4-3 postupné odhalování UI a Nudges, viz [progressive-reveal.md](docs/design/progressive-reveal.md). Na řadě: kontrola kompletní češtiny.

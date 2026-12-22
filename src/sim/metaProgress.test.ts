@@ -6,6 +6,7 @@ import {
   bossMemoryBonus,
   memoryPayout,
   newMetaProgress,
+  nextRevealWave,
   noAdaptations,
   offlineGain,
   purchaseAdaptation,
@@ -19,7 +20,7 @@ function metaConfig(overrides: {
   memoryPayout?: GameConfig['memoryPayout'];
   adaptations?: Partial<Record<AdaptationId, Partial<AdaptationConfig>>>;
 }): GameConfig {
-  const plain: AdaptationConfig = { branch: 'body', baseCost: 10, costGrowth: 2, effectPerLevel: 1, maxLevel: 3 };
+  const plain: AdaptationConfig = { branch: 'body', revealWave: 0, baseCost: 10, costGrowth: 2, effectPerLevel: 1, maxLevel: 3 };
   const adaptations = Object.fromEntries(
     adaptationIds.map((id) => [id, { ...plain, ...overrides.adaptations?.[id] }]),
   ) as GameConfig['adaptations'];
@@ -120,9 +121,60 @@ describe('Adaptations that require another one', () => {
   });
 
   it('isAdaptationAvailable tells whether the requirement is met', () => {
-    expect(isAdaptationAvailable(cfg, noAdaptations, 'lymphVessel')).toBe(false);
-    expect(isAdaptationAvailable(cfg, levels({ macrophage: 1 }), 'lymphVessel')).toBe(true);
-    expect(isAdaptationAvailable(cfg, noAdaptations, 'macrophage')).toBe(true);
+    const progress = (adaptations: AdaptationLevels): MetaProgress => ({ ...newMetaProgress(), adaptations });
+    expect(isAdaptationAvailable(cfg, progress(noAdaptations), 'lymphVessel')).toBe(false);
+    expect(isAdaptationAvailable(cfg, progress(levels({ macrophage: 1 })), 'lymphVessel')).toBe(true);
+    expect(isAdaptationAvailable(cfg, progress(noAdaptations), 'macrophage')).toBe(true);
+  });
+});
+
+describe('Adaptations revealed by Best Wave', () => {
+  const cfg = metaConfig({
+    adaptations: {
+      macrophage: { revealWave: 1, baseCost: 5, maxLevel: 1 },
+      lymphVessel: { revealWave: 1, requires: 'macrophage' },
+      healing: { revealWave: 6 },
+      neutrophil: { revealWave: 9, requires: 'macrophage' },
+      dendriticCell: { revealWave: 14, requires: 'neutrophil' },
+    },
+  });
+  const progress = (bestWave: number, adaptations: Partial<AdaptationLevels> = {}): MetaProgress => ({
+    ...newMetaProgress(),
+    memory: 100,
+    bestWave,
+    adaptations: levels(adaptations),
+  });
+
+  it('is available once Best Wave reaches its Reveal Wave', () => {
+    expect(isAdaptationAvailable(cfg, progress(5), 'healing')).toBe(false);
+    expect(isAdaptationAvailable(cfg, progress(6), 'healing')).toBe(true);
+  });
+
+  it('needs both the Reveal Wave and the required Adaptation', () => {
+    expect(isAdaptationAvailable(cfg, progress(9), 'neutrophil')).toBe(false);
+    expect(isAdaptationAvailable(cfg, progress(8, { macrophage: 1 }), 'neutrophil')).toBe(false);
+    expect(isAdaptationAvailable(cfg, progress(9, { macrophage: 1 }), 'neutrophil')).toBe(true);
+  });
+
+  it('keeps a bought Adaptation available below its Reveal Wave (old saves)', () => {
+    expect(isAdaptationAvailable(cfg, progress(2, { healing: 1 }), 'healing')).toBe(true);
+  });
+
+  it('cannot be bought before it is revealed', () => {
+    expect(purchaseAdaptation(cfg, progress(5), 'healing')).toEqual({ ok: false, reason: 'notRevealed' });
+    const bought = purchaseAdaptation(cfg, progress(6), 'healing');
+    expect(bought.ok && bought.progress.adaptations.healing).toBe(1);
+  });
+
+  it('nextRevealWave names the nearest Reveal Wave above Best Wave still hiding an Adaptation', () => {
+    expect(nextRevealWave(cfg, progress(1))).toBe(6);
+    expect(nextRevealWave(cfg, progress(6))).toBe(9);
+    expect(nextRevealWave(cfg, progress(9))).toBe(14);
+    expect(nextRevealWave(cfg, progress(14))).toBeNull();
+  });
+
+  it('nextRevealWave skips a Reveal Wave whose Adaptations are all bought already', () => {
+    expect(nextRevealWave(cfg, progress(1, { healing: 1 }))).toBe(9);
   });
 });
 

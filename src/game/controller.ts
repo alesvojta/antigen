@@ -41,6 +41,7 @@ import {
   newImmunopediaProgress,
   type ImmunopediaProgress,
 } from './immunopedia';
+import { activeNudge, markNudgeDone, type NudgeId } from './nudges';
 
 /**
  * Entries just discovered, for the short notice beside the Immunopedia
@@ -88,6 +89,10 @@ export interface GameControllerOptions {
   readonly immunopedia?: ImmunopediaProgress;
   /** Called with the new Immunopedia progress whenever an Entry is discovered or read (to save it). */
   readonly onImmunopediaChange?: (immunopedia: ImmunopediaProgress) => void;
+  /** Nudges done to start from (e.g. loaded from the save). Defaults to none. */
+  readonly nudgesDone?: readonly NudgeId[];
+  /** Called with the Nudges done whenever one is done or dismissed (to save them). */
+  readonly onNudgesDoneChange?: (nudgesDone: readonly NudgeId[]) => void;
 }
 
 type Listener = () => void;
@@ -137,6 +142,8 @@ export class GameController {
   private currentOpenEntryId: EntryId | null = null;
   private isImmunopediaOpen = false;
   private pausedBeforeImmunopedia = false;
+  private currentNudgesDone: readonly NudgeId[];
+  private readonly onNudgesDoneChange: (nudgesDone: readonly NudgeId[]) => void;
 
   constructor(options: GameControllerOptions) {
     this.config = options.config;
@@ -146,6 +153,8 @@ export class GameController {
     this.onProgressChange = options.onProgressChange ?? (() => {});
     this.currentImmunopedia = options.immunopedia ?? newImmunopediaProgress();
     this.onImmunopediaChange = options.onImmunopediaChange ?? (() => {});
+    this.currentNudgesDone = options.nudgesDone ?? [];
+    this.onNudgesDoneChange = options.onNudgesDoneChange ?? (() => {});
     this.currentRun = this.createRun();
     this.discoverEntries();
   }
@@ -164,6 +173,26 @@ export class GameController {
   dismissDiscoveryNotice(): void {
     if (!this.currentDiscoveryNotice) return;
     this.currentDiscoveryNotice = null;
+    this.notify();
+  }
+
+  /** Nudges the player has done or dismissed. */
+  get nudgesDone(): readonly NudgeId[] {
+    return this.currentNudgesDone;
+  }
+
+  /**
+   * The Nudge to show over the Run (docs/design/progressive-reveal.md), or
+   * null; none while the Immunopedia or the Welcome back card covers the Run.
+   */
+  get nudge(): NudgeId | null {
+    if (this.isImmunopediaOpen || this.currentOfflineGain) return null;
+    return activeNudge(this.currentRun, this.currentNudgesDone);
+  }
+
+  /** The player closed a Nudge: it counts as done and never shows again. */
+  dismissNudge(nudgeId: NudgeId): void {
+    if (!this.markNudgeDone(nudgeId)) return;
     this.notify();
   }
 
@@ -444,21 +473,21 @@ export class GameController {
 
   purchaseRunUpgrade(upgradeId: RunUpgradeId): PurchaseResult {
     const result = purchaseRunUpgrade(this.currentRun, upgradeId);
-    if (result.ok) this.notify();
+    if (result.ok) this.doneAfter('runUpgrades');
     return result;
   }
 
   /** Places an Immune Cell Type into an empty unlocked Slot for ATP. */
   placeImmuneCell(slotIndex: number, immuneCellTypeId: ImmuneCellTypeId): PlacementResult {
     const result = placeImmuneCell(this.currentRun, slotIndex, immuneCellTypeId);
-    if (result.ok) this.notify();
+    if (result.ok) this.doneAfter('placeImmuneCell');
     return result;
   }
 
   /** Buys the next Level of the Immune Cell in a Slot. */
   purchaseImmuneCellLevel(slotIndex: number): LevelPurchaseResult {
     const result = purchaseImmuneCellLevel(this.currentRun, slotIndex);
-    if (result.ok) this.notify();
+    if (result.ok) this.doneAfter('levelUp');
     return result;
   }
 
@@ -482,7 +511,7 @@ export class GameController {
   /** Casts an Ability; works while paused too (its effect and Cooldown run once the game goes on). */
   castAbility(abilityId: AbilityId): AbilityCastResult {
     const result = castAbility(this.currentRun, abilityId);
-    if (result.ok) this.notify();
+    if (result.ok) this.doneAfter('ability');
     return result;
   }
 
@@ -601,6 +630,21 @@ export class GameController {
     this.changeImmunopedia(progress);
     const shown = this.currentDiscoveryNotice?.entryIds ?? [];
     this.currentDiscoveryNotice = { id: this.nextDiscoveryNoticeId++, entryIds: [...shown, ...newEntries] };
+  }
+
+  /** A player action succeeded: the Nudge asking for it is done; UI listeners are notified. */
+  private doneAfter(nudgeId: NudgeId): void {
+    this.markNudgeDone(nudgeId);
+    this.notify();
+  }
+
+  /** Marks a Nudge done and saves it; false if it already was. */
+  private markNudgeDone(nudgeId: NudgeId): boolean {
+    const next = markNudgeDone(this.currentNudgesDone, nudgeId);
+    if (next === this.currentNudgesDone) return false;
+    this.currentNudgesDone = next;
+    this.onNudgesDoneChange(next);
+    return true;
   }
 
   private changeImmunopedia(immunopedia: ImmunopediaProgress): void {

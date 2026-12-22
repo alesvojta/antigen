@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { config, type GameConfig } from '../data/config';
+import { adaptationIds, config, type GameConfig } from '../data/config';
 import { setLanguage } from '../i18n';
-import { noAdaptations } from '../sim';
+import { newMetaProgress, noAdaptations, type AdaptationLevels, type MetaProgress } from '../sim';
 import { pinAbilities } from '../test/pinnedAbilities';
-import { adaptationDescriptionText, adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
+import { adaptationDescriptionText, adaptationEffectText, memoryTreeBranchesShown, memoryTreeRevealHint } from './adaptationView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -97,33 +97,65 @@ describe('Ability unlocks', () => {
 });
 
 describe('memoryTreeBranchesShown', () => {
+  /** Best Wave high enough to reveal every Adaptation, so only `requires` hides any. */
+  const allRevealed = Math.max(...adaptationIds.map((id) => config.adaptations[id].revealWave));
+  const revealed = (adaptations: AdaptationLevels): MetaProgress => ({ ...newMetaProgress(), bestWave: allRevealed, adaptations });
+
+  it('after the first Run shows only the Adaptations revealed at Wave 1', () => {
+    const shown = memoryTreeBranchesShown(config, { ...newMetaProgress(), bestWave: 1 });
+    expect(shown).toEqual([
+      { branch: 'innate', adaptationIds: ['macrophage'] },
+      { branch: 'body', adaptationIds: ['strongerLymphNode', 'resilience'] },
+    ]);
+  });
+
+  it('shows a bought Adaptation even below its Reveal Wave', () => {
+    const shown = memoryTreeBranchesShown(config, { ...newMetaProgress(), bestWave: 1, adaptations: { ...noAdaptations, healing: 1 } });
+    expect(shown.flatMap((b) => b.adaptationIds)).toContain('healing');
+  });
+
   it('lists the Innate branch first, and hides Lymph Vessel until Macrophage is bought', () => {
-    const before = memoryTreeBranchesShown(config, noAdaptations);
+    const before = memoryTreeBranchesShown(config, revealed(noAdaptations));
     expect(before.map((b) => b.branch)).toEqual(['innate', 'adaptive', 'body']);
     expect(before[0]!.adaptationIds).toEqual(['macrophage']);
     expect(before.flatMap((b) => b.adaptationIds)).not.toContain('lymphVessel');
 
-    const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
+    const after = memoryTreeBranchesShown(config, revealed({ ...noAdaptations, macrophage: 1 }));
     expect(after.find((b) => b.branch === 'body')!.adaptationIds).toContain('lymphVessel');
   });
 
   it('reveals Neutrophil in the Innate branch, after Macrophage, once Macrophage is bought', () => {
-    const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
+    const after = memoryTreeBranchesShown(config, revealed({ ...noAdaptations, macrophage: 1 }));
     expect(after[0]!.adaptationIds).toEqual(['macrophage', 'neutrophil']);
   });
 
   it('reveals B Cell at the top of the Adaptive branch once Macrophage is bought', () => {
-    const before = memoryTreeBranchesShown(config, noAdaptations);
+    const before = memoryTreeBranchesShown(config, revealed(noAdaptations));
     expect(before.find((b) => b.branch === 'adaptive')!.adaptationIds).toEqual(['immunologicalMemory']);
-    const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
+    const after = memoryTreeBranchesShown(config, revealed({ ...noAdaptations, macrophage: 1 }));
     expect(after.find((b) => b.branch === 'adaptive')!.adaptationIds).toEqual(['bCell', 'immunologicalMemory']);
   });
 
   it('shows Fever and Inflammation in the Body branch, and reveals Vaccination in the Adaptive branch once Neutrophil is bought', () => {
-    const before = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
+    const before = memoryTreeBranchesShown(config, revealed({ ...noAdaptations, macrophage: 1 }));
     expect(before.find((b) => b.branch === 'body')!.adaptationIds).toEqual(expect.arrayContaining(['fever', 'inflammation']));
     expect(before.flatMap((b) => b.adaptationIds)).not.toContain('vaccination');
-    const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1, neutrophil: 1 });
+    const after = memoryTreeBranchesShown(config, revealed({ ...noAdaptations, macrophage: 1, neutrophil: 1 }));
     expect(after.find((b) => b.branch === 'adaptive')!.adaptationIds).toEqual(['bCell', 'immunologicalMemory', 'vaccination']);
+  });
+});
+
+describe('memoryTreeRevealHint', () => {
+  it('names the nearest Reveal Wave above Best Wave', () => {
+    expect(memoryTreeRevealHint(config, { ...newMetaProgress(), bestWave: 7 })).toBe('Reach Wave 9 to reveal more Adaptations.');
+  });
+
+  it('is in Czech in Czech', () => {
+    setLanguage('cs');
+    expect(memoryTreeRevealHint(config, { ...newMetaProgress(), bestWave: 1 })).toBe('Dosáhni vlny 6 a odhalíš další adaptace.');
+  });
+
+  it('is null once every Adaptation is revealed', () => {
+    expect(memoryTreeRevealHint(config, { ...newMetaProgress(), bestWave: 14 })).toBeNull();
   });
 });

@@ -4,6 +4,7 @@ import { createRun, memoryPayout, newMetaProgress, noAdaptations, type MetaProgr
 import { pinSlotSites, withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { GameController, MAX_FRAME_SECONDS, type FrameScheduler } from './controller';
 import type { ImmunopediaProgress } from './immunopedia';
+import type { NudgeId } from './nudges';
 
 // Without Slot Site bonuses, so range previews do not depend on the random Slot Site layout;
 // the Slot Site tests pin their own numbers.
@@ -32,6 +33,8 @@ const createController = (
     config?: GameConfig;
     immunopedia?: ImmunopediaProgress;
     onImmunopediaChange?: (immunopedia: ImmunopediaProgress) => void;
+    nudgesDone?: readonly NudgeId[];
+    onNudgesDoneChange?: (nudgesDone: readonly NudgeId[]) => void;
   } = {},
 ) => {
   let seed = 1;
@@ -170,7 +173,7 @@ describe('GameController', () => {
 
     it('buys Adaptations with Memory, saves, and applies them to the next Run', () => {
       const saved: MetaProgress[] = [];
-      const controller = createController({ progress: { ...newMetaProgress(), memory: 1000 }, onProgressChange: (p) => saved.push(p) });
+      const controller = createController({ progress: { ...newMetaProgress(), bestWave: 1, memory: 1000 }, onProgressChange: (p) => saved.push(p) });
       const listener = vi.fn();
       controller.subscribe(listener);
 
@@ -189,9 +192,10 @@ describe('GameController', () => {
 
     it('fails an Adaptation purchase cleanly without enough Memory', () => {
       const saved: MetaProgress[] = [];
-      const controller = createController({ onProgressChange: (p) => saved.push(p) });
+      const afterFirstRun: MetaProgress = { ...newMetaProgress(), bestWave: 1 };
+      const controller = createController({ progress: afterFirstRun, onProgressChange: (p) => saved.push(p) });
       expect(controller.purchaseAdaptation('resilience')).toEqual({ ok: false, reason: 'insufficientMemory' });
-      expect(controller.progress).toEqual(newMetaProgress());
+      expect(controller.progress).toEqual(afterFirstRun);
       expect(saved).toEqual([]);
     });
   });
@@ -630,7 +634,7 @@ describe('GameController', () => {
     });
 
     it('refuses buying Lymph Vessel before Macrophage', () => {
-      const controller = createController({ progress: { ...newMetaProgress(), memory: 1000 } });
+      const controller = createController({ progress: { ...newMetaProgress(), bestWave: 1, memory: 1000 } });
       expect(controller.purchaseAdaptation('lymphVessel')).toEqual({ ok: false, reason: 'requiresAdaptation' });
       expect(controller.purchaseAdaptation('macrophage')).toEqual({ ok: true });
       expect(controller.purchaseAdaptation('lymphVessel')).toEqual({ ok: true });
@@ -725,4 +729,58 @@ describe('GameController', () => {
       expect(listener).toHaveBeenCalledTimes(1);
     });
   });
+
+  describe('Nudges', () => {
+    const richConfig: GameConfig = { ...config, startingAtp: 1e9 };
+    const unlocked: MetaProgress = { ...newMetaProgress(), adaptations: { ...noAdaptations, macrophage: 1, fever: 1 } };
+
+    it('shows the active Nudge and marks each done by doing what it asks, saving every change', () => {
+      const onNudgesDoneChange = vi.fn();
+      const controller = createController({ config: richConfig, progress: unlocked, onNudgesDoneChange });
+      expect(controller.nudge).toBe('placeImmuneCell');
+      controller.placeImmuneCell(0, 'macrophage');
+      expect(controller.nudge).toBe('runUpgrades');
+      controller.purchaseRunUpgrade('damage');
+      expect(controller.nudge).toBe('levelUp');
+      controller.purchaseImmuneCellLevel(0);
+      expect(controller.nudge).toBe('ability');
+      controller.castAbility('fever');
+      expect(controller.nudge).toBeNull();
+      expect(controller.nudgesDone).toEqual(['placeImmuneCell', 'runUpgrades', 'levelUp', 'ability']);
+      expect(onNudgesDoneChange).toHaveBeenCalledTimes(4);
+      expect(onNudgesDoneChange).toHaveBeenLastCalledWith(['placeImmuneCell', 'runUpgrades', 'levelUp', 'ability']);
+    });
+
+    it('counts an action as done even before its Nudge showed', () => {
+      const controller = createController({ config: richConfig, progress: unlocked });
+      controller.castAbility('fever');
+      expect(controller.nudgesDone).toEqual(['ability']);
+    });
+
+    it('keeps Nudges done from the save, and a dismissed Nudge counts as done', () => {
+      const onNudgesDoneChange = vi.fn();
+      const controller = createController({ config: richConfig, progress: unlocked, nudgesDone: ['placeImmuneCell'], onNudgesDoneChange });
+      expect(controller.nudge).toBe('runUpgrades');
+      const listener = vi.fn();
+      controller.subscribe(listener);
+      controller.dismissNudge('runUpgrades');
+      expect(controller.nudge).toBe('ability');
+      expect(onNudgesDoneChange).toHaveBeenCalledWith(['placeImmuneCell', 'runUpgrades']);
+      expect(listener).toHaveBeenCalled();
+    });
+
+    it('hides the Nudge while the Immunopedia or the Welcome back card is open', () => {
+      const awayConfig: GameConfig = { ...richConfig, offlineGain: { fraction: 0.1, maxAwayHours: 8, minAwaySeconds: 60 } };
+      const controller = createController({ config: awayConfig, progress: { ...unlocked, bestMemoryPerMinute: 12 } });
+      controller.openImmunopedia();
+      expect(controller.nudge).toBeNull();
+      controller.closeImmunopedia();
+      expect(controller.nudge).toBe('placeImmuneCell');
+      controller.applyOfflineGain(3600);
+      expect(controller.nudge).toBeNull();
+      controller.dismissOfflineGain();
+      expect(controller.nudge).toBe('placeImmuneCell');
+    });
+  });
 });
+

@@ -323,7 +323,7 @@ describe('Run', () => {
   });
 
   describe('Adaptations', () => {
-    const adaptation: AdaptationConfig = { branch: 'body', baseCost: 1, costGrowth: 1, effectPerLevel: 0, maxLevel: Infinity };
+    const adaptation: AdaptationConfig = { branch: 'body', revealWave: 0, baseCost: 1, costGrowth: 1, effectPerLevel: 0, maxLevel: Infinity };
     const adaptationConfig = withConfig({
       startingAtp: 5,
       lymphNode: { damage: 10, maxHp: 100, regenerationPerSecond: 0, atpGainMultiplier: 1 },
@@ -605,7 +605,7 @@ describe('placing Immune Cells', () => {
 
 describe('Immune Cell Levels', () => {
   const levels = (partial: Partial<AdaptationLevels>): AdaptationLevels => ({ ...noAdaptations, ...partial });
-  const adaptation: AdaptationConfig = { branch: 'body', baseCost: 1, costGrowth: 1, effectPerLevel: 0, maxLevel: Infinity };
+  const adaptation: AdaptationConfig = { branch: 'body', revealWave: 0, baseCost: 1, costGrowth: 1, effectPerLevel: 0, maxLevel: Infinity };
   const levelConfig = withConfig({
     startingAtp: 1000,
     immuneCellTypes: {

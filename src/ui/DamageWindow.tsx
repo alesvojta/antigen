@@ -10,8 +10,9 @@ const periods: readonly DamagePeriod[] = ['run', 'lastWave'];
 
 /**
  * The damage overview (Run or last Wave) as a floating window over the
- * battlefield. Appears once an Immune Cell Type is unlocked (progressive
- * reveal), also in Runs without Mutation.
+ * battlefield. Appears only in Runs with Mutation, like the Resistance section
+ * (progressive reveal, docs/design/progressive-reveal.md): only then does the
+ * comparison decide anything.
  */
 export function DamageWindow({
   run,
@@ -23,7 +24,7 @@ export function DamageWindow({
   onStateChange: (state: FloatingWindowState) => void;
 }) {
   const [period, setPeriod] = useState<DamagePeriod>('run');
-  if (run.unlockedImmuneCellTypes.length === 0) return null;
+  if (!run.mutationEnabled) return null;
   return (
     <FloatingWindow id="damage-window" class="damage-window" title={t('damage.windowTitle')} state={state} onStateChange={onStateChange}>
       <DamageOverviewPanel run={run} period={period} onPeriodChange={setPeriod} />

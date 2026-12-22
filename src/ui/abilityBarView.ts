@@ -32,7 +32,7 @@ function abilityButton(run: Run, ability: AbilityState): AbilityButton {
   const { abilityId, cooldownSecondsLeft, effectSecondsLeft } = ability;
   const language = getLanguage();
   const name = t(`abilities.names.${abilityId}`);
-  const key = String(abilityIds.indexOf(abilityId) + 1);
+  const key = abilityKey(abilityId);
   const abilityConfig = run.config.abilities[abilityId];
   const target = abilityId === 'vaccination' ? vaccinationTarget(run) : null;
 
@@ -69,6 +69,11 @@ function abilityButton(run: Run, ability: AbilityState): AbilityButton {
     state,
   });
   return { abilityId, key, name, status, secondsLeft, progress: Math.min(Math.max(progress, 0), 1), label };
+}
+
+/** The keyboard key that casts an Ability: its place in `abilityIds` ("1"–"3"). */
+export function abilityKey(abilityId: AbilityId): string {
+  return String(abilityIds.indexOf(abilityId) + 1);
 }
 
 function durationOf(config: GameConfig, abilityId: AbilityId): number {

@@ -236,10 +236,11 @@ function wouldPlaceUnlockedType(config: GameConfig, adaptations: AdaptationLevel
 /**
  * Repeatedly buys an affordable Adaptation until none is affordable: one that
  * unlocks an Immune Cell Type first (new content beats small stat gains),
- * otherwise the cheapest (ties: Memory Tree order). Adaptations whose
- * requirement is unmet are skipped, and so are Immune Cell Type unlocks the
- * greedy strategy would not place in any unlocked Slot yet (B Cell before the
- * 4th Slot, Dendritic Cell while the 4th Slot goes to B Cell).
+ * otherwise the cheapest (ties: Memory Tree order). Adaptations that are not
+ * available (Reveal Wave not reached or requirement unmet) are skipped, and so
+ * are Immune Cell Type unlocks the greedy strategy would not place in any
+ * unlocked Slot yet (B Cell before the 4th Slot, Dendritic Cell while the 4th
+ * Slot goes to B Cell).
  */
 export function spendMemoryGreedily(
   config: GameConfig,
@@ -250,7 +251,7 @@ export function spendMemoryGreedily(
   for (;;) {
     const affordable = adaptationIds
       .filter((id) => current.adaptations[id] < config.adaptations[id].maxLevel)
-      .filter((id) => isAdaptationAvailable(config, current.adaptations, id))
+      .filter((id) => isAdaptationAvailable(config, current, id))
       .filter((id) => unlockedImmuneCellType(id) === undefined || wouldPlaceUnlockedType(config, current.adaptations, id))
       .map((id) => ({ id, cost: adaptationCost(config, id, current.adaptations[id]) }))
       .filter(({ cost }) => cost <= current.memory);

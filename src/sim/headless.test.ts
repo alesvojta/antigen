@@ -79,7 +79,7 @@ describe('headless Run (smoke)', () => {
 });
 
 describe('spending Memory greedily between Runs', () => {
-  const adaptation: AdaptationConfig = { branch: 'body', baseCost: 100, costGrowth: 2, effectPerLevel: 1, maxLevel: Infinity };
+  const adaptation: AdaptationConfig = { branch: 'body', revealWave: 0, baseCost: 100, costGrowth: 2, effectPerLevel: 1, maxLevel: Infinity };
   const cfg: GameConfig = {
     ...config,
     adaptations: {
@@ -100,7 +100,7 @@ describe('spending Memory greedily between Runs', () => {
 });
 
 describe('spending Memory greedily on Adaptations with requirements', () => {
-  const adaptation: AdaptationConfig = { branch: 'body', baseCost: 100, costGrowth: 2, effectPerLevel: 1, maxLevel: Infinity };
+  const adaptation: AdaptationConfig = { branch: 'body', revealWave: 0, baseCost: 100, costGrowth: 2, effectPerLevel: 1, maxLevel: Infinity };
   const cfg: GameConfig = {
     ...config,
     adaptations: {
@@ -119,21 +119,24 @@ describe('spending Memory greedily on Adaptations with requirements', () => {
 });
 
 describe('spending Memory greedily on Immune Cell Type unlocks', () => {
+  /** Best Wave at which every Adaptation is revealed, so only the unlock rules decide. */
+  const allRevealed = Math.max(...adaptationIds.map((id) => config.adaptations[id].revealWave));
+
   it('buys an affordable Immune Cell Type unlock before cheaper Adaptations, then the cheapest', () => {
-    const progress = { ...newMetaProgress(), memory: 80, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 2 } };
+    const progress = { ...newMetaProgress(), bestWave: allRevealed, memory: 80, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 2 } };
     const { bought } = spendMemoryGreedily(config, progress);
     // Neutrophil (60) first, although Stronger Lymph Node and Resilience cost 8; then those two.
     expect(bought).toEqual(['neutrophil', 'strongerLymphNode', 'resilience']);
   });
 
   it('buys B Cell first too, once its 90 Memory are affordable and a 4th Slot would hold it', () => {
-    const progress = { ...newMetaProgress(), memory: 95, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 3, neutrophil: 1 } };
+    const progress = { ...newMetaProgress(), bestWave: allRevealed, memory: 95, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 3, neutrophil: 1 } };
     const { bought } = spendMemoryGreedily(config, progress);
     expect(bought[0]).toBe('bCell');
   });
 
   it('does not buy B Cell while only 3 Slots are unlocked, since no Slot would hold it', () => {
-    const progress = { ...newMetaProgress(), memory: 95, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 2, neutrophil: 1 } };
+    const progress = { ...newMetaProgress(), bestWave: allRevealed, memory: 95, adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 2, neutrophil: 1 } };
     const { bought } = spendMemoryGreedily(config, progress);
     expect(bought).not.toContain('bCell');
     expect(bought.length).toBeGreaterThan(0); // the Memory goes to other Adaptations instead
@@ -141,14 +144,22 @@ describe('spending Memory greedily on Immune Cell Type unlocks', () => {
 
   it('buys Dendritic Cell only once a Slot would hold it: not while the 4th Slot goes to B Cell', () => {
     const fourSlots = { ...noAdaptations, macrophage: 1, lymphVessel: 3, neutrophil: 1, bCell: 1 };
-    expect(spendMemoryGreedily(config, { ...newMetaProgress(), memory: 125, adaptations: fourSlots }).bought).not.toContain('dendriticCell');
+    expect(spendMemoryGreedily(config, { ...newMetaProgress(), bestWave: allRevealed, memory: 125, adaptations: fourSlots }).bought).not.toContain('dendriticCell');
     const fiveSlots = { ...fourSlots, lymphVessel: 4 };
-    expect(spendMemoryGreedily(config, { ...newMetaProgress(), memory: 125, adaptations: fiveSlots }).bought[0]).toBe('dendriticCell');
+    expect(spendMemoryGreedily(config, { ...newMetaProgress(), bestWave: allRevealed, memory: 125, adaptations: fiveSlots }).bought[0]).toBe('dendriticCell');
   });
 
   it('buys Macrophage, the unlock that brings its own first Slot, with no Slots unlocked', () => {
-    const { bought } = spendMemoryGreedily(config, { ...newMetaProgress(), memory: config.adaptations.macrophage.baseCost });
+    const { bought } = spendMemoryGreedily(config, { ...newMetaProgress(), bestWave: allRevealed, memory: config.adaptations.macrophage.baseCost });
     expect(bought).toEqual(['macrophage']);
+  });
+});
+
+describe('spending Memory greedily on unrevealed Adaptations', () => {
+  it('buys only Adaptations whose Reveal Wave the Best Wave has reached', () => {
+    const progress = { ...newMetaProgress(), bestWave: 1, memory: 200 };
+    const { bought } = spendMemoryGreedily(config, progress);
+    expect(new Set(bought)).toEqual(new Set(['macrophage', 'lymphVessel', 'strongerLymphNode', 'resilience']));
   });
 });
 

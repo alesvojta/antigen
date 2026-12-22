@@ -1,6 +1,6 @@
 import { abilityIds, adaptationIds, memoryTreeBranches, type AbilityId, type AdaptationId, type GameConfig, type MemoryTreeBranch } from '../data/config';
 import { formatNumber, formatStat, getLanguage, t } from '../i18n';
-import { adaptationEffect, isAdaptationAvailable, unlockedImmuneCellType, type AdaptationLevels } from '../sim';
+import { adaptationEffect, isAdaptationAvailable, nextRevealWave, unlockedImmuneCellType, type MetaProgress } from '../sim';
 
 /** Adaptations whose effect is a fraction, shown as a percentage. */
 const percentAdaptations: ReadonlySet<AdaptationId> = new Set([
@@ -68,17 +68,23 @@ export interface MemoryTreeBranchView {
 }
 
 /**
- * Branches and Adaptations the Memory Tree shows, in display order. An
- * Adaptation that requires another stays hidden until that one is bought
- * (progressive reveal); empty branches are left out.
+ * Branches and Adaptations the Memory Tree shows, in display order: only
+ * available Adaptations (Reveal Wave reached and requirement bought, or
+ * already bought; docs/design/progressive-reveal.md); empty branches are left out.
  */
-export function memoryTreeBranchesShown(config: GameConfig, adaptations: AdaptationLevels): MemoryTreeBranchView[] {
+export function memoryTreeBranchesShown(config: GameConfig, progress: MetaProgress): MemoryTreeBranchView[] {
   return memoryTreeBranches
     .map((branch) => ({
       branch,
       adaptationIds: adaptationIds.filter(
-        (id) => config.adaptations[id].branch === branch && isAdaptationAvailable(config, adaptations, id),
+        (id) => config.adaptations[id].branch === branch && isAdaptationAvailable(config, progress, id),
       ),
     }))
     .filter(({ adaptationIds: ids }) => ids.length > 0);
+}
+
+/** The line under the Memory Tree branches naming the next Reveal Wave; null once nothing is left to reveal. */
+export function memoryTreeRevealHint(config: GameConfig, progress: MetaProgress): string | null {
+  const wave = nextRevealWave(config, progress);
+  return wave === null ? null : t('memoryTree.revealHint', { wave: formatNumber(wave, getLanguage()) });
 }

@@ -449,6 +449,7 @@ export const cs: Dictionary = {
   memoryTree: {
     title: 'Strom paměti',
     intro: 'Paměť se utrácí za adaptace. Jsou trvalé a ovlivní každý další run.',
+    revealHint: 'Dosáhni vlny {wave} a odhalíš další adaptace.',
     memory: 'Paměť',
     bestWave: 'Rekordní vlna',
     runsCompleted: 'Odehrané runy',
@@ -603,6 +604,13 @@ export const cs: Dictionary = {
     sources: 'Zdroje',
     close: 'Zavřít',
     nothingYet: 'Zatím nic neobjeveno.',
+  },
+  nudges: {
+    runUpgrades: 'Utrať ATP za vylepšení v panelu vpravo.',
+    placeImmuneCell: 'Klikni na prázdnou pozici kolem uzliny a umísti do ní imunitní buňku.',
+    levelUp: 'Klikni na imunitní buňku a kup jí úroveň.',
+    ability: 'Stiskni {key} nebo klikni na tlačítko {name}, když se patogeny blíží.',
+    dismiss: 'Zavřít',
   },
   fact: {
     title: 'Zajímavost',

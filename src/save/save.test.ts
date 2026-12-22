@@ -39,7 +39,7 @@ describe('SaveStore', () => {
   it('starts fresh when nothing is saved', () => {
     const store = new SaveStore(memoryStorage());
     expect(store.load()).toEqual({ status: 'empty' });
-    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries });
+    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
   });
 
   it('round-trips Memory, Adaptation levels, Best Wave, Runs completed, bosses defeated and language through storage', () => {
@@ -48,13 +48,13 @@ describe('SaveStore', () => {
 
     const reloaded = new SaveStore(storage);
     expect(reloaded.load()).toEqual({ status: 'loaded' });
-    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries });
+    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
   });
 
   it('writes JSON with a version number', () => {
     const storage = memoryStorage();
     new SaveStore(storage).update({ progress: someProgress });
-    expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 5, memory: 42, bestWave: 9, runsCompleted: 7, bossesDefeated: 4 });
+    expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 6, memory: 42, bestWave: 9, runsCompleted: 7, bossesDefeated: 4 });
   });
 
   it('keeps the other part when only progress or only language changes', () => {
@@ -63,7 +63,7 @@ describe('SaveStore', () => {
     store.update({ language: 'cs' });
     store.update({ progress: someProgress });
     store.load();
-    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries });
+    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
   });
 
   it('starts with Run Upgrades expanded and Immune Cells collapsed', () => {
@@ -72,7 +72,7 @@ describe('SaveStore', () => {
 
   it('loads a save with the removed Resistance and damage section, keeping the other sections and dropping it', () => {
     const before = JSON.stringify({
-      version: 5, bestMemoryPerMinute: 0,
+      version: 6, bestMemoryPerMinute: 0,
       runsCompleted: 3,
       bossesDefeated: 0,
       memory: 3,
@@ -95,7 +95,7 @@ describe('SaveStore', () => {
   });
 
   it('loads a save from before floating windows with the default windows and the rest kept', () => {
-    const before = JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 3, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: 'cs' });
+    const before = JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 3, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: 'cs' });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
     expect(store.load()).toEqual({ status: 'loaded' });
     expect(store.data).toMatchObject({ progress: { memory: 3, runsCompleted: 3 }, language: 'cs', floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null });
@@ -116,7 +116,7 @@ describe('SaveStore', () => {
 
   it('falls back to the default for an unreadable floating window, keeping progress and the readable windows', () => {
     const withWindows = (floatingWindows: unknown) =>
-      JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, floatingWindows });
+      JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, floatingWindows });
     const unreadable: unknown[] = [
       [{ corner: 'topLeft', offsetX: 1, offsetY: 1, collapsed: false }],
       { damage: { corner: 'middle', offsetX: 1, offsetY: 1, collapsed: false } },
@@ -143,7 +143,7 @@ describe('SaveStore', () => {
 
   it('loads a save from before the Pathogen legend with the default legend and the saved damage window', () => {
     const damage = { corner: 'topRight', offsetX: 5, offsetY: 6, collapsed: true };
-    const before = JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null, floatingWindows: { damage } });
+    const before = JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null, floatingWindows: { damage } });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
     expect(store.load()).toEqual({ status: 'loaded' });
     expect(store.data.floatingWindows).toEqual({ damage, pathogenLegend: defaultWindows.pathogenLegend });
@@ -164,7 +164,7 @@ describe('SaveStore', () => {
 
   it('falls back to the default for missing or unreadable audio settings, keeping progress and readable values', () => {
     const withAudio = (audio: unknown) =>
-      JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, audio });
+      JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, audio });
     for (const audio of [undefined, 'loud', [true], { muted: 'yes', volume: 2 }, { volume: -1 }, { volume: Number.NaN }]) {
       const store = new SaveStore(memoryStorage({ [SAVE_KEY]: withAudio(audio) }));
       expect(store.load()).toEqual({ status: 'loaded' });
@@ -187,7 +187,7 @@ describe('SaveStore', () => {
   });
 
   it('ignores the old immuneCellsCollapsed preference, so its saved default does not keep Immune Cells expanded', () => {
-    const old = JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: 'cs', immuneCellsCollapsed: false });
+    const old = JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: 'cs', immuneCellsCollapsed: false });
     const storage = memoryStorage({ [SAVE_KEY]: old });
     const store = new SaveStore(storage);
     expect(store.load()).toEqual({ status: 'loaded' });
@@ -199,7 +199,7 @@ describe('SaveStore', () => {
 
   it('falls back to the default for a missing or unreadable section preference instead of discarding progress', () => {
     const odd = JSON.stringify({
-      version: 5, bestMemoryPerMinute: 0,
+      version: 6, bestMemoryPerMinute: 0,
       runsCompleted: 0,
       bossesDefeated: 0,
       memory: 3,
@@ -212,7 +212,7 @@ describe('SaveStore', () => {
     expect(oddStore.load()).toEqual({ status: 'loaded' });
     expect(oddStore.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, collapsedPanelSections: defaultCollapsed });
 
-    const notRecord = JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, collapsedPanelSections: [true] });
+    const notRecord = JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, collapsedPanelSections: [true] });
     const notRecordStore = new SaveStore(memoryStorage({ [SAVE_KEY]: notRecord }));
     expect(notRecordStore.load()).toEqual({ status: 'loaded' });
     expect(notRecordStore.data.collapsedPanelSections).toEqual(defaultCollapsed);
@@ -227,7 +227,7 @@ describe('SaveStore', () => {
     const reloaded = new SaveStore(storage);
     reloaded.load();
     expect(reloaded.data.lastSeenAt).toBe(1_700_000_000_000);
-    expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 5, lastSeenAt: 1_700_000_000_000 });
+    expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 6, lastSeenAt: 1_700_000_000_000 });
   });
 
   it('round-trips the discovered and unread Entries', () => {
@@ -241,7 +241,7 @@ describe('SaveStore', () => {
 
   it('drops unknown Entries, and unread ones that were never discovered', () => {
     const raw = JSON.stringify({
-      version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null,
+      version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null,
       immunopedia: { discovered: ['fever', 'removedEntry', 'lymphNode', 'fever'], unread: ['fever', 'apoptosis', 'removedEntry'] },
     });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: raw }));
@@ -251,7 +251,7 @@ describe('SaveStore', () => {
 
   it('rebuilds missing or unreadable Immunopedia progress from the progress, as read, instead of discarding progress', () => {
     const raw = JSON.stringify({
-      version: 5, bestMemoryPerMinute: 0, runsCompleted: 1, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 1, language: null,
+      version: 6, bestMemoryPerMinute: 0, runsCompleted: 1, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 1, language: null,
       immunopedia: { discovered: 'everything' },
     });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: raw }));
@@ -260,8 +260,39 @@ describe('SaveStore', () => {
     expect(store.data.immunopedia).toEqual({ discovered: ['lymphNode', 'streptococcus', 'immunologicalMemory'], unread: [] });
   });
 
+  it('round-trips the Nudges done, and starts with none', () => {
+    const storage = memoryStorage();
+    const store = new SaveStore(storage);
+    expect(store.data.nudgesDone).toEqual([]);
+    store.update({ nudgesDone: ['runUpgrades', 'levelUp'] });
+    const reloaded = new SaveStore(storage);
+    reloaded.load();
+    expect(reloaded.data.nudgesDone).toEqual(['runUpgrades', 'levelUp']);
+  });
+
+  it('drops unknown and repeated Nudges done, keeping Nudge order', () => {
+    const raw = JSON.stringify({
+      version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null,
+      nudgesDone: ['ability', 'removedNudge', 7, 'runUpgrades', 'ability'],
+    });
+    const store = new SaveStore(memoryStorage({ [SAVE_KEY]: raw }));
+    expect(store.load()).toEqual({ status: 'loaded' });
+    expect(store.data.nudgesDone).toEqual(['runUpgrades', 'ability']);
+  });
+
+  it('rebuilds missing or unreadable Nudges done from the Runs completed instead of discarding progress', () => {
+    const raw = (runsCompleted: number) =>
+      JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 1, language: null, nudgesDone: 'all' });
+    const veteran = new SaveStore(memoryStorage({ [SAVE_KEY]: raw(2) }));
+    expect(veteran.load()).toEqual({ status: 'loaded' });
+    expect(veteran.data.nudgesDone).toEqual(['placeImmuneCell', 'runUpgrades', 'levelUp', 'ability']);
+    const newcomer = new SaveStore(memoryStorage({ [SAVE_KEY]: raw(0) }));
+    newcomer.load();
+    expect(newcomer.data.nudgesDone).toEqual([]);
+  });
+
   it('forgets an unreadable last seen time instead of discarding progress', () => {
-    const odd = JSON.stringify({ version: 5, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: 3, memory: 3, adaptations: {}, bestWave: 5, language: null, lastSeenAt: 'yesterday' });
+    const odd = JSON.stringify({ version: 6, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: 3, memory: 3, adaptations: {}, bestWave: 5, language: null, lastSeenAt: 'yesterday' });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: odd }));
     expect(store.load()).toEqual({ status: 'loaded' });
     expect(store.data).toMatchObject({ progress: { memory: 3, bestMemoryPerMinute: 3 }, lastSeenAt: null });
@@ -273,22 +304,22 @@ describe('SaveStore', () => {
       ['not an object', '"hello"'],
       ['no version', JSON.stringify({ memory: 1 })],
       ['a newer version', JSON.stringify({ version: 999, memory: 1, adaptations: {}, bestWave: 0, language: null })],
-      ['negative Memory', JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: -5, adaptations: {}, bestWave: 0, language: null })],
-      ['a fractional Adaptation level', JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: { resilience: 1.5 }, bestWave: 0, language: null })],
-      ['a fractional Runs completed count', JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 1.5, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null })],
-      ['no bosses defeated count', JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, memory: 0, adaptations: {}, bestWave: 0, language: null })],
-      ['a negative bosses defeated count', JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: -1, memory: 0, adaptations: {}, bestWave: 0, language: null })],
-      ['no Runs completed count', JSON.stringify({ version: 5, bestMemoryPerMinute: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null })],
-      ['a negative best Memory per minute', JSON.stringify({ version: 5, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: -1, memory: 0, adaptations: {}, bestWave: 0, language: null, lastSeenAt: null })],
-      ['no best Memory per minute', JSON.stringify({ version: 5, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null, lastSeenAt: null })],
-      ['an unknown language', JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: 'xx' })],
+      ['negative Memory', JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: -5, adaptations: {}, bestWave: 0, language: null })],
+      ['a fractional Adaptation level', JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: { resilience: 1.5 }, bestWave: 0, language: null })],
+      ['a fractional Runs completed count', JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 1.5, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null })],
+      ['no bosses defeated count', JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, memory: 0, adaptations: {}, bestWave: 0, language: null })],
+      ['a negative bosses defeated count', JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: -1, memory: 0, adaptations: {}, bestWave: 0, language: null })],
+      ['no Runs completed count', JSON.stringify({ version: 6, bestMemoryPerMinute: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null })],
+      ['a negative best Memory per minute', JSON.stringify({ version: 6, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: -1, memory: 0, adaptations: {}, bestWave: 0, language: null, lastSeenAt: null })],
+      ['no best Memory per minute', JSON.stringify({ version: 6, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null, lastSeenAt: null })],
+      ['an unknown language', JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: 'xx' })],
     ];
 
     it.each(corruptSaves)('with %s starts fresh, backs the save up and leaves it in place until the next write', (_, raw) => {
       const storage = memoryStorage({ [SAVE_KEY]: raw });
       const store = new SaveStore(storage);
       expect(store.load()).toEqual({ status: 'corrupt' });
-      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries });
+      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
       expect(storage.entries.get(BACKUP_KEY)).toBe(raw);
       expect(storage.entries.get(SAVE_KEY)).toBe(raw);
 
@@ -298,7 +329,7 @@ describe('SaveStore', () => {
   });
 
   it('defaults Adaptations missing from the save to level 0 and drops unknown ones', () => {
-    const raw = JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: { resilience: 2, removedAdaptation: 4 }, bestWave: 5, language: null });
+    const raw = JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: { resilience: 2, removedAdaptation: 4 }, bestWave: 5, language: null });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: raw }));
     expect(store.load()).toEqual({ status: 'loaded' });
     expect(store.data.progress).toEqual({ memory: 3, adaptations: { ...noAdaptations, resilience: 2 }, bestWave: 5, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: 0 });
@@ -306,7 +337,7 @@ describe('SaveStore', () => {
 
   it('loads a save from before Immune Cells with Macrophage and Lymph Vessel at 0, and keeps them once bought', () => {
     const storage = memoryStorage({
-      [SAVE_KEY]: JSON.stringify({ version: 5, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 12, adaptations: { resilience: 1 }, bestWave: 8, language: null }),
+      [SAVE_KEY]: JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 12, adaptations: { resilience: 1 }, bestWave: 8, language: null }),
     });
     const store = new SaveStore(storage);
     expect(store.load()).toEqual({ status: 'loaded' });
@@ -320,7 +351,7 @@ describe('SaveStore', () => {
   });
 
   it('loads a save from before the Dendritic Cell with it locked, without a migration, and keeps it once bought', () => {
-    const before = { version: 5, bestMemoryPerMinute: 0, runsCompleted: 11, bossesDefeated: 0, memory: 130, adaptations: { macrophage: 1, neutrophil: 1, bCell: 1 }, bestWave: 16, language: null };
+    const before = { version: 6, bestMemoryPerMinute: 0, runsCompleted: 11, bossesDefeated: 0, memory: 130, adaptations: { macrophage: 1, neutrophil: 1, bCell: 1 }, bestWave: 16, language: null };
     const storage = memoryStorage({ [SAVE_KEY]: JSON.stringify(before) });
     const store = new SaveStore(storage);
     expect(store.load()).toEqual({ status: 'loaded' });
@@ -334,7 +365,7 @@ describe('SaveStore', () => {
   });
 
   it('loads a save from before the Abilities with Fever, Inflammation and Vaccination locked, without a migration', () => {
-    const before = { version: 5, bestMemoryPerMinute: 3, runsCompleted: 12, bossesDefeated: 2, memory: 150, adaptations: { macrophage: 1, neutrophil: 1, acceleration: 1 }, bestWave: 18, language: null, lastSeenAt: null };
+    const before = { version: 6, bestMemoryPerMinute: 3, runsCompleted: 12, bossesDefeated: 2, memory: 150, adaptations: { macrophage: 1, neutrophil: 1, acceleration: 1 }, bestWave: 18, language: null, lastSeenAt: null };
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: JSON.stringify(before) }));
     expect(store.load()).toEqual({ status: 'loaded' });
     expect(store.data.progress.adaptations).toMatchObject({ neutrophil: 1, acceleration: 1, fever: 0, inflammation: 0, vaccination: 0 });
@@ -407,10 +438,11 @@ describe('SaveStore', () => {
         audio: defaultAudio,
         lastSeenAt: null,
         immunopedia: expect.anything(),
+        nudgesDone: [],
       });
 
       store.update({ progress: { ...store.data.progress, runsCompleted: 1 } });
-      expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 5, runsCompleted: 1 });
+      expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 6, runsCompleted: 1 });
     });
 
     it('upgrades a real version 2 save (before the boss counter) with 0 bosses defeated', () => {
@@ -421,7 +453,7 @@ describe('SaveStore', () => {
       expect(store.data.progress).toEqual({ memory: 30, adaptations: { ...noAdaptations, resilience: 2 }, bestWave: 12, runsCompleted: 5, bossesDefeated: 0, bestMemoryPerMinute: 0 });
 
       store.update({ progress: { ...store.data.progress, bossesDefeated: 1 } });
-      expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 5, bossesDefeated: 1 });
+      expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 6, bossesDefeated: 1 });
     });
 
     it('upgrades a real version 3 save (before Offline Gain) with no best Memory per minute and no last seen time', () => {
@@ -433,7 +465,7 @@ describe('SaveStore', () => {
       expect(store.data.lastSeenAt).toBeNull();
 
       store.update({ lastSeenAt: 5 });
-      expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 5, bestMemoryPerMinute: 0, lastSeenAt: 5 });
+      expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({ version: 6, bestMemoryPerMinute: 0, lastSeenAt: 5 });
     });
 
     it('upgrades a real version 4 save (before the Immunopedia) with the Entries its progress has met, all read', () => {
@@ -461,9 +493,29 @@ describe('SaveStore', () => {
 
       store.update({});
       expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({
-        version: 5,
+        version: 6,
         immunopedia: { discovered: ['lymphNode', 'macrophage', 'neutrophil', 'streptococcus', 'immunologicalMemory'], unread: [] },
       });
+    });
+
+    it('upgrades a real version 5 save (before Nudges): all done after a finished Run, none before', () => {
+      const v5 = (runsCompleted: number) =>
+        JSON.stringify({ version: 5, memory: 30, adaptations: { macrophage: 1 }, bestWave: 4, runsCompleted, bossesDefeated: 0, bestMemoryPerMinute: 3, language: null, lastSeenAt: 7, immunopedia: { discovered: ['lymphNode'], unread: [] } });
+      const storage = memoryStorage({ [SAVE_KEY]: v5(1) });
+      const veteran = new SaveStore(storage);
+      expect(veteran.load()).toEqual({ status: 'migrated' });
+      expect(veteran.data.nudgesDone).toEqual(['placeImmuneCell', 'runUpgrades', 'levelUp', 'ability']);
+      expect(veteran.data.immunopedia).toEqual({ discovered: ['lymphNode'], unread: [] });
+
+      veteran.update({});
+      expect(JSON.parse(storage.entries.get(SAVE_KEY)!)).toMatchObject({
+        version: 6,
+        nudgesDone: ['placeImmuneCell', 'runUpgrades', 'levelUp', 'ability'],
+      });
+
+      const newcomer = new SaveStore(memoryStorage({ [SAVE_KEY]: v5(0) }));
+      expect(newcomer.load()).toEqual({ status: 'migrated' });
+      expect(newcomer.data.nudgesDone).toEqual([]);
     });
 
     it('treats a save with no migration path as corrupt', () => {
@@ -478,7 +530,7 @@ describe('SaveStore', () => {
 describe('save export and import', () => {
   it('round-trips the whole save through an export string', () => {
     const store = new SaveStore(memoryStorage());
-    store.update({ progress: someProgress, language: 'cs', audio: { muted: true, volume: 0.2 }, lastSeenAt: 1000 });
+    store.update({ progress: someProgress, language: 'cs', audio: { muted: true, volume: 0.2 }, lastSeenAt: 1000, nudgesDone: ['placeImmuneCell'] });
 
     expect(parseImport(store.exportSave())).toEqual({ ok: true, data: store.data });
   });
@@ -498,14 +550,14 @@ describe('save export and import', () => {
     ['base64 of bytes that are not UTF-8', btoa('\xff\xfe\xfd')],
     ['base64 of text that is not JSON', btoa('hello')],
     ['base64 of JSON without a version', btoa(JSON.stringify({ memory: 5 }))],
-    ['base64 of JSON with the wrong shape', btoa(JSON.stringify({ version: 5, memory: 'lots' }))],
+    ['base64 of JSON with the wrong shape', btoa(JSON.stringify({ version: 6, memory: 'lots' }))],
     ['base64 of a JSON array', btoa('[1, 2]')],
   ])('rejects %s as invalid', (_, text) => {
     expect(parseImport(text)).toEqual({ ok: false, reason: 'invalid' });
   });
 
   it('tells a save from a newer build of the game apart', () => {
-    const newer = btoa(JSON.stringify({ version: 6, memory: 5, adaptations: {}, bestWave: 1, runsCompleted: 1, bossesDefeated: 0, bestMemoryPerMinute: 0 }));
+    const newer = btoa(JSON.stringify({ version: 7, memory: 5, adaptations: {}, bestWave: 1, runsCompleted: 1, bossesDefeated: 0, bestMemoryPerMinute: 0 }));
     expect(parseImport(newer)).toEqual({ ok: false, reason: 'newerVersion' });
   });
 

@@ -1,6 +1,7 @@
 import { adaptationIds, config as gameConfig, type AdaptationId } from '../data/config';
 import { entryIds } from '../data/immunopedia';
 import { entriesFromPastProgress, newImmunopediaProgress, type ImmunopediaProgress } from '../game/immunopedia';
+import { nudgeIds, nudgesDoneFromPastProgress, type NudgeId } from '../game/nudges';
 import type { Language } from '../i18n';
 import { newMetaProgress, noAdaptations, type AdaptationLevels, type MetaProgress } from '../sim';
 
@@ -26,6 +27,8 @@ export interface SaveData {
   readonly lastSeenAt: number | null;
   /** Discovered and unread Entries (docs/design/immunopedia.md). */
   readonly immunopedia: ImmunopediaProgress;
+  /** Nudges the player has done or dismissed, in `nudgeIds` order (docs/design/progressive-reveal.md). */
+  readonly nudgesDone: readonly NudgeId[];
 }
 
 export interface AudioSettings {
@@ -116,14 +119,17 @@ export interface SaveFormat {
  * per minute (so no Offline Gain until the next Run End) and no last seen time.
  * Version 5 added the Immunopedia: saves from before it have none, so loading
  * derives the Entries met from their progress, all read (`readImmunopedia`).
+ * Version 6 added the Nudges: a player who has finished a Run gets them all
+ * as done, a new player none.
  */
 export const currentSaveFormat: SaveFormat = {
-  version: 5,
+  version: 6,
   migrations: {
     1: (save) => ({ ...save, version: 2, runsCompleted: 0 }),
     2: (save) => ({ ...save, version: 3, bossesDefeated: 0 }),
     3: (save) => ({ ...save, version: 4, bestMemoryPerMinute: 0, lastSeenAt: null }),
     4: (save) => ({ ...save, version: 5, immunopedia: null }),
+    5: (save) => ({ ...save, version: 6, nudgesDone: nudgesDoneFromPastProgress(Number(save['runsCompleted']) || 0) }),
   },
 };
 
@@ -144,6 +150,7 @@ const freshData = (): SaveData => ({
   audio: defaultAudioSettings,
   lastSeenAt: null,
   immunopedia: newImmunopediaProgress(),
+  nudgesDone: [],
 });
 
 /** Holds the current save data and writes all of it on every update. */
@@ -221,7 +228,7 @@ export class SaveStore {
 
 /** The JSON written to storage (and, as base64, exported). */
 function serializeSave(data: SaveData, format: SaveFormat): string {
-  const { progress, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt, immunopedia } = data;
+  const { progress, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt, immunopedia, nudgesDone } = data;
   return JSON.stringify({
     version: format.version,
     memory: progress.memory,
@@ -236,6 +243,7 @@ function serializeSave(data: SaveData, format: SaveFormat): string {
     audio,
     lastSeenAt,
     immunopedia,
+    nudgesDone,
   });
 }
 
@@ -318,7 +326,7 @@ function parseSave(raw: string, format: SaveFormat): ParseResult {
  * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, runsCompleted, bossesDefeated, bestMemoryPerMinute, adaptations, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt, immunopedia } = save;
+  const { memory, bestWave, runsCompleted, bossesDefeated, bestMemoryPerMinute, adaptations, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt, immunopedia, nudgesDone } = save;
   if (!isFiniteNonNegative(memory)) return null;
   if (!isFiniteNonNegative(bestMemoryPerMinute)) return null;
   if (!isWholeNumber(bestWave)) return null;
@@ -342,6 +350,7 @@ function validate(save: Record<string, unknown>): SaveData | null {
     audio: readAudioSettings(audio),
     lastSeenAt: typeof lastSeenAt === 'number' && Number.isFinite(lastSeenAt) ? lastSeenAt : null,
     immunopedia: readImmunopedia(immunopedia, { adaptations: levels as AdaptationLevels, bestWave, runsCompleted, bossesDefeated }),
+    nudgesDone: readNudgesDone(nudgesDone, runsCompleted),
   };
 }
 
@@ -360,6 +369,14 @@ function readImmunopedia(saved: unknown, past: Parameters<typeof entriesFromPast
   return { discovered, unread };
 }
 
+/**
+ * The Nudges done as saved, in Nudge order, unknown ones dropped. Missing or
+ * unreadable: rebuilt from the Runs completed as for a save from before them.
+ */
+function readNudgesDone(saved: unknown, runsCompleted: number): readonly NudgeId[] {
+  if (!Array.isArray(saved)) return nudgesDoneFromPastProgress(runsCompleted);
+  return nudgeIds.filter((id) => saved.includes(id));
+}
 
 /** Each audio setting as saved, or its default if missing or unreadable. */
 function readAudioSettings(saved: unknown): AudioSettings {

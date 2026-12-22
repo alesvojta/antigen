@@ -24,6 +24,7 @@ import { isImmunopediaKey } from './immunopediaView';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
 import type { SaveBackup } from './SaveBackupSection';
 import { Notice, NOTICE_DURATION_MS, type NoticeContent } from './Notice';
+import { NudgeLine } from './NudgeLine';
 import { DamageWindow } from './DamageWindow';
 import { PathogenLegendWindow } from './PathogenLegendWindow';
 import { DamageTypeIcon, MutationNoticeDetail, ResistanceSection } from './ResistanceIndicators';
@@ -139,6 +140,8 @@ export function App({
           </>
         )}
         {screen === 'run' && <AbilityBar controller={controller} />}
+        {/* Above the Ability Bar; the controller hides it after Run End and under the Immunopedia and the Welcome back card. */}
+        {screen === 'run' && <NudgeLine controller={controller} />}
         {screen === 'run' && !run.runEnd && (
           <Notice notice={notice} durationMs={latestNotice?.kind === 'bossWave' ? BOSS_WAVE_NOTICE_DURATION_MS : NOTICE_DURATION_MS} />
         )}
@@ -233,9 +236,12 @@ export function App({
           onCollapsedChange={setSectionCollapsed('immuneCells')}
         />
 
-        <button type="button" class="retreat" disabled={ended} onClick={() => controller.retreat()}>
-          {t('controls.retreat')}
-        </button>
+        {/* Progressive reveal: no Retreat in the first Run, before the player knows what Memory is. */}
+        {progress.runsCompleted >= 1 && (
+          <button type="button" class="retreat" disabled={ended} onClick={() => controller.retreat()}>
+            {t('controls.retreat')}
+          </button>
+        )}
       </aside>
     </div>
   );

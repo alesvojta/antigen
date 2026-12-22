@@ -193,12 +193,36 @@ export function adaptationCost(config: GameConfig, id: AdaptationId, level: numb
 
 export type AdaptationPurchaseResult =
   | { readonly ok: true; readonly progress: MetaProgress }
-  | { readonly ok: false; readonly reason: 'insufficientMemory' | 'maxLevel' | 'requiresAdaptation' };
+  | { readonly ok: false; readonly reason: 'insufficientMemory' | 'maxLevel' | 'requiresAdaptation' | 'notRevealed' };
 
-/** False while the Adaptation this one `requires` has not been bought yet. */
-export function isAdaptationAvailable(config: GameConfig, adaptations: AdaptationLevels, id: AdaptationId): boolean {
+/**
+ * Whether the Memory Tree shows an Adaptation and it can be bought: Best Wave
+ * has reached its Reveal Wave and the Adaptation it `requires` is bought. A
+ * bought Adaptation stays available (old saves may predate its Reveal Wave).
+ */
+export function isAdaptationAvailable(config: GameConfig, progress: MetaProgress, id: AdaptationId): boolean {
+  return progress.adaptations[id] > 0 || (isRevealed(config, progress, id) && isRequirementMet(config, progress, id));
+}
+
+function isRevealed(config: GameConfig, progress: MetaProgress, id: AdaptationId): boolean {
+  return progress.bestWave >= config.adaptations[id].revealWave;
+}
+
+function isRequirementMet(config: GameConfig, progress: MetaProgress, id: AdaptationId): boolean {
   const required = config.adaptations[id].requires;
-  return required === undefined || adaptations[required] > 0;
+  return required === undefined || progress.adaptations[required] > 0;
+}
+
+/**
+ * The nearest Reveal Wave above Best Wave that still hides an unbought
+ * Adaptation, for the Memory Tree hint; null when none is left.
+ */
+export function nextRevealWave(config: GameConfig, progress: MetaProgress): number | null {
+  const waves = adaptationIds
+    .filter((id) => progress.adaptations[id] === 0)
+    .map((id) => config.adaptations[id].revealWave)
+    .filter((wave) => wave > progress.bestWave);
+  return waves.length > 0 ? Math.min(...waves) : null;
 }
 
 /** Buys the next level of an Adaptation with Memory. */
@@ -207,7 +231,10 @@ export function purchaseAdaptation(
   progress: MetaProgress,
   id: AdaptationId,
 ): AdaptationPurchaseResult {
-  if (!isAdaptationAvailable(config, progress.adaptations, id)) return { ok: false, reason: 'requiresAdaptation' };
+  if (progress.adaptations[id] === 0) {
+    if (!isRequirementMet(config, progress, id)) return { ok: false, reason: 'requiresAdaptation' };
+    if (!isRevealed(config, progress, id)) return { ok: false, reason: 'notRevealed' };
+  }
   const level = progress.adaptations[id];
   if (level >= config.adaptations[id].maxLevel) return { ok: false, reason: 'maxLevel' };
   const cost = adaptationCost(config, id, level);

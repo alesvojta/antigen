@@ -3,7 +3,7 @@ import type { AdaptationId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { adaptationCost } from '../sim';
-import { adaptationDescriptionText, adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
+import { adaptationDescriptionText, adaptationEffectText, memoryTreeBranchesShown, memoryTreeRevealHint } from './adaptationView';
 import { SaveBackupSection, type SaveBackup } from './SaveBackupSection';
 
 /** Between Runs: spend Memory on Adaptations, then start a New Run. */
@@ -20,7 +20,8 @@ export function MemoryTreeScreen({
   const { progress } = controller;
   const { config } = controller.run;
   const language = getLanguage();
-  const branches = memoryTreeBranchesShown(config, progress.adaptations);
+  const branches = memoryTreeBranchesShown(config, progress);
+  const revealHint = memoryTreeRevealHint(config, progress);
   // Focus New Run for keyboard players without scrolling to it: the screen opens at the top, title visible.
   const newRunButton = useRef<HTMLButtonElement>(null);
   useEffect(() => newRunButton.current?.focus({ preventScroll: true }), []);
@@ -52,6 +53,7 @@ export function MemoryTreeScreen({
             </ul>
           </section>
         ))}
+        {revealHint && <p class="memory-tree-intro">{revealHint}</p>}
         <button type="button" class="primary" onClick={onNewRun} ref={newRunButton}>
           {t('memoryTree.newRun')}
         </button>
