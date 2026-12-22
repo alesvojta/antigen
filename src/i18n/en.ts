@@ -479,4 +479,28 @@ export const en = {
       immunologicalMemory: '+{value}%',
     },
   },
+  /** The Welcome back card after time away (Offline Gain). */
+  offlineGain: {
+    title: 'Welcome back',
+    away: 'Away',
+    memory: 'Memory gained',
+    memoryValue: '+{memory}',
+    days: {
+      one: '{count} day',
+      other: '{count} days',
+    },
+    hours: {
+      one: '{count} hour',
+      other: '{count} hours',
+    },
+    minutes: {
+      one: '{count} minute',
+      other: '{count} minutes',
+    },
+    capped: {
+      one: 'Only the first hour counts.',
+      other: 'Only the first {count} hours count.',
+    },
+    close: 'Close',
+  },
 } as const;

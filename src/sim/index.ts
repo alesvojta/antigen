@@ -75,12 +75,14 @@ export {
 export {
   adaptationCost,
   adaptationEffect,
+  applyOfflineGain,
   bossMemoryBonus,
   isAdaptationAvailable,
   maxGameSpeed,
   memoryPayout,
   newMetaProgress,
   noAdaptations,
+  offlineGain,
   purchaseAdaptation,
   recordRunEnd,
   runModifiers,
@@ -89,6 +91,7 @@ export {
   type AdaptationPurchaseResult,
   type LymphNodeMultipliers,
   type MetaProgress,
+  type OfflineGain,
   type RunEndRecord,
   type RunModifiers,
 } from './metaProgress';

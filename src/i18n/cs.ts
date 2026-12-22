@@ -480,4 +480,35 @@ export const cs: Dictionary = {
       immunologicalMemory: '+{value} %',
     },
   },
+  offlineGain: {
+    title: 'Vítej zpět',
+    away: 'Mimo hru',
+    memory: 'Získaná paměť',
+    memoryValue: '+{memory}',
+    days: {
+      one: '{count} den',
+      few: '{count} dny',
+      many: '{count} dne',
+      other: '{count} dní',
+    },
+    hours: {
+      one: '{count} hodina',
+      few: '{count} hodiny',
+      many: '{count} hodiny',
+      other: '{count} hodin',
+    },
+    minutes: {
+      one: '{count} minuta',
+      few: '{count} minuty',
+      many: '{count} minuty',
+      other: '{count} minut',
+    },
+    capped: {
+      one: 'Počítá se nejvýš {count} hodina.',
+      few: 'Počítají se nejvýš {count} hodiny.',
+      many: 'Počítá se nejvýš {count} hodiny.',
+      other: 'Počítá se nejvýš {count} hodin.',
+    },
+    close: 'Zavřít',
+  },
 };

@@ -1,6 +1,7 @@
 import type { AdaptationId, DifferentiatedTypeId, GameConfig, ImmuneCellTypeId, RunUpgradeId } from '../data/config';
 import {
   advanceRun,
+  applyOfflineGain,
   createRun,
   canDifferentiate,
   differentiate,
@@ -9,6 +10,7 @@ import {
   isSupportKind,
   maxGameSpeed,
   newMetaProgress,
+  offlineGain,
   placeImmuneCell,
   purchaseAdaptation,
   purchaseImmuneCellLevel,
@@ -22,12 +24,18 @@ import {
   type DifferentiationResult,
   type LevelPurchaseResult,
   type MetaProgress,
+  type OfflineGain,
   type PlacementResult,
   type PurchaseResult,
   type Run,
   type RunEndRecord,
 } from '../sim';
 import { immuneCellStatsInSlot } from '../sim';
+
+/** An Offline Gain to show the player: what was paid and how long the game was away (uncapped). */
+export interface OfflineGainReport extends OfflineGain {
+  readonly awaySeconds: number;
+}
 
 /** Game speed multipliers the player can pick; 2× needs the Acceleration Adaptation. */
 export type GameSpeed = 1 | 2;
@@ -88,6 +96,7 @@ export class GameController {
   private secondsSinceNotify = 0;
   private currentProgress: MetaProgress;
   private currentRunEndRecord: RunEndRecord | null = null;
+  private currentOfflineGain: OfflineGainReport | null = null;
   private currentSelectedSlotIndex: number | null = null;
   private currentSlotMenuSlotIndex: number | null = null;
   private currentPreviewedImmuneCellTypeId: ImmuneCellTypeId | null = null;
@@ -115,6 +124,41 @@ export class GameController {
   /** Memory Payout and Best Wave outcome of the current Run, once it has ended. */
   get runEndRecord(): RunEndRecord | null {
     return this.currentRunEndRecord;
+  }
+
+  /** Offline Gain the player has not dismissed yet (the Welcome back card), or null. */
+  get offlineGain(): OfflineGainReport | null {
+    return this.currentOfflineGain;
+  }
+
+  /**
+   * Pays the Offline Gain for `awaySeconds` away from the game (measured by
+   * the caller, src/game/offlineClock.ts) and saves it. A gain arriving while
+   * the last one is still shown adds to it. Nothing earned: nothing changes.
+   * The card dims the battlefield, so a Run in progress pauses behind it.
+   */
+  applyOfflineGain(awaySeconds: number): void {
+    const gain = offlineGain(this.config, this.currentProgress, awaySeconds);
+    if (gain.memory <= 0) return;
+    this.changeProgress(applyOfflineGain(this.currentProgress, gain));
+    const shown = this.currentOfflineGain;
+    this.currentOfflineGain = shown
+      ? {
+          awaySeconds: shown.awaySeconds + awaySeconds,
+          memory: shown.memory + gain.memory,
+          countedSeconds: shown.countedSeconds + gain.countedSeconds,
+          capped: shown.capped || gain.capped,
+        }
+      : { awaySeconds, ...gain };
+    this.isPaused = true;
+    this.notify();
+  }
+
+  /** The player closed the Welcome back card. */
+  dismissOfflineGain(): void {
+    if (!this.currentOfflineGain) return;
+    this.currentOfflineGain = null;
+    this.notify();
   }
 
   /** Fastest game speed the player may pick (Acceleration). */

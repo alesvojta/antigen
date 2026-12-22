@@ -25,6 +25,7 @@ import { runNotice, type RunNotice } from './bossView';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
 import { useGameUpdates } from './useGame';
+import { WelcomeBackCard } from './WelcomeBackCard';
 
 const speeds: readonly GameSpeed[] = [1, 2];
 /** The Boss Wave notice carries the boss's traits and the Wave's Mutation, so it stays longer. */
@@ -137,6 +138,7 @@ export function App({
         )}
         {screen === 'run' && <RunEndOverlay controller={controller} onContinue={() => setScreen('memoryTree')} />}
         {screen === 'memoryTree' && <MemoryTreeScreen controller={controller} onNewRun={startNewRun} />}
+        <WelcomeBackCard controller={controller} />
       </main>
       <aside class="panel">
         <header class="panel-header">

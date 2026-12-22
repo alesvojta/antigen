@@ -168,10 +168,16 @@ export interface MetaProgress {
   readonly runsCompleted: number;
   /** Bosses defeated across all completed Runs. */
   readonly bossesDefeated: number;
+  /**
+   * Highest Memory per minute of any completed Run (docs/design/offline-gain.md):
+   * its Memory Payout over its Waves reached, each counted as a whole Wave.
+   * 0 before the first Run End. Sets the Offline Gain.
+   */
+  readonly bestMemoryPerMinute: number;
 }
 
 export function newMetaProgress(): MetaProgress {
-  return { memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0 };
+  return { memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: 0 };
 }
 
 /** Memory price of raising an Adaptation from `level` to `level + 1`: ⌈baseCost × costGrowth^level⌉. */
@@ -218,11 +224,16 @@ export interface RunEndRecord {
   readonly isNewBestWave: boolean;
 }
 
-/** Applies a Run End to the meta progression: pays out Memory, updates the Best Wave and counts the Run and its defeated bosses. */
+/**
+ * Applies a Run End to the meta progression: pays out Memory, updates the Best
+ * Wave and the best Memory per minute, and counts the Run and its defeated bosses.
+ */
 export function recordRunEnd(config: GameConfig, progress: MetaProgress, runEnd: RunEndSummary): RunEndRecord {
   const bossWaves = runEnd.bossDefeats.map((defeat) => defeat.wave);
   const payout = memoryPayout(config, runEnd.waveReached, progress.adaptations, bossWaves);
   const isNewBestWave = runEnd.waveReached > progress.bestWave;
+  const waveMinutes = (runEnd.waveReached * config.waves.durationSeconds) / 60;
+  const memoryPerMinute = waveMinutes > 0 ? payout / waveMinutes : 0;
   return {
     progress: {
       ...progress,
@@ -230,8 +241,43 @@ export function recordRunEnd(config: GameConfig, progress: MetaProgress, runEnd:
       bestWave: isNewBestWave ? runEnd.waveReached : progress.bestWave,
       runsCompleted: progress.runsCompleted + 1,
       bossesDefeated: progress.bossesDefeated + runEnd.bossDefeats.length,
+      bestMemoryPerMinute: Math.max(progress.bestMemoryPerMinute, memoryPerMinute),
     },
     memoryPayout: payout,
     isNewBestWave,
   };
+}
+
+export interface OfflineGain {
+  /** Memory earned while away (whole Memory, rounded down). */
+  readonly memory: number;
+  /** Away seconds that counted: at most `maxAwayHours`; 0 when nothing is earned. */
+  readonly countedSeconds: number;
+  /** True when the away time was longer than `maxAwayHours` and was cut to it. */
+  readonly capped: boolean;
+}
+
+const noOfflineGain: OfflineGain = { memory: 0, countedSeconds: 0, capped: false };
+
+/**
+ * Memory for `awaySeconds` away from the game (docs/design/offline-gain.md):
+ * ⌊fraction × bestMemoryPerMinute × counted minutes⌋, counting at most
+ * `maxAwayHours`. Nothing below `minAwaySeconds`, for a negative (clock moved
+ * back) or unreadable away time, or before the first completed Run. The
+ * caller measures the away time; the simulation never reads the clock.
+ */
+export function offlineGain(config: GameConfig, progress: MetaProgress, awaySeconds: number): OfflineGain {
+  const { fraction, maxAwayHours, minAwaySeconds } = config.offlineGain;
+  if (!Number.isFinite(awaySeconds) || awaySeconds < minAwaySeconds || progress.bestMemoryPerMinute <= 0) {
+    return noOfflineGain;
+  }
+  const maxSeconds = maxAwayHours * 3600;
+  const countedSeconds = Math.min(awaySeconds, maxSeconds);
+  const memory = Math.floor(fraction * progress.bestMemoryPerMinute * (countedSeconds / 60) + FLOOR_EPSILON);
+  return { memory, countedSeconds, capped: awaySeconds > maxSeconds };
+}
+
+/** Adds an Offline Gain's Memory to the meta progression. */
+export function applyOfflineGain(progress: MetaProgress, gain: OfflineGain): MetaProgress {
+  return gain.memory > 0 ? { ...progress, memory: progress.memory + gain.memory } : progress;
 }

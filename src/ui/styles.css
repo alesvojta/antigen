@@ -1081,6 +1081,62 @@ button:focus-visible {
   opacity: 0.85;
 }
 
+/* Welcome back card (Offline Gain): at the top over the Run or the Memory Tree, until closed. */
+/* A dialog over a dimmed battlefield: centred, so it covers no header (Memory balance, Paused badge) unreadably. */
+.welcome-back-area {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 45%);
+}
+
+.welcome-back {
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--memory);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  text-align: center;
+  animation: notice-in 0.2s ease-out;
+}
+
+.welcome-back h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.welcome-back-stats {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 0.25rem 1rem;
+  justify-content: center;
+  margin: 0.75rem 0 0;
+}
+
+.welcome-back-stats dt {
+  color: var(--muted);
+  text-align: right;
+}
+
+.welcome-back-stats dd {
+  margin: 0;
+  text-align: left;
+}
+
+.welcome-back-note {
+  margin: 0.5rem 0 0;
+  font-size: 0.85em;
+  color: var(--muted);
+}
+
+.welcome-back .primary {
+  margin-top: 0.75rem;
+}
+
 @keyframes notice-in {
   from {
     opacity: 0;

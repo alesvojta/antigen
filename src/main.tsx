@@ -2,6 +2,7 @@ import { render } from 'preact';
 import { config } from './data/config';
 import { AudioEngine, attachAudio, unlockAudioOnGesture } from './audio';
 import { GameController } from './game/controller';
+import { startOfflineClock } from './game/offlineClock';
 import { setLanguage } from './i18n';
 import { SaveStore, browserStorage } from './save';
 import { App } from './ui/App';
@@ -29,6 +30,13 @@ const audio = new AudioEngine(save.data.audio);
 attachAudio(controller, audio);
 unlockAudioOnGesture(audio);
 controller.start();
+// Offline Gain: the wall clock lives here, outside src/sim (docs/design/offline-gain.md: Čas).
+startOfflineClock({
+  now: () => Date.now(),
+  lastSeenAt: save.data.lastSeenAt,
+  saveLastSeenAt: (lastSeenAt) => save.update({ lastSeenAt }),
+  onAway: (awaySeconds) => controller.applyOfflineGain(awaySeconds),
+});
 render(
   <App
     controller={controller}

@@ -7,6 +7,7 @@ import {
   memoryPayout,
   newMetaProgress,
   noAdaptations,
+  offlineGain,
   purchaseAdaptation,
   recordRunEnd,
   type AdaptationLevels,
@@ -68,7 +69,7 @@ describe('purchasing Adaptations', () => {
   const withMemory = (memory: number): MetaProgress => ({ ...newMetaProgress(), memory });
 
   it('starts with no Memory, no Adaptations, no Best Wave and no Runs completed', () => {
-    expect(newMetaProgress()).toEqual({ memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0 });
+    expect(newMetaProgress()).toEqual({ memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: 0 });
   });
 
   it('costs whole Memory, rounded up, growing per level', () => {
@@ -133,9 +134,9 @@ describe('recording a Run End', () => {
   const runEnd = (waveReached: number) => ({ reason: 'collapse' as const, waveReached, pathogensDestroyed: 0, durationSeconds: 0, resistance: { phagocytosis: 0, chemical: 0, targeted: 0 }, bossDefeats: [] });
 
   it('adds the Memory Payout to Memory and sets a new Best Wave', () => {
-    const progress: MetaProgress = { memory: 3, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0 };
+    const progress: MetaProgress = { memory: 3, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: 0 };
     expect(recordRunEnd(cfg, progress, runEnd(4))).toEqual({
-      progress: { memory: 19, adaptations: noAdaptations, bestWave: 4, runsCompleted: 1, bossesDefeated: 0 },
+      progress: { memory: 19, adaptations: noAdaptations, bestWave: 4, runsCompleted: 1, bossesDefeated: 0, bestMemoryPerMinute: 9.6 },
       memoryPayout: 16,
       isNewBestWave: true,
     });
@@ -143,22 +144,22 @@ describe('recording a Run End', () => {
 
   it('keeps the Best Wave when the Run fell short of it, and applies Immunological Memory', () => {
     const adaptations = levels({ immunologicalMemory: 1 });
-    const progress: MetaProgress = { memory: 0, adaptations, bestWave: 9, runsCompleted: 7, bossesDefeated: 3 };
+    const progress: MetaProgress = { memory: 0, adaptations, bestWave: 9, runsCompleted: 7, bossesDefeated: 3, bestMemoryPerMinute: 0 };
     expect(recordRunEnd(cfg, progress, runEnd(4))).toEqual({
-      progress: { memory: 24, adaptations, bestWave: 9, runsCompleted: 8, bossesDefeated: 3 },
+      progress: { memory: 24, adaptations, bestWave: 9, runsCompleted: 8, bossesDefeated: 3, bestMemoryPerMinute: expect.closeTo(14.4, 9) },
       memoryPayout: 24, // 16 × 1.5
       isNewBestWave: false,
     });
   });
 
   it('pays the share of every defeated boss', () => {
-    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0 };
+    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: 0 };
     const defeat = { wave: 4, pathogenTypeId: 'schistosoma' as const, spawnedAtSeconds: 0, defeatedAtSeconds: 5 };
     expect(recordRunEnd(cfg, progress, { ...runEnd(9), bossDefeats: [defeat] }).memoryPayout).toBe(58); // 54 + 4.8
   });
 
   it('does not count equalling the Best Wave as a new one', () => {
-    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 4, runsCompleted: 0, bossesDefeated: 0 };
+    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 4, runsCompleted: 0, bossesDefeated: 0, bestMemoryPerMinute: 0 };
     expect(recordRunEnd(cfg, progress, runEnd(4)).isNewBestWave).toBe(false);
   });
 
@@ -168,8 +169,52 @@ describe('recording a Run End', () => {
     expect(recordRunEnd(cfg, progress, { ...runEnd(21), bossDefeats: [defeat(10), defeat(20)] }).progress.bossesDefeated).toBe(5);
   });
 
+  it('records the Run\'s Memory per minute, counting every Wave reached as a whole Wave', () => {
+    // 16 Memory over 4 Waves × 25 s = 100 s of Waves: 9.6 Memory per minute.
+    const waveCfg = { ...cfg, waves: { ...cfg.waves, durationSeconds: 25 } };
+    expect(recordRunEnd(waveCfg, newMetaProgress(), runEnd(4)).progress.bestMemoryPerMinute).toBeCloseTo(9.6, 9);
+  });
+
+  it('keeps the best Memory per minute when the Run was slower', () => {
+    const waveCfg = { ...cfg, waves: { ...cfg.waves, durationSeconds: 25 } };
+    const progress = { ...newMetaProgress(), bestMemoryPerMinute: 50 };
+    expect(recordRunEnd(waveCfg, progress, runEnd(4)).progress.bestMemoryPerMinute).toBe(50);
+  });
+
   it('counts a Retreat as a completed Run just like a Collapse', () => {
     const retreat = { ...runEnd(1), reason: 'retreat' as const };
     expect(recordRunEnd(cfg, { ...newMetaProgress(), runsCompleted: 2 }, retreat).progress.runsCompleted).toBe(3);
+  });
+});
+
+describe('Offline Gain', () => {
+  const cfg: GameConfig = { ...config, offlineGain: { fraction: 0.1, maxAwayHours: 8, minAwaySeconds: 60 } };
+  const progress: MetaProgress = { ...newMetaProgress(), bestMemoryPerMinute: 15 };
+
+  it('pays the fraction of the best Memory per minute for every minute away, rounded down', () => {
+    // 0.1 × 15 × 90 min = 135; 0.1 × 15 × 2.5 min = 3.75 → 3.
+    expect(offlineGain(cfg, progress, 90 * 60)).toEqual({ memory: 135, countedSeconds: 5400, capped: false });
+    expect(offlineGain(cfg, progress, 150)).toEqual({ memory: 3, countedSeconds: 150, capped: false });
+  });
+
+  it('counts at most the longest away time and says so', () => {
+    // 8 h = 480 min: 0.1 × 15 × 480 = 720.
+    expect(offlineGain(cfg, progress, 30 * 3600)).toEqual({ memory: 720, countedSeconds: 8 * 3600, capped: true });
+    expect(offlineGain(cfg, progress, 8 * 3600)).toEqual({ memory: 720, countedSeconds: 8 * 3600, capped: false });
+  });
+
+  it('gives nothing for a short absence', () => {
+    expect(offlineGain(cfg, progress, 59).memory).toBe(0);
+    expect(offlineGain(cfg, progress, 60).memory).toBe(1); // 0.1 × 15 × 1 = 1.5 → 1
+  });
+
+  it('gives nothing for a clock moved back or an unreadable away time', () => {
+    expect(offlineGain(cfg, progress, -3600).memory).toBe(0);
+    expect(offlineGain(cfg, progress, Number.NaN).memory).toBe(0);
+    expect(offlineGain(cfg, progress, Number.POSITIVE_INFINITY).memory).toBe(0);
+  });
+
+  it('gives nothing before the first completed Run', () => {
+    expect(offlineGain(cfg, newMetaProgress(), 3600).memory).toBe(0);
   });
 });

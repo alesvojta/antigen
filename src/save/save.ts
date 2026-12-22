@@ -17,6 +17,11 @@ export interface SaveData {
   readonly floatingWindows: FloatingWindows;
   /** UI preference: sound volume and mute (docs/design/audio.md: Ovládání). */
   readonly audio: AudioSettings;
+  /**
+   * When the game was last seen running (epoch ms), for the Offline Gain
+   * (docs/design/offline-gain.md); null = never, or unreadable.
+   */
+  readonly lastSeenAt: number | null;
 }
 
 export interface AudioSettings {
@@ -103,12 +108,15 @@ export interface SaveFormat {
 /**
  * Version 2 added the Run counter: saves from before it have completed no Runs.
  * Version 3 added the boss counter: saves from before it have defeated no bosses.
+ * Version 4 added the Offline Gain: saves from before it have no best Memory
+ * per minute (so no Offline Gain until the next Run End) and no last seen time.
  */
 export const currentSaveFormat: SaveFormat = {
-  version: 3,
+  version: 4,
   migrations: {
     1: (save) => ({ ...save, version: 2, runsCompleted: 0 }),
     2: (save) => ({ ...save, version: 3, bossesDefeated: 0 }),
+    3: (save) => ({ ...save, version: 4, bestMemoryPerMinute: 0, lastSeenAt: null }),
   },
 };
 
@@ -127,6 +135,7 @@ const freshData = (): SaveData => ({
   collapsedPanelSections: defaultCollapsedPanelSections,
   floatingWindows: defaultFloatingWindows,
   audio: defaultAudioSettings,
+  lastSeenAt: null,
 });
 
 /** Holds the current save data and writes all of it on every update. */
@@ -173,7 +182,7 @@ export class SaveStore {
   /** Changes part of the save and writes it. Returns false if storage refused the write. */
   update(patch: Partial<SaveData>): boolean {
     this.current = { ...this.current, ...patch };
-    const { progress, language, collapsedPanelSections, floatingWindows, audio } = this.current;
+    const { progress, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt } = this.current;
     const serialized = {
       version: this.format.version,
       memory: progress.memory,
@@ -181,10 +190,12 @@ export class SaveStore {
       bestWave: progress.bestWave,
       runsCompleted: progress.runsCompleted,
       bossesDefeated: progress.bossesDefeated,
+      bestMemoryPerMinute: progress.bestMemoryPerMinute,
       language,
       collapsedPanelSections,
       floatingWindows,
       audio,
+      lastSeenAt,
     };
     try {
       this.storage.setItem(SAVE_KEY, JSON.stringify(serialized));
@@ -222,7 +233,8 @@ function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated:
 }
 
 /**
- * Checks the current-version shape. Adaptations missing from the save start at
+ * Checks the current-version shape. An unreadable last seen time is forgotten
+ * (no Offline Gain this time) rather than discarding progress. Adaptations missing from the save start at
  * 0; unknown ones are dropped. A missing or unreadable UI preference falls back
  * to its default rather than discarding progress, and unknown panel sections
  * or windows (e.g. the removed `resistanceAndDamage` section) are dropped. The unreleased
@@ -230,8 +242,9 @@ function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated:
  * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, runsCompleted, bossesDefeated, adaptations, language, collapsedPanelSections, floatingWindows, audio } = save;
-  if (typeof memory !== 'number' || !Number.isFinite(memory) || memory < 0) return null;
+  const { memory, bestWave, runsCompleted, bossesDefeated, bestMemoryPerMinute, adaptations, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt } = save;
+  if (!isFiniteNonNegative(memory)) return null;
+  if (!isFiniteNonNegative(bestMemoryPerMinute)) return null;
   if (!isWholeNumber(bestWave)) return null;
   if (!isWholeNumber(runsCompleted)) return null;
   if (!isWholeNumber(bossesDefeated)) return null;
@@ -246,11 +259,12 @@ function validate(save: Record<string, unknown>): SaveData | null {
     levels[id] = level;
   }
   return {
-    progress: { memory, bestWave, runsCompleted, bossesDefeated, adaptations: levels as AdaptationLevels },
+    progress: { memory, bestWave, runsCompleted, bossesDefeated, bestMemoryPerMinute, adaptations: levels as AdaptationLevels },
     language: language ?? null,
     collapsedPanelSections: readCollapsedPanelSections(collapsedPanelSections),
     floatingWindows: readFloatingWindows(floatingWindows),
     audio: readAudioSettings(audio),
+    lastSeenAt: typeof lastSeenAt === 'number' && Number.isFinite(lastSeenAt) ? lastSeenAt : null,
   };
 }
 
@@ -302,6 +316,9 @@ const isOffset = (value: unknown): value is number => typeof value === 'number' 
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const isFiniteNonNegative = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isFinite(value) && value >= 0;
 
 const isWholeNumber = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0;
 

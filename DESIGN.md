@@ -14,6 +14,7 @@
 | Boss Wave a Schistosoma | [boss-wave.md](docs/design/boss-wave.md) |
 | Slot Sites | [slot-sites.md](docs/design/slot-sites.md) |
 | Zvuk (tenký řez): signály, limiter, ovládání | [audio.md](docs/design/audio.md) |
+| Offline Gain, export a import savu | [offline-gain.md](docs/design/offline-gain.md) |
 
 ## Vize
 
@@ -176,6 +177,7 @@ Podrobnosti: [docs/design/pathogens.md](docs/design/pathogens.md), [docs/design/
 - Hráč dostává Memory i za dobu, kdy hra neběžela. Výše je procento Memory za minutu jeho nejlepšího Runu a započítává se nejvýš 8 hodin.
 - Vazba na nejlepší výkon motivuje k aktivnímu hraní a nedá se zneužít.
 - Plná automatizace (auto-restart Runů, auto-buy) je pozdější Adaptation.
+- (M3) Zisk je 5 % tempa nejlepšího Runu (Memory za minutu, každá dosažená Wave počítaná celá, aby se nevyplatil rychlý Retreat) za každou minutu pryč, nejvýš 8 h, pod 1 min nic. Čas drží save (`lastSeenAt`), simulace dostává dobu nepřítomnosti v parametru. Po návratu karta „Vítej zpět“. Save verze 4. Viz [offline-gain.md](docs/design/offline-gain.md).
 
 ### Habits (po MVP)
 
@@ -208,7 +210,7 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 - **Čísla:** běžné JS `number` ([ADR 0002](./docs/adr/0002-bezne-js-number-misto-knihovny-pro-velka-cisla.md)).
 - **Balancování:** všechna čísla v datových konfiguracích, žádná natvrdo v kódu. Headless simulace odehraje Run s jednoduchou strategií a vypíše, na které Wave skončil a kolik Memory vydělal.
 - **i18n:** vlastní typovaný slovník. EN je zdroj pravdy a build selže, pokud CS nemá všechny klíče. Plurály přes `Intl.PluralRules`, čísla přes `Intl.NumberFormat`. Jazyk se bere z prohlížeče a jde přepnout v nastavení. Texty Immunopedie jsou v samostatných souborech na jazyk.
-- **Save:** localStorage s číslem verze a řetězem migrací od první verze. Export a import jako base64 string.
+- **Save:** localStorage s číslem verze a řetězem migrací od první verze. Export a import jako base64 string v sekci „Záloha“ na obrazovce Memory Tree, import prochází stejnými migracemi a validací jako načtení ([offline-gain.md](docs/design/offline-gain.md)).
 - **Distribuce:** HTML5 zip na itch.io, průběžné buildy na GitHub Pages pro playtestery.
 
 ### Zásady balancu

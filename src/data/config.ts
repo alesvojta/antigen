@@ -505,6 +505,16 @@ export interface MemoryPayoutConfig {
   readonly bossShare: number;
 }
 
+/** Memory granted for time away from the game (docs/design/offline-gain.md). */
+export interface OfflineGainConfig {
+  /** Share of the best Run's Memory per minute paid for each minute away. */
+  readonly fraction: number;
+  /** Away time beyond this many hours is not counted. */
+  readonly maxAwayHours: number;
+  /** Shorter absences give nothing (and show nothing). */
+  readonly minAwaySeconds: number;
+}
+
 export interface GameConfig {
   /** Fixed simulation step in seconds (ADR 0001: speed-ups add steps, never lengthen them). */
   readonly simStepSeconds: number;
@@ -535,6 +545,8 @@ export interface GameConfig {
   readonly memoryPayout: MemoryPayoutConfig;
   /** Permanent Memory Tree purchases that shape every new Run. */
   readonly adaptations: Readonly<Record<AdaptationId, AdaptationConfig>>;
+  /** Memory for time away from the game. */
+  readonly offlineGain: OfflineGainConfig;
 }
 
 export const config: GameConfig = {
@@ -792,4 +804,6 @@ export const config: GameConfig = {
     acceleration: { branch: 'body', baseCost: 30, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     immunologicalMemory: { branch: 'adaptive', baseCost: 25, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },
   },
+  // 5 %: 8 h away pays as much as 24 minutes of the best Run, about two good Runs (docs/design/offline-gain.md).
+  offlineGain: { fraction: 0.05, maxAwayHours: 8, minAwaySeconds: 60 },
 };

@@ -137,12 +137,13 @@ describe('GameController', () => {
       controller.tick(0.25);
 
       const payout = memoryPayout(config, 2, noAdaptations);
+      const perMinute = expect.closeTo(payout / ((2 * 25) / 60), 9); // 2 Waves × 25 s
       expect(controller.runEndRecord).toEqual({
-        progress: { memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1, bossesDefeated: 0 },
+        progress: { memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1, bossesDefeated: 0, bestMemoryPerMinute: perMinute },
         memoryPayout: payout,
         isNewBestWave: true,
       });
-      expect(controller.progress).toEqual({ memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1, bossesDefeated: 0 });
+      expect(controller.progress).toEqual({ memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1, bossesDefeated: 0, bestMemoryPerMinute: perMinute });
       expect(saved).toEqual([controller.progress]);
     });
 
@@ -185,6 +186,60 @@ describe('GameController', () => {
       expect(controller.purchaseAdaptation('resilience')).toEqual({ ok: false, reason: 'insufficientMemory' });
       expect(controller.progress).toEqual(newMetaProgress());
       expect(saved).toEqual([]);
+    });
+  });
+
+  describe('Offline Gain', () => {
+    // 10 % of 12 Memory per minute: 1.2 Memory per minute away, at most 8 h.
+    const awayConfig: GameConfig = { ...config, offlineGain: { fraction: 0.1, maxAwayHours: 8, minAwaySeconds: 60 } };
+    const played: MetaProgress = { ...newMetaProgress(), memory: 10, bestMemoryPerMinute: 12 };
+
+    it('adds the Memory earned while away, saves it and shows it until dismissed', () => {
+      const saved: MetaProgress[] = [];
+      const controller = createController({ config: awayConfig, progress: played, onProgressChange: (p) => saved.push(p) });
+      const listener = vi.fn();
+      controller.subscribe(listener);
+
+      controller.applyOfflineGain(100 * 60); // 120 Memory
+      expect(controller.progress.memory).toBe(130);
+      expect(saved).toEqual([controller.progress]);
+      expect(controller.offlineGain).toEqual({ awaySeconds: 6000, memory: 120, countedSeconds: 6000, capped: false });
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      controller.dismissOfflineGain();
+      expect(controller.offlineGain).toBeNull();
+      expect(listener).toHaveBeenCalledTimes(2);
+    });
+
+    it('shows nothing and saves nothing for a short absence or before the first Run End', () => {
+      const saved: MetaProgress[] = [];
+      const listener = vi.fn();
+      const controller = createController({ config: awayConfig, progress: played, onProgressChange: (p) => saved.push(p) });
+      controller.subscribe(listener);
+      controller.applyOfflineGain(30);
+      const fresh = createController({ config: awayConfig, onProgressChange: (p) => saved.push(p) });
+      fresh.applyOfflineGain(3600);
+
+      expect(controller.offlineGain).toBeNull();
+      expect(fresh.offlineGain).toBeNull();
+      expect(saved).toEqual([]);
+      expect(listener).not.toHaveBeenCalled();
+    });
+
+    it('pauses the Run in progress behind the card', () => {
+      const controller = createController({ config: awayConfig, progress: played });
+      controller.applyOfflineGain(30);
+      expect(controller.paused).toBe(false);
+      controller.applyOfflineGain(10 * 60);
+      expect(controller.paused).toBe(true);
+    });
+
+    it('adds a second absence to the card still shown', () => {
+      const controller = createController({ config: awayConfig, progress: played });
+      controller.applyOfflineGain(10 * 60); // 12 Memory
+      controller.applyOfflineGain(9 * 3600); // capped at 8 h: 576 Memory
+      expect(controller.progress.memory).toBe(10 + 12 + 576);
+      expect(controller.offlineGain).toEqual({ awaySeconds: 600 + 9 * 3600, memory: 588, countedSeconds: 600 + 8 * 3600, capped: true });
     });
   });
 
