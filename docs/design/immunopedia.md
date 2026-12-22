@@ -46,6 +46,9 @@ Podrobnosti o Immunopedii (Entries, odemykání, obrazovka, zdroje) a Facts na R
 8. Fact `antibioticsAndGutBacteria`: zdroj používá název Clostridium difficile, dnes Clostridioides difficile.
 9. Dendritic Cell, zajímavost: „antigen pro T-lymfocyty prezentují jen tři druhy buněk“ (profesionální APC), možná upřesnit.
 10. Fact `strepStrains`: třídění podle povrchových bílkovin (Lancefieldová, 1933) je zjednodušené.
+11. Pravopis „T-lymfocyty“ a „B-lymfocyt“ se spojovníkem.
+
+Podklad pro odborníka s celým českým obsahem a těmito body je v [expert-review.md](../expert-review.md). Po úpravě textů ho přegenerovat (výpis z `src/i18n/immunopedia/cs.ts` a `src/data/immunopedia.ts`).
 
 ## Implementace M4-2
 
