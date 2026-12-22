@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { formatNumber, formatStat } from './format';
+import { afterEach, describe, expect, it } from 'vitest';
+import { formatNumber, formatStat, getNumberNotation, setNumberNotation } from './format';
 
 describe('formatNumber', () => {
   it('shows small numbers plainly with up to 2 decimals', () => {
@@ -89,5 +89,22 @@ describe('formatStat with two decimals (attack speed)', () => {
   it('keeps whole numbers from 10 up', () => {
     expect(formatStat(12.345, 'en', twoDecimals)).toBe('12');
     expect(formatStat(9.996, 'en', twoDecimals)).toBe('10');
+  });
+});
+
+describe('the chosen number notation', () => {
+  afterEach(() => setNumberNotation('suffix'));
+
+  it('starts as suffixes', () => {
+    expect(getNumberNotation()).toBe('suffix');
+    expect(formatNumber(4_560_000, 'en')).toBe('4.56M');
+  });
+
+  it('applies to numbers and stats formatted without an explicit notation', () => {
+    setNumberNotation('scientific');
+    expect(formatNumber(4_560_000, 'cs')).toBe('4,56e6');
+    expect(formatStat(12_345, 'en')).toBe('1.23e4');
+    expect(formatStat(12.4, 'en')).toBe('12');
+    expect(formatNumber(4_560_000, 'en', 'suffix')).toBe('4.56M');
   });
 });

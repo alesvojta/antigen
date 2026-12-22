@@ -41,6 +41,8 @@ Co v prvním Runu zůstává: legenda Pathogenů (hned relevantní), tlačítko 
 - **Pauza** se ukazuje jako štítek „Pozastaveno“ přímo v HUD, ne jako samostatný odznak pod ním: na úzkém bojišti by odznak ležel přes legendu Pathogenů a okna by při každé pauze poskakovala. **Hlášky** (Mutation, Boss Wave…) jsou hned pod HUD ve stejném sloupci, takže je HUD nepřekryje ani zalomený.
 - HUD má po stranách místo pro tlačítko Immunopedie (vpravo nahoře). Na velmi úzkém bojišti (Boss Wave, pauza, 360 px) se zalomí na dva řádky.
 - **Místo pro okna:** HUD, lišta Abilities a řádek Nudge jsou zóny, do kterých se plovoucí okna nedostanou (ani tažením). Okno, které by do zóny zasahovalo, se posune svisle: nad zónu v dolní polovině bojiště, pod zónu v horní. Mezi oknem a zónou zůstane 6 px. Proto se na úzkém displeji okno Poškození drží nad lištou Abilities (a nad Nudge), legenda Pathogenů pod HUD. Na širokém bojišti zóny okna nepotkají a nic se nemění. Když se okno mezi zóny nevejde, vyhraje viditelný titulek okna. Výpočet je v `floatingWindowLayout.ts`, zóny měří `FloatingWindow` podle značky `keepFloatingWindowsOut`.
+- **Zóny jen při vykreslení (M5-2):** přetažené okno si uloží místo, kam ho hráč pustil, ne místo posunuté mimo zóny. Posun se počítá až při vykreslení, takže okno puštěné na Nudge se po jejím zmizení vrátí dolů. Zónou je i hláška o novém hesle Immunopedie, dokud je vidět (na úzkém bojišti jinak leží přes legendu Pathogenů). Tažení okna za titulek nezavře nabídku Slotu.
+- **Hlášky a pauza (M5-2):** čas hlášek běhu i hlášky o novém hesle Immunopedie stojí, když je hra pozastavená (i pod otevřenou Immunopedií) a když je nad hláškou myš. Logika v `noticeTimer.ts`.
 
 ## Dojmy z hraní (po M4-3)
 

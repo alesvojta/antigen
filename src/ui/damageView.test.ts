@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config, type ImmuneCellTypeId } from '../data/config';
 import { setLanguage } from '../i18n';
-import { damageSources, type DamageRecord } from '../sim';
+import { damageSources, resistedDamageTypes, type DamageRecord, type Run } from '../sim';
 import { damageOverview, type DamageOverviewInput } from './damageView';
 
 beforeEach(() => setLanguage('en'));
@@ -18,9 +18,11 @@ const input = (
   damageThisRun: DamageRecord,
   damageLastWave: DamageRecord | null = null,
   mutationEnabled = true,
+  resistance: Partial<Run['resistance']> = {},
 ): DamageOverviewInput => ({
   config,
   mutationEnabled,
+  resistance: { ...(Object.fromEntries(resistedDamageTypes.map((damageType) => [damageType, 0])) as Run['resistance']), ...resistance },
   slots: placed.map((immuneCellTypeId) => ({ immuneCell: { immuneCellTypeId } })),
   damageThisRun,
   damageLastWave,
@@ -88,6 +90,14 @@ describe('damageOverview', () => {
     expect(growth(true, 'run')).toEqual([['neutrophil', false], ['macrophage', false], ['lymphNode', false]]);
     expect(damageOverview(input([], lastWave, lastWave, false), 'lastWave')!.growthLegend).toBeNull();
     expect(damageOverview(input([], lastWave, lastWave, true), 'run')!.growthLegend).toBeNull();
+  });
+
+  it('does not mark a Damage Type whose Resistance is already at its cap', () => {
+    const lastWave = record({ macrophage: 50, neutrophil: 50 });
+    const growth = (chemical: number) =>
+      damageOverview(input(['macrophage', 'neutrophil'], lastWave, lastWave, true, { chemical }), 'lastWave')!.rows.map((row) => [row.source, row.growth !== null]);
+    expect(growth(config.mutation.maxResistance)).toEqual([['macrophage', true], ['neutrophil', false], ['lymphNode', false]]);
+    expect(growth(config.mutation.maxResistance - 0.01)).toEqual([['macrophage', true], ['neutrophil', true], ['lymphNode', false]]);
   });
 
   it('is translated, with Czech plurals and number format', () => {

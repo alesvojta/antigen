@@ -2,7 +2,7 @@ import { adaptationIds, config as gameConfig, type AdaptationId } from '../data/
 import { entryIds } from '../data/immunopedia';
 import { entriesFromPastProgress, newImmunopediaProgress, type ImmunopediaProgress } from '../game/immunopedia';
 import { nudgeIds, nudgesDoneFromPastProgress, type NudgeId } from '../game/nudges';
-import type { Language } from '../i18n';
+import type { Language, NumberNotation } from '../i18n';
 import { newMetaProgress, noAdaptations, type AdaptationLevels, type MetaProgress } from '../sim';
 
 /**
@@ -20,6 +20,8 @@ export interface SaveData {
   readonly floatingWindows: FloatingWindows;
   /** UI preference: sound volume and mute (docs/design/audio.md: Ovládání). */
   readonly audio: AudioSettings;
+  /** UI preference: K/M/B/T suffixes or scientific notation (docs/design/accessibility.md). */
+  readonly numberNotation: NumberNotation;
   /**
    * When the game was last seen running (epoch ms), for the Offline Gain
    * (docs/design/offline-gain.md); null = never, or unreadable.
@@ -148,6 +150,7 @@ const freshData = (): SaveData => ({
   collapsedPanelSections: defaultCollapsedPanelSections,
   floatingWindows: defaultFloatingWindows,
   audio: defaultAudioSettings,
+  numberNotation: 'suffix',
   lastSeenAt: null,
   immunopedia: newImmunopediaProgress(),
   nudgesDone: [],
@@ -228,7 +231,7 @@ export class SaveStore {
 
 /** The JSON written to storage (and, as base64, exported). */
 function serializeSave(data: SaveData, format: SaveFormat): string {
-  const { progress, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt, immunopedia, nudgesDone } = data;
+  const { progress, language, collapsedPanelSections, floatingWindows, audio, numberNotation, lastSeenAt, immunopedia, nudgesDone } = data;
   return JSON.stringify({
     version: format.version,
     memory: progress.memory,
@@ -241,6 +244,7 @@ function serializeSave(data: SaveData, format: SaveFormat): string {
     collapsedPanelSections,
     floatingWindows,
     audio,
+    numberNotation,
     lastSeenAt,
     immunopedia,
     nudgesDone,
@@ -326,7 +330,7 @@ function parseSave(raw: string, format: SaveFormat): ParseResult {
  * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, runsCompleted, bossesDefeated, bestMemoryPerMinute, adaptations, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt, immunopedia, nudgesDone } = save;
+  const { memory, bestWave, runsCompleted, bossesDefeated, bestMemoryPerMinute, adaptations, language, collapsedPanelSections, floatingWindows, audio, numberNotation, lastSeenAt, immunopedia, nudgesDone } = save;
   if (!isFiniteNonNegative(memory)) return null;
   if (!isFiniteNonNegative(bestMemoryPerMinute)) return null;
   if (!isWholeNumber(bestWave)) return null;
@@ -348,6 +352,7 @@ function validate(save: Record<string, unknown>): SaveData | null {
     collapsedPanelSections: readCollapsedPanelSections(collapsedPanelSections),
     floatingWindows: readFloatingWindows(floatingWindows),
     audio: readAudioSettings(audio),
+    numberNotation: numberNotation === 'scientific' ? 'scientific' : 'suffix',
     lastSeenAt: typeof lastSeenAt === 'number' && Number.isFinite(lastSeenAt) ? lastSeenAt : null,
     immunopedia: readImmunopedia(immunopedia, { adaptations: levels as AdaptationLevels, bestWave, runsCompleted, bossesDefeated }),
     nudgesDone: readNudgesDone(nudgesDone, runsCompleted),

@@ -112,6 +112,15 @@ describe('differentiationChoices: every stat that differs, with its direction', 
     expect(m1!.description.endsWith('\nFree, but permanent for this Immune Cell.')).toBe(true);
   });
 
+  it('gathers the description, every stat change and synergy into details shown without hover', () => {
+    const [, m2] = differentiationChoices(config, availableAt('macrophage'), { placedKinds: [], runUpgradeLevels: { regeneration: 0 } });
+    const blocks = m2!.details.split('\n\n');
+    expect(blocks[0]).toBe(m2!.description);
+    expect(blocks).toContain('Engulf: ≤50% → —\nEngulfs a Pathogen with this much HP left or less. Higher is better.');
+    expect(blocks.at(-1)).toBe('Synergy: Stacks with Regeneration\nInactive: buy the Regeneration Run Upgrade.');
+    expect(blocks).toHaveLength(1 + m2!.changes.length + 1);
+  });
+
   it('speaks Czech with the glossary terms', () => {
     setLanguage('cs');
     const [m1, m2] = differentiationChoices(config, availableAt('macrophage'));
@@ -140,7 +149,7 @@ describe('synergyLines', () => {
     expect(synergyLines(config, 'm1Macrophage', none)).toEqual([
       expect.objectContaining({
         id: 'm1EngulfOpsonized',
-        text: 'Opsonized: Engulfs below 80% HP',
+        text: 'Opsonized: Engulfs at ≤80% HP',
         partnerIcons: ['targeted'],
         active: false,
       }),
@@ -170,7 +179,7 @@ describe('synergyLines', () => {
     expect(synergyLines(config, 'm2Macrophage', { ...none, runUpgradeLevels: { regeneration: 0 } })).toEqual([
       {
         id: 'tissueRepairRegeneration',
-        text: 'Adds to the Regeneration Run Upgrade',
+        text: 'Stacks with Regeneration',
         partnerIcons: ['neutral'],
         active: false,
         hint: 'Inactive: buy the Regeneration Run Upgrade.',

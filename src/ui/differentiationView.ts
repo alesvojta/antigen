@@ -380,6 +380,12 @@ export interface DifferentiationChoice {
   readonly changes: readonly StatChange[];
   /** Synergies the Differentiated Type shows, active against the current lineup. */
   readonly synergies: readonly SynergyLine[];
+  /**
+   * Everything the hover texts say, for the hint beside the button (touch and
+   * keyboard): the description, then each stat change and synergy, a blank
+   * line between them.
+   */
+  readonly details: string;
 }
 
 /**
@@ -396,14 +402,25 @@ export function differentiationChoices(
 ): DifferentiationChoice[] {
   if (!canDifferentiate(immuneCell, config)) return [];
   const { immuneCellTypeId, level } = immuneCell;
-  return differentiatedTypesOf(config, immuneCellTypeId).map((differentiatedTypeId) => ({
-    differentiatedTypeId,
-    name: t(`immuneCells.names.${differentiatedTypeId}`),
-    role: differentiatedTypeRole(differentiatedTypeId),
-    description: `${t(`immuneCells.differentiation.descriptions.${differentiatedTypeId}`)}\n${t('immuneCells.differentiation.hint')}`,
-    changes: statChanges(config, immuneCellTypeId, differentiatedTypeId, level, slotSite),
-    synergies: synergyLines(config, differentiatedTypeId, context),
-  }));
+  return differentiatedTypesOf(config, immuneCellTypeId).map((differentiatedTypeId) => {
+    const description = `${t(`immuneCells.differentiation.descriptions.${differentiatedTypeId}`)}\n${t('immuneCells.differentiation.hint')}`;
+    const changes = statChanges(config, immuneCellTypeId, differentiatedTypeId, level, slotSite);
+    const synergies = synergyLines(config, differentiatedTypeId, context);
+    return {
+      differentiatedTypeId,
+      name: t(`immuneCells.names.${differentiatedTypeId}`),
+      role: differentiatedTypeRole(differentiatedTypeId),
+      description,
+      changes,
+      synergies,
+      details: [description, ...changes.map((change) => change.hint), ...synergies.map(synergyHint)].join('\n\n'),
+    };
+  });
+}
+
+/** A synergy line's hover text, e.g. "Synergy: Stacks with Regeneration\nInactive: …". */
+export function synergyHint(line: SynergyLine): string {
+  return `${t('immuneCells.synergy')}: ${line.text}\n${line.hint}`;
 }
 
 /** The lineup and Run Upgrades of a Run, as the synergies read them. */

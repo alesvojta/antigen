@@ -3,7 +3,7 @@ import { config as balanceConfig, type GameConfig } from '../data/config';
 import { pinAntigenPresentation } from '../test/pinnedAntigenPresentation';
 import { setLanguage } from '../i18n';
 import { pinSlotSites } from '../test/pinnedSlotSites';
-import { placementOption, slotMenuStats, slotSiteBubble, slotSiteHeading } from './slotSiteView';
+import { placementOption, placementUnavailableReason, slotMenuStats, slotSiteBubble, slotSiteHeading } from './slotSiteView';
 
 /** Slot Site bonuses at their design defaults, independent of balancing. */
 const config = pinSlotSites(pinAntigenPresentation(balanceConfig));
@@ -84,5 +84,18 @@ describe('slotMenuStats', () => {
       ['0.92/s', true],
       ['range 150', false],
     ]);
+  });
+});
+
+describe('placementUnavailableReason', () => {
+  it('is null when the ATP covers the cost', () => {
+    expect(placementUnavailableReason(20, 20)).toBeNull();
+    expect(placementUnavailableReason(20, 35.5)).toBeNull();
+  });
+
+  it('says how much ATP is missing, rounded up to whole ATP', () => {
+    expect(placementUnavailableReason(20, 7.4)).toBe('Not enough ATP: 13 more needed');
+    setLanguage('cs');
+    expect(placementUnavailableReason(1500, 0)).toBe('Nedostatek ATP: chybí 1,5K');
   });
 });

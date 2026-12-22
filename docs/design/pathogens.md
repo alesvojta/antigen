@@ -34,6 +34,7 @@ Podrobnosti o Influenze, Candidě, tematických Waves a legendě Pathogenů; př
   - Typ, který se v Runu objeví poprvé, se na 8 s zvýrazní štítkem „Novinka“. Výjimkou je Wave 1, protože Streptococcus otevírá každý Run.
   - Spolu s Candidou se ukáže i Candida Spore.
   - Pathogen Types tím dostanou jména v i18n, která později využije Immunopedia.
+  - (M5-2) Každý popis končí krátkou radou, jak na typ (např. Candida: „Opsonizace ji pomůže udolat.“).
 
 ## Dojmy z hraní (M2b)
 

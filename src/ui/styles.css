@@ -86,8 +86,10 @@ body,
 
 .panel-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
+  gap: 0.4rem 0.5rem;
 }
 
 button {
@@ -115,13 +117,27 @@ summary,
   user-select: none;
 }
 
-button:hover:not(:disabled) {
+button:hover:not(:disabled, .slot-option[aria-disabled='true']) {
   background: var(--button-hover);
 }
 
-button:disabled {
+button:disabled,
+.slot-option[aria-disabled='true'] {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+/* Read by screen readers, not shown (e.g. why a Slot menu option is unavailable). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 button[aria-pressed='true'] {
@@ -906,10 +922,53 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.has-hint {
+/* Hints that work without hover (Hint.tsx): a focusable target and a small popover under (or above) it. */
+.hint-block {
+  display: block;
+}
+
+.hint-target {
   cursor: help;
+  border-radius: 3px;
+}
+
+.hint-target:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* A hint on a piece of text (e.g. the Resistance heading): dotted underline. */
+.hint-text .hint-target {
   text-decoration: underline dotted;
   text-underline-offset: 3px;
+}
+
+.hint-block .hint-target {
+  display: inline-block;
+}
+
+.hint-popover {
+  position: fixed;
+  z-index: 50;
+  width: max-content;
+  max-width: min(20rem, calc(100vw - 16px));
+  padding: 0.35rem 0.55rem;
+  border-radius: 6px;
+  background: rgb(21 27 38 / 97%);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 40%);
+  color: #dce6f0;
+  font-size: 0.8rem;
+  font-weight: 400;
+  line-height: 1.4;
+  text-align: left;
+  text-transform: none;
+  letter-spacing: normal;
+  white-space: pre-line;
+}
+
+.hint-popover[hidden] {
+  display: none;
 }
 
 .resistance-indicators {
@@ -950,7 +1009,7 @@ button:focus-visible {
 
 /* Neutral (Lymph Node): the Lymph Node's own pale blue-grey, not one of the Damage Type colours. */
 .damage-type-neutral {
-  color: #a9b7c8;
+  color: #c3ced9;
 }
 
 .resistance-trend {
@@ -1206,7 +1265,7 @@ button:focus-visible {
   border-radius: 999px;
   background: rgb(240 210 122 / 18%);
   color: var(--highlight);
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1214,7 +1273,7 @@ button:focus-visible {
 
 .pathogen-legend-description {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   line-height: 1.3;
 }
 
@@ -1225,7 +1284,7 @@ button:focus-visible {
   border-radius: 999px;
   border: 1px solid rgb(217 83 79 / 60%);
   color: #f0a8a4;
-  font-size: 0.65rem;
+  font-size: 0.75rem;
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -1416,6 +1475,41 @@ button:focus-visible {
   text-align: left;
 }
 
+/* A choice with its "?" hint in the top right corner (beside the button, so a tap on it does not choose). */
+.differentiation-option {
+  position: relative;
+}
+
+.differentiation-option .differentiation-choice {
+  padding-right: 2rem;
+}
+
+.differentiation-details {
+  position: absolute;
+  top: 0.35rem;
+  right: 0.35rem;
+}
+
+.differentiation-details .hint-target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.3rem;
+  height: 1.3rem;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.differentiation-details .hint-target:hover,
+.differentiation-details .hint-target[aria-expanded='true'] {
+  border-color: var(--highlight);
+  color: var(--highlight);
+}
+
 /* One width whether or not the Differentiation choice shows, so its appearance never moves Level up sideways. */
 .slot-menu-occupied {
   width: 18rem;
@@ -1470,7 +1564,7 @@ button:focus-visible {
 }
 
 .stat-change-arrow {
-  font-size: 0.7rem;
+  font-size: 0.75rem;
 }
 
 .stat-change-better .stat-change-arrow,
@@ -1549,10 +1643,19 @@ button:focus-visible {
   cursor: help;
 }
 
+/* Title, sound, language and number notation share the header's rows; what does not fit beside the title wraps right-aligned below. */
 .panel-header-controls {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
+  display: contents;
+}
+
+.panel-header h1 {
+  margin-right: auto;
+}
+
+/* Number notation: two sample numbers ("1.2K" / "1.2e3"); wraps under sound and language in the narrow panel. */
+.notation-toggle button {
+  padding-inline: 0.45rem;
+  font-variant-numeric: tabular-nums;
 }
 
 .audio-controls {
@@ -1574,7 +1677,7 @@ button:focus-visible {
 
 /* Ability Bar (GLOSSARY): bottom centre of the battlefield, small and see-through so it hides little of the field's edge. */
 .ability-bar {
-  --fever: #f08a4b;
+  --fever: #f5a04e;
   --inflammation: #e0605a;
   --vaccination: #9fd0e0;
   position: absolute;
@@ -1602,7 +1705,8 @@ button:focus-visible {
 .ability-button {
   position: relative;
   overflow: hidden;
-  width: 4.4rem;
+  /* Wide enough for "Inflammation" at the 12 px minimum (docs/design/accessibility.md). */
+  width: 5.4rem;
   height: 3.5rem;
   padding: 0.3rem 0.2rem 0.25rem;
   display: flex;
@@ -1678,7 +1782,7 @@ button:focus-visible {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 0.62rem;
+  font-size: 0.75rem;
   line-height: 1.1;
   color: var(--muted);
 }
@@ -1691,7 +1795,7 @@ button:focus-visible {
   position: absolute;
   top: 0.15rem;
   left: 0.25rem;
-  font-size: 0.6rem;
+  font-size: 0.75rem;
   font-weight: 600;
   line-height: 1;
   color: var(--muted);
@@ -1797,7 +1901,7 @@ button:focus-visible {
   border-radius: 999px;
   background: var(--highlight);
   color: #1a1408;
-  font-size: 0.72rem;
+  font-size: 0.75rem;
   font-weight: 700;
   line-height: 1.2rem;
   text-align: center;
@@ -1948,7 +2052,7 @@ button:focus-visible {
   border-radius: 999px;
   background: var(--highlight);
   color: #1a1408;
-  font-size: 0.68rem;
+  font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
 }

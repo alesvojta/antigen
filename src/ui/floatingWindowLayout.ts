@@ -62,13 +62,15 @@ const overlaps = (position: WindowPosition, size: Size, zone: KeepOutZone) =>
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max);
 
 /**
- * The placement of a window at this position (e.g. where a drag ended, moved
- * out of the keep-out zones),
+ * The placement of a window at this position (e.g. where a drag ended),
  * anchored to the area corner nearest the window's centre so it keeps its
- * distance from that corner when the area resizes.
+ * distance from that corner when the area resizes. It ignores the keep-out
+ * zones on purpose: it stores where the user put the window, and
+ * `windowPosition` moves it out of the zones present at the time, so a window
+ * dropped over the Nudge line comes back down once the Nudge is gone.
  */
-export function placementAt(position: WindowPosition, area: Size, size: Size, keepOut: readonly KeepOutZone[] = []): FloatingWindowPlacement {
-  const { left, top } = clampPosition(position, area, size, keepOut);
+export function placementAt(position: WindowPosition, area: Size, size: Size): FloatingWindowPlacement {
+  const { left, top } = clampPosition(position, area, size);
   const right = area.width - size.width - left;
   const bottom = area.height - size.height - top;
   const onLeft = left + size.width / 2 <= area.width / 2;

@@ -18,7 +18,7 @@ const runAt = (wave: number, seconds = 0) => {
 describe('pathogenLegend', () => {
   it('lists the current Wave’s Pathogen Types with a name and a short description', () => {
     expect(pathogenLegend(runAt(3)).map(({ pathogenTypeId, name, description }) => [pathogenTypeId, name, description])).toEqual([
-      ['streptococcus', 'Streptococcus', 'Average speed and health. Bacteria in chains.'],
+      ['streptococcus', 'Streptococcus', 'Average speed and health. Bacteria in chains. Any damage works against it.'],
     ]);
   });
 
@@ -31,7 +31,8 @@ describe('pathogenLegend', () => {
     const [influenza] = pathogenLegend(runAt(6));
     const [candida] = pathogenLegend(runAt(8));
     expect(influenza!.description).toBe('Swarm: fast and weak, comes in groups of 5. Area damage helps.');
-    expect(candida!.description).toBe('Tank: slow with lots of health. Breaks into 3 spores when destroyed.');
+    expect(candida!.description).toBe('Tank: slow with lots of health. Breaks into 3 spores when destroyed. Opsonization helps wear it down.');
+    expect(pathogenLegend(runAt(8))[1]!.description).toBe('Small and fast, little health. Comes in a cluster, so area damage helps.');
   });
 
   it('highlights a type as new during the first seconds of the Wave it first appears in', () => {
@@ -63,9 +64,9 @@ describe('pathogenLegend', () => {
   it('is translated', () => {
     setLanguage('cs');
     expect(pathogenLegend(runAt(8)).map(({ name, description }) => [name, description])).toEqual([
-      ['Candida', 'Tank: pomalá a odolná. Po zničení se rozpadne na 3 spory.'],
-      ['Spora Candidy', 'Malá a rychlá, má málo zdraví.'],
-      ['Streptokok', 'Průměrná rychlost i zdraví. Bakterie v řetízcích.'],
+      ['Candida', 'Tank: pomalá a odolná. Po zničení se rozpadne na 3 spory. Opsonizace ji pomůže udolat.'],
+      ['Spora Candidy', 'Malá a rychlá, má málo zdraví. Přichází ve shluku, pomůže plošné poškození.'],
+      ['Streptokok', 'Průměrná rychlost i zdraví. Bakterie v řetízcích. Zabere na něj jakékoli poškození.'],
     ]);
   });
 });

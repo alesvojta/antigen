@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'preact/hooks';
 import type { GameController } from '../game/controller';
 import { t } from '../i18n';
 import { discoveryNoticeTitle, unreadBadge } from './immunopediaView';
+import { keepFloatingWindowsOut } from './FloatingWindow';
+import { useNoticeTimer } from './useNoticeTimer';
 
-/** How long the notice about new Entries stays (it never pauses the game). */
+/** How long the notice about new Entries stays (it never pauses the game; the time stops while the game is paused). */
 const DISCOVERY_NOTICE_MS = 4000;
 /** After hovering, the notice stays at least this long. */
 const DISCOVERY_NOTICE_MIN_REMAINING_MS = 1000;
@@ -51,32 +52,11 @@ export function ImmunopediaButton({ controller, notice = false }: { controller: 
   );
 }
 
-/** "New Immunopedia Entry: Macrophage" for a few seconds; the timer stops while hovered. */
+/** "New Immunopedia Entry: Macrophage" for a few seconds; the timer stops while hovered and while the game is paused. */
 function DiscoveryNotice({ controller }: { controller: GameController }) {
   const shown = controller.discoveryNotice;
   const id = shown?.id ?? null;
-  const timer = useRef<{ handle: ReturnType<typeof setTimeout> | null; endsAt: number; remaining: number }>({
-    handle: null,
-    endsAt: 0,
-    remaining: 0,
-  });
-  const stop = () => {
-    if (timer.current.handle !== null) clearTimeout(timer.current.handle);
-    timer.current.handle = null;
-  };
-  const start = (ms: number) => {
-    stop();
-    timer.current.endsAt = Date.now() + ms;
-    timer.current.handle = setTimeout(() => {
-      timer.current.handle = null;
-      controller.dismissDiscoveryNotice();
-    }, ms);
-  };
-  useEffect(() => {
-    if (id === null) return;
-    start(DISCOVERY_NOTICE_MS);
-    return stop;
-  }, [id]);
+  const hold = useNoticeTimer(id, DISCOVERY_NOTICE_MS, controller.paused, DISCOVERY_NOTICE_MIN_REMAINING_MS, () => controller.dismissDiscoveryNotice());
 
   return (
     <div class="immunopedia-discovery-area" role="status" aria-live="polite">
@@ -84,14 +64,9 @@ function DiscoveryNotice({ controller }: { controller: GameController }) {
         <button
           type="button"
           class="immunopedia-discovery"
-          onMouseEnter={() => {
-            if (timer.current.handle === null) return;
-            stop();
-            timer.current.remaining = Math.max(timer.current.endsAt - Date.now(), 0);
-          }}
-          onMouseLeave={() => {
-            if (timer.current.handle === null) start(Math.max(timer.current.remaining, DISCOVERY_NOTICE_MIN_REMAINING_MS));
-          }}
+          // Floating windows move out of it while it is shown, like out of the Nudge line (on a narrow battlefield it sits over the Pathogen legend).
+          {...keepFloatingWindowsOut}
+          {...hold}
           onClick={() => {
             const first = shown.entryIds[0];
             controller.dismissDiscoveryNotice();

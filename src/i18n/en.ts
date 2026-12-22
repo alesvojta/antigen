@@ -70,7 +70,7 @@ export const en = {
   pathogenTypes: {
     streptococcus: {
       name: 'Streptococcus',
-      description: 'Average speed and health. Bacteria in chains.',
+      description: 'Average speed and health. Bacteria in chains. Any damage works against it.',
     },
     influenza: {
       name: 'Influenza',
@@ -79,13 +79,13 @@ export const en = {
     candida: {
       name: 'Candida',
       description: {
-        one: 'Tank: slow with lots of health. Breaks into {count} spore when destroyed.',
-        other: 'Tank: slow with lots of health. Breaks into {count} spores when destroyed.',
+        one: 'Tank: slow with lots of health. Breaks into {count} spore when destroyed. Opsonization helps wear it down.',
+        other: 'Tank: slow with lots of health. Breaks into {count} spores when destroyed. Opsonization helps wear it down.',
       },
     },
     candidaSpore: {
       name: 'Candida Spore',
-      description: 'Small and fast, little health.',
+      description: 'Small and fast, little health. Comes in a cluster, so area damage helps.',
     },
     schistosoma: {
       name: 'Schistosoma',
@@ -166,6 +166,9 @@ export const en = {
     unmute: 'Unmute',
     volume: 'Volume',
     volumeValue: 'Volume {percent}%',
+    numberNotation: 'Number notation',
+    notationSuffix: 'Suffixes (K, M, B, T)',
+    notationScientific: 'Scientific notation',
   },
   runUpgrades: {
     title: 'Run Upgrades',
@@ -230,6 +233,8 @@ export const en = {
     milestoneBadgeBonus: 'milestone',
     slotMenu: 'Slot {number} actions',
     closeMenu: 'Close',
+    /** Why a placement option in the Slot menu is unavailable (read by screen readers). */
+    notEnoughAtp: 'Not enough ATP: {missing} more needed',
     cost: '{cost} ATP',
     apoptosis: 'Apoptosis',
     apoptosisConfirm: 'Confirm: +{refund} ATP',
@@ -282,6 +287,8 @@ export const en = {
     differentiation: {
       title: 'Differentiation',
       hint: 'Free, but permanent for this Immune Cell.',
+      /** The small "?" beside a choice that shows its description and stat changes without choosing it. */
+      about: 'Details: {name}',
       available: 'Differentiation available',
       none: '—',
       change: '{label}: {before} → {after}',
@@ -380,10 +387,10 @@ export const en = {
   },
   /** Synergies between Immune Cells (src/data/synergies.ts), short enough for one line. */
   synergies: {
-    m1EngulfOpsonized: 'Opsonized: Engulfs below {percent}% HP',
+    m1EngulfOpsonized: 'Opsonized: Engulfs at ≤{percent}% HP',
     opsonizationAmplifies: 'Boosts all damage, the Lymph Node too',
     slowHoldsInRange: 'Holds Pathogens in a Macrophage’s short range',
-    tissueRepairRegeneration: 'Adds to the Regeneration Run Upgrade',
+    tissueRepairRegeneration: 'Stacks with Regeneration',
     antigenPresentation: 'Boosts the damage of neighbouring Immune Cells',
   },
   runEnd: {

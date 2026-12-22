@@ -1,5 +1,6 @@
 import type { ComponentChildren } from 'preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
+import { useNoticeTimer } from './useNoticeTimer';
 
 /** How long a notice stays on screen. */
 export const NOTICE_DURATION_MS = 3000;
@@ -21,52 +22,32 @@ export interface NoticeContent {
 
 /**
  * Shows the latest notice for `durationMs` after its `id` changes. The time
- * stops while the pointer is over the notice, so its hover hints can be read.
+ * stops while the game is paused (also under the open Immunopedia) and while
+ * the pointer is over the notice, so its hover hints can be read.
  */
-export function Notice({ notice, durationMs = NOTICE_DURATION_MS }: { notice: NoticeContent | null; durationMs?: number }) {
+export function Notice({
+  notice,
+  durationMs = NOTICE_DURATION_MS,
+  paused = false,
+}: {
+  notice: NoticeContent | null;
+  durationMs?: number;
+  paused?: boolean;
+}) {
   const [shownId, setShownId] = useState<unknown>(null);
   const id = notice?.id ?? null;
-  const timer = useRef<{ handle: ReturnType<typeof setTimeout> | null; endsAt: number; remaining: number }>({
-    handle: null,
-    endsAt: 0,
-    remaining: 0,
-  });
-
-  const stop = () => {
-    if (timer.current.handle !== null) clearTimeout(timer.current.handle);
-    timer.current.handle = null;
-  };
-  const start = (shown: unknown, ms: number) => {
-    stop();
-    timer.current.endsAt = Date.now() + ms;
-    timer.current.handle = setTimeout(() => {
-      timer.current.handle = null;
-      setShownId((current: unknown) => (current === shown ? null : current));
-    }, ms);
-  };
-
   useEffect(() => {
-    if (id === null) return;
-    setShownId(id);
-    start(id, durationMs);
-    return stop;
-  }, [id, durationMs]);
-
-  const pause = () => {
-    if (timer.current.handle === null) return;
-    stop();
-    timer.current.remaining = Math.max(timer.current.endsAt - Date.now(), 0);
-  };
-  const resume = () => {
-    if (timer.current.handle !== null || shownId === null) return;
-    start(shownId, Math.max(timer.current.remaining, NOTICE_MIN_REMAINING_MS));
-  };
+    if (id !== null) setShownId(id);
+  }, [id]);
+  const hold = useNoticeTimer(id, durationMs, paused, NOTICE_MIN_REMAINING_MS, (ended) =>
+    setShownId((current: unknown) => (current === ended ? null : current)),
+  );
 
   const visible = notice !== null && shownId === notice.id;
   return (
     <div class="notice-area" role="status" aria-live="polite">
       {visible && (
-        <div class="notice" onMouseEnter={pause} onMouseLeave={resume}>
+        <div class="notice" {...hold}>
           <div class="notice-title">{notice.title}</div>
           {notice.detail && <div class="notice-detail">{notice.detail}</div>}
         </div>

@@ -6,10 +6,16 @@ import { clampPosition, placementAt, windowPosition, type KeepOutZone, type Size
 
 /**
  * Marks a battlefield element floating windows must not cover (the HUD, the
- * Ability Bar, the Nudge line): spread `{...keepFloatingWindowsOut}` on it.
+ * Ability Bar, the Nudge line, the notice about new Immunopedia Entries): spread `{...keepFloatingWindowsOut}` on it.
  */
 export const keepFloatingWindowsOut = { 'data-keep-floating-windows-out': '' } as const;
 const KEEP_OUT_SELECTOR = '[data-keep-floating-windows-out]';
+/**
+ * A floating window's title bar (its drag handle). Pressing it moves the
+ * window and must not count as a click elsewhere for open menus (the Slot
+ * menu stays open).
+ */
+export const FLOATING_WINDOW_TITLE_SELECTOR = '.floating-window-title';
 /** Space left above and below a keep-out element, in CSS pixels (windows only move up or down out of it). */
 const KEEP_OUT_GAP_PX = 6;
 
@@ -122,7 +128,7 @@ export function FloatingWindow({
   const endDrag = (event: PointerEvent) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (dragPosition && measured) {
-      const placement = placementAt(dragPosition, area, size, keepOut);
+      const placement = placementAt(dragPosition, area, size);
       if (placement.corner !== state.corner || placement.offsetX !== state.offsetX || placement.offsetY !== state.offsetY) {
         onStateChange({ ...state, ...placement });
       }

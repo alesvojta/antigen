@@ -1,0 +1,46 @@
+# Přístupnost a nastavení – podrobná rozhodnutí
+
+Minimální velikost písma, zápis čísel, klávesnice v nabídce Slotu a nápovědy bez najetí myší (M5-2). Přehled je v [DESIGN.md](../../DESIGN.md). Paleta ověřená na deuteranopii je zvlášť.
+
+## Minimální velikost písma 12 px
+
+- Žádné písmo v HTML UI nemá spočítanou velikost pod 12 px. Kořen má 16 px, nejmenší velikost ve `styles.css` je proto `0.75rem`. Velikosti v `em` se počítají z rodiče, který je dost velký (hláška, karta Welcome back).
+- Kde se text po zvětšení nevešel, upravila se šířka nebo odsazení, ne písmo. Tlačítka lišty Abilities jsou širší (5,4rem místo 4,4rem), aby se celý vešel „Inflammation“.
+- Pixi text na bojišti (číslo Levelu v buňce aj.) pravidlo zatím nemá, kreslí se jinou cestou.
+- Ověřuje se Playwrightem: v několika stavech (Memory Tree, Run, nabídka Slotu, Immunopedie, otevřená nápověda; CS i EN, 1440×900 i 420×860) se projde celý DOM a hlídá se spočítaná velikost písma.
+
+## Zápis čísel
+
+- Přepínač v hlavičce panelu vedle jazyka: dvě tlačítka s ukázkou téhož čísla, „1,2K“ a „1,2e3“ (s desetinným oddělovačem jazyka). Ukázka říká víc než slovo „suffixy“. Plný název nese `aria-label` a `title`.
+- Volba platí všude, kde se čísla píšou přes `formatNumber`/`formatStat`. Formátovač si ji čte sám (`getNumberNotation()`, stejně jako jazyk), volající se nemění. Explicitní zápis v parametru má přednost.
+- Ukládá se v uložené hře jako `numberNotation`, stejně jako zvuk ([audio.md](audio.md), Ovládání): chybějící nebo nečitelná hodnota znamená výchozí suffixy, verze uložené hry se nemění.
+
+## Klávesnice do nedostupného typu ve Slotu
+
+- Typ imunitní buňky, na který nestačí ATP, má v nabídce Slotu `aria-disabled="true"` místo `disabled`. Dá se na něj dostat tabulátorem, klik ani Enter nic neudělají. Vypadá stejně jako vypnuté tlačítko.
+- Důvod čte čtečka jako popis (`aria-describedby`): „Nedostatek ATP: chybí 13“. Cenu má tlačítko už v názvu.
+- Fokus na nedostupném typu ukáže náhled jeho dosahu, stejně jako najetí myší.
+
+## Nápovědy bez najetí myší
+
+- `title` nefunguje na dotyk ani z klávesnice. Kde nese informaci, která jinde vidět není, nahradila ho sdílená komponenta `Hint`: zaměřitelný cíl a malý popisek pod ním (nebo nad ním, když se dolů nevejde), vždy uvnitř okna.
+- Otevře se najetím myší, fokusem z klávesnice a ťuknutím či kliknutím. Ťuknutí přepíná, klik na nápovědu otevřenou najetím ji připíchne. Zavře ji Escape (nabídka Slotu kolem zůstane otevřená), ťuknutí jinam nebo odchod fokusu. Text dostane čtečka jako popis cíle.
+- Cíl nápovědy nesmí ležet uvnitř jiného tlačítka. Kde je kolem tlačítko, nápověda stojí vedle něj.
+- Nápovědou se staly:
+  - nadpis Rezistence (vysvětlení Mutation),
+  - ukazatele Resistance (který Damage Type ikona znamená a o kolik se změnila),
+  - štítek prezentace antigenu v nabídce Slotu,
+  - ▲ růstu Resistance v okně Poškození,
+  - nové „?“ v rohu každé volby Differentiation: popis typu a vše, co dřív bylo v `title` ikon statistik a synergií. Ťuknutí na samotnou volbu ji rovnou vybere, proto podrobnosti potřebují vlastní cíl.
+- Beze změny zůstaly `title`, které jen opakují viditelný text nebo `aria-label` (tlačítka ovládání, zavření, Abilities, okna), a tyto případy:
+  - Řádek v přehledu imunitních buněk: ťuknutí otevře nabídku Slotu, která ukazuje Lokalitu s bonusem i volbu Differentiation. Čtečka má obojí v názvu řádku.
+  - Položky hlášky Mutation: hláška zmizí sama a čtečka má popisky.
+  - Tlačítko Apoptosis: potvrzovací krok ukazuje vrácené ATP.
+  - Neobjevená hesla Immunopedie: „???“ mluví samo za sebe.
+
+## Paleta a barvoslepost (M5-2)
+
+- Ověřeno simulací (Machado 2009, deuteranopie, protanopie, tritanopie) a CIEDE2000 na 70 dvojicích barev, které nesou význam. Damage Types používají barvy Okabe-Ito a každý má vlastní tvar ikony.
+- Jediná dvojice rozlišená jen barvou byla Fever (okraj bojiště) a Inflammation (záře kolem Lymph Node), při deuteranopii ΔE 5. **Rozhodnutí:** Fever je jantarová (`palette.fever` `#f9b04e`, tlačítko `--fever` `#f5a04e`), ΔE při deuteranopii 11.
+- Ikona Neutral je světlejší (`#c3ced9`), aby se při deuteranopii víc lišila od Chemical.
+- Ostatní blízké dvojice (Macrophage a M1, rodina B Cell, Macrophage a Dendritic Cell) odliší tvar. Barvy zůstávají.

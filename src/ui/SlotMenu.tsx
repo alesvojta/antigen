@@ -1,3 +1,4 @@
+import { Fragment } from 'preact';
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks';
 import type { ImmuneCellTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
@@ -6,10 +7,12 @@ import { battlefieldToScreen, SLOT_HIT_RADIUS, type BattlefieldTransform } from 
 import { antigenPresentationBonus, immuneCellKind, isSupportKind } from '../sim';
 import { milestoneProgressText, presentationBadge } from './immuneCellView';
 import { DifferentiationChoice } from './DifferentiationChoice';
+import { FLOATING_WINDOW_TITLE_SELECTOR } from './FloatingWindow';
+import { Hint } from './Hint';
 import { ApoptosisButton } from './ApoptosisButton';
 import { LevelUpButton } from './LevelUpButton';
 import { slotMenuPlacement, type SlotMenuPlacement } from './slotMenuLayout';
-import { placementOption, slotMenuStats, slotSiteHeading, type SlotMenuStat } from './slotSiteView';
+import { placementOption, placementUnavailableReason, slotMenuStats, slotSiteHeading, type SlotMenuStat } from './slotSiteView';
 import { slotSiteBonus } from '../sim';
 
 /** Gap between a Slot's hit circle and its menu, in CSS pixels. */
@@ -89,6 +92,8 @@ export function SlotMenu({
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Node | null;
       if (target && (menu.current?.contains(target) || canvasHost.current?.contains(target))) return;
+      // Dragging a floating window (or collapsing it) is no click elsewhere.
+      if (target instanceof Element && target.closest(FLOATING_WINDOW_TITLE_SELECTOR)) return;
       controller.closeSlotMenu();
     };
     window.addEventListener('keydown', onKeyDown);
@@ -154,24 +159,35 @@ export function SlotMenu({
         run.unlockedImmuneCellTypes.map((immuneCellTypeId) => {
           const cost = config.immuneCellTypes[immuneCellTypeId].placementCost;
           const option = placementOption(config, immuneCellTypeId, slot.slotSite);
+          // Unaffordable options stay focusable (aria-disabled, not disabled), so keyboard users reach them and hear why.
+          const unavailable = placementUnavailableReason(cost, run.atp);
+          const reasonId = `slot-option-reason-${immuneCellTypeId}`;
           return (
-            <button
-              key={immuneCellTypeId}
-              type="button"
-              class="slot-action slot-option"
-              disabled={run.atp < cost}
-              onPointerEnter={() => controller.previewImmuneCellType(immuneCellTypeId)}
-              onPointerLeave={() => endPreview(immuneCellTypeId)}
-              onFocus={() => controller.previewImmuneCellType(immuneCellTypeId)}
-              onBlur={() => endPreview(immuneCellTypeId)}
-              onClick={() => {
-                if (controller.placeImmuneCell(slot.index, immuneCellTypeId).ok) controller.closeSlotMenu();
-              }}
-            >
-              <span>{t(`immuneCells.names.${immuneCellTypeId}`)}</span>
-              <span class="slot-cost">{t('immuneCells.cost', { cost: formatNumber(cost, language) })}</span>
-              <SlotMenuStatLine stats={option.stats} note={option.stats.some((item) => item.boosted) ? null : option.bonus} />
-            </button>
+            <Fragment key={immuneCellTypeId}>
+              <button
+                type="button"
+                class="slot-action slot-option"
+                aria-disabled={unavailable ? 'true' : undefined}
+                aria-describedby={unavailable ? reasonId : undefined}
+                onPointerEnter={() => controller.previewImmuneCellType(immuneCellTypeId)}
+                onPointerLeave={() => endPreview(immuneCellTypeId)}
+                onFocus={() => controller.previewImmuneCellType(immuneCellTypeId)}
+                onBlur={() => endPreview(immuneCellTypeId)}
+                onClick={() => {
+                  if (unavailable) return;
+                  if (controller.placeImmuneCell(slot.index, immuneCellTypeId).ok) controller.closeSlotMenu();
+                }}
+              >
+                <span>{t(`immuneCells.names.${immuneCellTypeId}`)}</span>
+                <span class="slot-cost">{t('immuneCells.cost', { cost: formatNumber(cost, language) })}</span>
+                <SlotMenuStatLine stats={option.stats} note={option.stats.some((item) => item.boosted) ? null : option.bonus} />
+              </button>
+              {unavailable && (
+                <span id={reasonId} class="visually-hidden">
+                  {unavailable}
+                </span>
+              )}
+            </Fragment>
           );
         })}
 
@@ -181,9 +197,9 @@ export function SlotMenu({
           <p class="milestone-progress">
             {milestoneProgressText(run.config, immuneCell.level, immuneCellKind(immuneCell))}
             {badge && (
-              <span class="presentation-badge" title={badge.hint}>
-                {badge.label}
-              </span>
+              <Hint class="hint-block" text={badge.hint}>
+                <span class="presentation-badge">{badge.label}</span>
+              </Hint>
             )}
           </p>
           <LevelUpButton controller={controller} immuneCell={immuneCell} disabled={false} />

@@ -32,7 +32,7 @@ Podrobnosti o výpočtu Resistance, Mutation, jejích ukazatelích, přehledu po
     - V rozbaleném stavu je pod nimi přehled poškození. V jeho hlavičce je celkové poškození a počet zničených Pathogenů.
     - Výchozí stav je sbalený. Dokud Mutation neběží, ukazatele chybí. Sekce je i tak vidět a po rozbalení ukáže přehled poškození, takže slouží i Runům bez Mutation.
   - Řádky jsou po Immune Cell Types s počtem kusů („Neutrophil ×2“) plus jeden řádek pro Lymph Node. Řádek má ikonu a barvu Damage Type, pruh podílu, hodnotu a procento. Řadí se sestupně.
-  - Přepínač „Run / Minulá vlna“. „Minulá vlna“ ukazuje stejná data, ze kterých počítá Mutation, a značkou ▲ označí Damage Types s podílem nad prahem růstu Resistance. Hráč tak vidí, proč Resistance roste.
+  - Přepínač „Run / Minulá vlna“. „Minulá vlna“ ukazuje stejná data, ze kterých počítá Mutation, a značkou ▲ označí Damage Types s podílem nad prahem růstu Resistance (ne ty, jejichž Resistance už je na stropu `maxResistance`). Hráč tak vidí, proč Resistance roste.
   - Počítá se skutečně ubrané HP (bez overkillu, Engulf zbývajícím HP), stejně jako u Mutation. Poškození Immune Cells zaniklých přes Apoptosis v součtu za Run zůstává.
 
 ## Plovoucí okna (M2c-1)

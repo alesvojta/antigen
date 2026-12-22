@@ -39,7 +39,7 @@ describe('SaveStore', () => {
   it('starts fresh when nothing is saved', () => {
     const store = new SaveStore(memoryStorage());
     expect(store.load()).toEqual({ status: 'empty' });
-    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
+    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, numberNotation: 'suffix', lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
   });
 
   it('round-trips Memory, Adaptation levels, Best Wave, Runs completed, bosses defeated and language through storage', () => {
@@ -48,7 +48,7 @@ describe('SaveStore', () => {
 
     const reloaded = new SaveStore(storage);
     expect(reloaded.load()).toEqual({ status: 'loaded' });
-    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
+    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, numberNotation: 'suffix', lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
   });
 
   it('writes JSON with a version number', () => {
@@ -63,7 +63,7 @@ describe('SaveStore', () => {
     store.update({ language: 'cs' });
     store.update({ progress: someProgress });
     store.load();
-    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
+    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, numberNotation: 'suffix', lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
   });
 
   it('starts with Run Upgrades expanded and Immune Cells collapsed', () => {
@@ -173,6 +173,29 @@ describe('SaveStore', () => {
     const partial = new SaveStore(memoryStorage({ [SAVE_KEY]: withAudio({ muted: true }) }));
     partial.load();
     expect(partial.data.audio).toEqual({ muted: true, volume: 0.5 });
+  });
+
+  it('starts with suffix number notation', () => {
+    expect(new SaveStore(memoryStorage()).data.numberNotation).toBe('suffix');
+  });
+
+  it('round-trips the number notation', () => {
+    const storage = memoryStorage();
+    new SaveStore(storage).update({ numberNotation: 'scientific' });
+
+    const reloaded = new SaveStore(storage);
+    expect(reloaded.load()).toEqual({ status: 'loaded' });
+    expect(reloaded.data.numberNotation).toBe('scientific');
+  });
+
+  it('falls back to suffix notation when the saved notation is missing or unreadable, keeping progress', () => {
+    const withNotation = (numberNotation: unknown) =>
+      JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, numberNotation });
+    for (const numberNotation of [undefined, 'engineering', 1, null, ['scientific']]) {
+      const store = new SaveStore(memoryStorage({ [SAVE_KEY]: withNotation(numberNotation) }));
+      expect(store.load()).toEqual({ status: 'loaded' });
+      expect(store.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, numberNotation: 'suffix' });
+    }
   });
 
   it('round-trips which panel sections are collapsed', () => {
@@ -319,7 +342,7 @@ describe('SaveStore', () => {
       const storage = memoryStorage({ [SAVE_KEY]: raw });
       const store = new SaveStore(storage);
       expect(store.load()).toEqual({ status: 'corrupt' });
-      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
+      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio, numberNotation: 'suffix', lastSeenAt: null, immunopedia: noEntries, nudgesDone: [] });
       expect(storage.entries.get(BACKUP_KEY)).toBe(raw);
       expect(storage.entries.get(SAVE_KEY)).toBe(raw);
 
@@ -436,6 +459,7 @@ describe('SaveStore', () => {
         collapsedPanelSections: { runUpgrades: true, immuneCells: false },
         floatingWindows: defaultWindows,
         audio: defaultAudio,
+        numberNotation: 'suffix',
         lastSeenAt: null,
         immunopedia: expect.anything(),
         nudgesDone: [],
@@ -530,7 +554,7 @@ describe('SaveStore', () => {
 describe('save export and import', () => {
   it('round-trips the whole save through an export string', () => {
     const store = new SaveStore(memoryStorage());
-    store.update({ progress: someProgress, language: 'cs', audio: { muted: true, volume: 0.2 }, lastSeenAt: 1000, nudgesDone: ['placeImmuneCell'] });
+    store.update({ progress: someProgress, language: 'cs', audio: { muted: true, volume: 0.2 }, numberNotation: 'scientific', lastSeenAt: 1000, nudgesDone: ['placeImmuneCell'] });
 
     expect(parseImport(store.exportSave())).toEqual({ ok: true, data: store.data });
   });

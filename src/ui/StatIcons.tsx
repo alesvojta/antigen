@@ -1,5 +1,5 @@
 import type { JSX } from 'preact';
-import type { DifferentiationStat, StatChange, SynergyLine } from './differentiationView';
+import { synergyHint, type DifferentiationStat, type StatChange, type SynergyLine } from './differentiationView';
 import { DamageTypeIcon } from './ResistanceIndicators';
 
 /**
@@ -137,9 +137,9 @@ export function StatChangeItem({ change }: { change: StatChange }) {
 }
 
 /** A synergy line: link icon, the partner's icons and a short text. */
-export function SynergyLineItem({ line, label }: { line: SynergyLine; label: string }) {
+export function SynergyLineItem({ line }: { line: SynergyLine }) {
   return (
-    <span class="synergy" title={`${label}: ${line.text}\n${line.hint}`}>
+    <span class="synergy" title={synergyHint(line)}>
       <SynergyIcon />
       <span class="synergy-partners">
         {line.partnerIcons.map((damageType) => (

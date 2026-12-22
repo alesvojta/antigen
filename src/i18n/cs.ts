@@ -68,7 +68,7 @@ export const cs: Dictionary = {
   pathogenTypes: {
     streptococcus: {
       name: 'Streptokok',
-      description: 'Průměrná rychlost i zdraví. Bakterie v řetízcích.',
+      description: 'Průměrná rychlost i zdraví. Bakterie v řetízcích. Zabere na něj jakékoli poškození.',
     },
     influenza: {
       name: 'Chřipka',
@@ -77,15 +77,15 @@ export const cs: Dictionary = {
     candida: {
       name: 'Candida',
       description: {
-        one: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} sporu.',
-        few: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spory.',
-        many: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spory.',
-        other: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spor.',
+        one: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} sporu. Opsonizace ji pomůže udolat.',
+        few: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spory. Opsonizace ji pomůže udolat.',
+        many: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spory. Opsonizace ji pomůže udolat.',
+        other: 'Tank: pomalá a odolná. Po zničení se rozpadne na {count} spor. Opsonizace ji pomůže udolat.',
       },
     },
     candidaSpore: {
       name: 'Spora Candidy',
-      description: 'Malá a rychlá, má málo zdraví.',
+      description: 'Malá a rychlá, má málo zdraví. Přichází ve shluku, pomůže plošné poškození.',
     },
     schistosoma: {
       name: 'Schistosoma',
@@ -165,6 +165,9 @@ export const cs: Dictionary = {
     unmute: 'Zapnout zvuk',
     volume: 'Hlasitost',
     volumeValue: 'Hlasitost {percent} %',
+    numberNotation: 'Zápis čísel',
+    notationSuffix: 'Přípony (K, M, B, T)',
+    notationScientific: 'Vědecký zápis',
   },
   runUpgrades: {
     title: 'Vylepšení',
@@ -225,6 +228,7 @@ export const cs: Dictionary = {
     milestoneBadgeBonus: 'milník',
     slotMenu: 'Akce pro pozici {number}',
     closeMenu: 'Zavřít',
+    notEnoughAtp: 'Nedostatek ATP: chybí {missing}',
     cost: '{cost} ATP',
     apoptosis: 'Apoptóza',
     apoptosisConfirm: 'Potvrdit: +{refund} ATP',
@@ -279,6 +283,7 @@ export const cs: Dictionary = {
     differentiation: {
       title: 'Diferenciace',
       hint: 'Zdarma, ale pro tuto imunitní buňku natrvalo.',
+      about: 'Podrobnosti: {name}',
       available: 'Lze diferencovat',
       none: '—',
       change: '{label}: {before} → {after}',

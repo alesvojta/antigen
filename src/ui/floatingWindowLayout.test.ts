@@ -67,7 +67,14 @@ describe('keep-out zones', () => {
 
   it('keeps a dragged window out of the zones, so it cannot be dropped under the Ability Bar', () => {
     expect(clampPosition({ left: 20, top: 400 }, narrow, damageWindow, [abilityBar])).toEqual({ left: 20, top: 268 });
-    expect(placementAt({ left: 20, top: 400 }, narrow, damageWindow, [abilityBar])).toEqual({ corner: 'bottomLeft', offsetX: 20, offsetY: 72 });
+  });
+
+  it('stores where a window was dropped over a zone, so it comes back down once the zone is gone', () => {
+    const placement = placementAt({ left: 20, top: 300 }, narrow, damageWindow);
+    expect(placement).toEqual({ corner: 'bottomLeft', offsetX: 20, offsetY: 40 });
+    expect(windowPosition(placement, narrow, damageWindow, [abilityBar, nudgeLine])).toEqual({ left: 20, top: 225 });
+    expect(windowPosition(placement, narrow, damageWindow, [abilityBar])).toEqual({ left: 20, top: 268 });
+    expect(windowPosition(placement, narrow, damageWindow, [])).toEqual({ left: 20, top: 300 });
   });
 
   it('keeps the title bar in view when the window does not fit between the zones', () => {

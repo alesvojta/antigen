@@ -1,6 +1,7 @@
 import type { JSX } from 'preact';
 import { t } from '../i18n';
 import type { DamageType, Run } from '../sim';
+import { Hint } from './Hint';
 import { resistanceHint, resistanceIndicators, type MutationNoticeText } from './resistanceView';
 
 /**
@@ -28,7 +29,7 @@ export function DamageTypeIcon({ damageType }: { damageType: DamageType }) {
 
 /**
  * The side panel's "Resistance" block (not collapsible): the Resistance
- * indicators under a heading whose hover hint explains Mutation; nothing while
+ * indicators under a heading whose hint (hover, focus or tap) explains Mutation; nothing while
  * Mutation is off in this Run.
  */
 export function ResistanceSection({ run }: { run: Run }) {
@@ -37,21 +38,24 @@ export function ResistanceSection({ run }: { run: Run }) {
   return (
     <section class="resistance-section">
       <h2>
-        <span class="has-hint" title={resistanceHint(run.config)}>
+        <Hint class="hint-text" text={resistanceHint(run.config)}>
           {t('resistance.title')}
-        </span>
+        </Hint>
       </h2>
       <ul class="resistance-indicators">
         {indicators.map(({ damageType, value, trend, change, label }) => (
-          <li key={damageType} class="resistance-indicator" title={label} aria-label={label}>
-            <DamageTypeIcon damageType={damageType} />
-            <span class="resistance-value" aria-hidden="true">
-              {value}
-            </span>
-            {/* The trend line is always there, so the panel does not jump when the first arrow appears. */}
-            <span class={`resistance-trend${trend ? ` resistance-trend-${trend}` : ''}`} aria-hidden="true">
-              {trend ? `${trend === 'up' ? '▲' : '▼'}\u2009${change.replace(/^[+−]/, '')}` : '\u00a0'}
-            </span>
+          <li key={damageType}>
+            {/* The icon alone does not name the Damage Type: the hint does, on hover, focus or tap. */}
+            <Hint targetClass="resistance-indicator" text={label} label={label}>
+              <DamageTypeIcon damageType={damageType} />
+              <span class="resistance-value" aria-hidden="true">
+                {value}
+              </span>
+              {/* The trend line is always there, so the panel does not jump when the first arrow appears. */}
+              <span class={`resistance-trend${trend ? ` resistance-trend-${trend}` : ''}`} aria-hidden="true">
+                {trend ? `${trend === 'up' ? '▲' : '▼'}\u2009${change.replace(/^[+−]/, '')}` : '\u00a0'}
+              </span>
+            </Hint>
           </li>
         ))}
       </ul>

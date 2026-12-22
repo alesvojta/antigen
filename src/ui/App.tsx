@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { GameController, GameSpeed } from '../game/controller';
-import { formatNumber, getLanguage, setLanguage, t, type Language } from '../i18n';
+import { formatNumber, getLanguage, getNumberNotation, setLanguage, setNumberNotation, t, type Language, type NumberNotation, type TranslationKey } from '../i18n';
 import {
   defaultAudioSettings,
   defaultCollapsedPanelSections,
@@ -39,6 +39,12 @@ const speeds: readonly GameSpeed[] = [1, 2];
 /** The Boss Wave notice carries the boss's traits and the Wave's Mutation, so it stays longer. */
 const BOSS_WAVE_NOTICE_DURATION_MS = 5000;
 const languages: readonly Language[] = ['en', 'cs'];
+const numberNotations = [
+  { notation: 'suffix', labelKey: 'controls.notationSuffix' },
+  { notation: 'scientific', labelKey: 'controls.notationScientific' },
+] as const satisfies readonly { notation: NumberNotation; labelKey: TranslationKey }[];
+/** Shown on the notation buttons: "1.2K" / "1.2e3". */
+const NOTATION_SAMPLE = 1200;
 
 /** `run`: playing (or the Run End summary); `memoryTree`: between Runs, spending Memory. */
 export type Screen = 'run' | 'memoryTree';
@@ -60,6 +66,8 @@ export interface AppProps {
   readonly initialAudio?: AudioSettings;
   /** Called after the player changes the volume or mute (to apply and save it). */
   readonly onAudioChange?: (settings: AudioSettings) => void;
+  /** Called after the player switches the number notation (to save it). */
+  readonly onNumberNotationChange?: (notation: NumberNotation) => void;
   /** Save export and import on the Memory Tree screen. */
   readonly saveBackup?: SaveBackup;
 }
@@ -74,6 +82,7 @@ export function App({
   onFloatingWindowsChange,
   initialAudio = defaultAudioSettings,
   onAudioChange,
+  onNumberNotationChange,
   saveBackup,
 }: AppProps) {
   useGameUpdates(controller);
@@ -82,6 +91,7 @@ export function App({
   const [collapsedSections, setCollapsedSections] = useState(initialCollapsedPanelSections);
   const [floatingWindows, setFloatingWindows] = useState(initialFloatingWindows);
   const [audio, setAudio] = useState(initialAudio);
+  const [numberNotation, setNumberNotationState] = useState(getNumberNotation());
   useKeyboardShortcuts(controller, screen === 'run');
   useImmunopediaShortcuts(controller);
 
@@ -93,6 +103,12 @@ export function App({
     setLanguage(next);
     setLanguageState(next);
     onLanguageChange?.(next);
+  };
+
+  const changeNumberNotation = (next: NumberNotation) => {
+    setNumberNotation(next);
+    setNumberNotationState(next);
+    onNumberNotationChange?.(next);
   };
 
   const setSectionCollapsed = (id: PanelSectionId) => (collapsed: boolean) => {
@@ -153,7 +169,11 @@ export function App({
         {screen === 'run' && !run.runEnd && (
           <div class="battlefield-top">
             <BattlefieldHud run={run} paused={controller.paused && !controller.immunopediaOpen} />
-            <Notice notice={notice} durationMs={latestNotice?.kind === 'bossWave' ? BOSS_WAVE_NOTICE_DURATION_MS : NOTICE_DURATION_MS} />
+            <Notice
+              notice={notice}
+              durationMs={latestNotice?.kind === 'bossWave' ? BOSS_WAVE_NOTICE_DURATION_MS : NOTICE_DURATION_MS}
+              paused={controller.paused}
+            />
           </div>
         )}
         {screen === 'run' && <RunEndOverlay controller={controller} onContinue={openMemoryTree} />}
@@ -178,6 +198,21 @@ export function App({
                   onClick={() => changeLanguage(code)}
                 >
                   {code.toUpperCase()}
+                </button>
+              ))}
+            </div>
+            {/* Sample 1200 in each notation, with the language's decimal separator (docs/design/accessibility.md). */}
+            <div class="toggle-group notation-toggle" role="group" aria-label={t('controls.numberNotation')}>
+              {numberNotations.map(({ notation, labelKey }) => (
+                <button
+                  key={notation}
+                  type="button"
+                  aria-pressed={numberNotation === notation}
+                  aria-label={t(labelKey)}
+                  title={t(labelKey)}
+                  onClick={() => changeNumberNotation(notation)}
+                >
+                  {formatNumber(NOTATION_SAMPLE, language, notation)}
                 </button>
               ))}
             </div>

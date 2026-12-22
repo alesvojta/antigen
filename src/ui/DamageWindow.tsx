@@ -3,6 +3,7 @@ import { t } from '../i18n';
 import type { Run } from '../sim';
 import type { FloatingWindowState } from '../save';
 import { damageOverview, type DamagePeriod } from './damageView';
+import { Hint } from './Hint';
 import { FloatingWindow } from './FloatingWindow';
 import { DamageTypeIcon } from './ResistanceIndicators';
 
@@ -67,9 +68,9 @@ function DamageOverviewPanel({
                 <span class="damage-row-name">
                   {row.name}
                   {row.growth && (
-                    <span class="damage-growth" title={row.growth} aria-label={row.growth}>
+                    <Hint class="damage-growth" text={row.growth} label={row.growth}>
                       ▲
-                    </span>
+                    </Hint>
                   )}
                 </span>
                 <span class="damage-row-value">{row.value}</span>

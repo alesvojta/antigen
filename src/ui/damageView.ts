@@ -28,7 +28,8 @@ export interface DamageOverviewRow {
   readonly share: number;
   /**
    * In the last Wave with Mutation on: why this Damage Type's Resistance grows
-   * at the Mutation (its share of the non-Neutral damage), else null.
+   * at the Mutation (its share of the non-Neutral damage), else null (also
+   * when the Resistance is already at its cap, `mutation.maxResistance`).
    */
   readonly growth: string | null;
 }
@@ -45,7 +46,7 @@ export interface DamageOverview {
 }
 
 /** What the overview reads from a Run: only the kinds of the placed Immune Cells matter from the Slots. */
-export type DamageOverviewInput = Pick<Run, 'config' | 'mutationEnabled' | 'damageThisRun' | 'damageLastWave'> & {
+export type DamageOverviewInput = Pick<Run, 'config' | 'mutationEnabled' | 'resistance' | 'damageThisRun' | 'damageLastWave'> & {
   readonly slots: readonly {
     readonly immuneCell: {
       readonly immuneCellTypeId: ImmuneCellTypeId;
@@ -91,7 +92,10 @@ export function damageOverview(run: DamageOverviewInput, period: DamagePeriod): 
       const name = count > 0 ? t('damage.immuneCellCount', { name: typeName, count }) : typeName;
       const resistedShare = shares && damageType !== 'neutral' ? shares[damageType] : null;
       const growth =
-        resistedShare !== null && resistanceGrows(run.config, resistedShare)
+        resistedShare !== null &&
+        damageType !== 'neutral' &&
+        resistanceGrows(run.config, resistedShare) &&
+        run.resistance[damageType] < run.config.mutation.maxResistance
           ? t('damage.growth', { share: percent(resistedShare), threshold })
           : null;
       return { source, damageType, name, value: formatNumber(Math.round(damage), language), percent: percent(share), share, growth };

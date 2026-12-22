@@ -4,6 +4,7 @@ import { t } from '../i18n';
 import type { ImmuneCell } from '../sim';
 import { DIFFERENTIATION_ARMING_MS, differentiationArmed } from './differentiationArming';
 import { differentiationChoices, synergyContext, type DifferentiationChoice as DifferentiationChoiceView } from './differentiationView';
+import { Hint } from './Hint';
 import { StatChangeItem, SynergyLineItem } from './StatIcons';
 
 /**
@@ -11,7 +12,8 @@ import { StatChangeItem, SynergyLineItem } from './StatIcons';
  * choice is open (optional, from the Differentiation Level on): a heading and one button per Differentiated Type with its
  * name, a short role, a row of icons for every stat that changes against now,
  * and its synergies. One click commits; the hover text describes the type and
- * says the choice is free but permanent. Hovering or focusing a type that
+ * says the choice is free but permanent, and the "?" beside it shows that and
+ * every stat and synergy detail on tap or keyboard focus. Hovering or focusing a type that
  * changes the range previews the new range on the battlefield. Lives in the
  * Slot menu on the battlefield.
  */
@@ -73,7 +75,6 @@ function ChoiceButtons({
     const timer = setTimeout(() => setArmed(true), DIFFERENTIATION_ARMING_MS);
     return () => clearTimeout(timer);
   }, []);
-  const synergyLabel = t('immuneCells.synergy');
   const endPreview = () => controller.previewDifferentiation(null);
   return (
     <div
@@ -85,34 +86,39 @@ function ChoiceButtons({
         <span class="differentiation-marker" aria-hidden="true" />
         {t('immuneCells.differentiation.title')}
       </p>
+      {/* The "?" beside each choice shows what its hover texts say, for touch and keyboard, without choosing it. */}
       {choices.map((choice) => (
-        <button
-          key={choice.differentiatedTypeId}
-          type="button"
-          class="differentiation-choice"
-          disabled={disabled}
-          aria-disabled={armed ? undefined : 'true'}
-          title={choice.description}
-          onPointerEnter={() => controller.previewDifferentiation(slotIndex, choice.differentiatedTypeId)}
-          onPointerLeave={endPreview}
-          onFocus={() => controller.previewDifferentiation(slotIndex, choice.differentiatedTypeId)}
-          onBlur={endPreview}
-          onClick={() => {
-            if (!differentiationArmed(shownAt.current, performance.now())) return;
-            controller.differentiate(slotIndex, choice.differentiatedTypeId);
-          }}
-        >
-          <span class="differentiation-name">{choice.name}</span>
-          <span class="differentiation-role">{choice.role}</span>
-          <span class="stat-changes" role="list">
-            {choice.changes.map((change) => (
-              <StatChangeItem key={change.stat} change={change} />
+        <div key={choice.differentiatedTypeId} class="differentiation-option">
+          <button
+            type="button"
+            class="differentiation-choice"
+            disabled={disabled}
+            aria-disabled={armed ? undefined : 'true'}
+            title={choice.description}
+            onPointerEnter={() => controller.previewDifferentiation(slotIndex, choice.differentiatedTypeId)}
+            onPointerLeave={endPreview}
+            onFocus={() => controller.previewDifferentiation(slotIndex, choice.differentiatedTypeId)}
+            onBlur={endPreview}
+            onClick={() => {
+              if (!differentiationArmed(shownAt.current, performance.now())) return;
+              controller.differentiate(slotIndex, choice.differentiatedTypeId);
+            }}
+          >
+            <span class="differentiation-name">{choice.name}</span>
+            <span class="differentiation-role">{choice.role}</span>
+            <span class="stat-changes" role="list">
+              {choice.changes.map((change) => (
+                <StatChangeItem key={change.stat} change={change} />
+              ))}
+            </span>
+            {choice.synergies.map((line) => (
+              <SynergyLineItem key={line.id} line={line} />
             ))}
-          </span>
-          {choice.synergies.map((line) => (
-            <SynergyLineItem key={line.id} line={line} label={synergyLabel} />
-          ))}
-        </button>
+          </button>
+          <Hint class="differentiation-details" text={choice.details} label={t('immuneCells.differentiation.about', { name: choice.name })}>
+            <span aria-hidden="true">?</span>
+          </Hint>
+        </div>
       ))}
     </div>
   );

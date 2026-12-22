@@ -3,7 +3,7 @@ import { config } from './data/config';
 import { AudioEngine, attachAudio, unlockAudioOnGesture } from './audio';
 import { GameController } from './game/controller';
 import { startOfflineClock } from './game/offlineClock';
-import { setLanguage } from './i18n';
+import { setLanguage, setNumberNotation } from './i18n';
 import { SaveStore, browserStorage, parseImport } from './save';
 import { App } from './ui/App';
 import './ui/styles.css';
@@ -16,6 +16,7 @@ const { status } = save.load();
 if (status === 'corrupt') console.warn('Antigen: the save could not be read; starting fresh (backup kept in localStorage).');
 if (status === 'unavailable') console.warn('Antigen: localStorage is unavailable; progress will not be saved.');
 if (save.data.language) setLanguage(save.data.language);
+setNumberNotation(save.data.numberNotation);
 
 const controller = new GameController({
   config,
@@ -55,6 +56,7 @@ render(
       audio.setSettings(settings);
       save.update({ audio: settings });
     }}
+    onNumberNotationChange={(numberNotation) => save.update({ numberNotation })}
     saveBackup={{
       exportSave: () => save.exportSave(),
       parseImport: (text) => parseImport(text),

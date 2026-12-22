@@ -1,5 +1,5 @@
 import type { GameConfig, ImmuneCellTypeId, SlotSiteId } from '../data/config';
-import { formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
+import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import { isSupportKind, type ImmuneCellKindId } from '../sim';
 import { immuneCellStatsInSlot, slotSiteBonus, type ImmuneCellStats, type SlotSiteBonus } from '../sim';
 
@@ -116,4 +116,14 @@ export function placementOption(config: GameConfig, immuneCellTypeId: ImmuneCell
     stats: slotMenuStats(immuneCellTypeId, immuneCellStatsInSlot(config, immuneCellTypeId, 1, slotSite), bonus),
     bonus: slotSiteBonusText(bonus),
   };
+}
+
+/**
+ * Why an Immune Cell Type costing `cost` cannot be placed with `atp`, e.g.
+ * "Not enough ATP: 13 more needed"; null when it can. The Slot menu gives it to
+ * the focusable, unavailable option as its description.
+ */
+export function placementUnavailableReason(cost: number, atp: number): string | null {
+  if (atp >= cost) return null;
+  return t('immuneCells.notEnoughAtp', { missing: formatNumber(Math.ceil(cost - atp), getLanguage()) });
 }

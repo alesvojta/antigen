@@ -2,6 +2,18 @@ import type { Language } from './types';
 
 export type NumberNotation = 'suffix' | 'scientific';
 
+let currentNotation: NumberNotation = 'suffix';
+
+/** The notation picked by the player (docs/design/accessibility.md); suffixes until set. */
+export function getNumberNotation(): NumberNotation {
+  return currentNotation;
+}
+
+/** Use `notation` wherever numbers are formatted without an explicit one. */
+export function setNumberNotation(notation: NumberNotation): void {
+  currentNotation = notation;
+}
+
 const SUFFIXES = ['', 'K', 'M', 'B', 'T'] as const;
 const SIGNIFICANT_DIGITS = 3;
 
@@ -9,11 +21,12 @@ const SIGNIFICANT_DIGITS = 3;
  * Format a game number. `suffix` notation: plain below 1000, then K/M/B/T with
  * 3 significant digits, scientific beyond T. Only the decimal separator is
  * localised; suffixes and exponent marker are the same in every language.
+ * Without an explicit `notation`, the player's choice (`getNumberNotation`) applies.
  */
 export function formatNumber(
   value: number,
   language: Language,
-  notation: NumberNotation = 'suffix',
+  notation: NumberNotation = getNumberNotation(),
 ): string {
   if (!Number.isFinite(value)) return new Intl.NumberFormat(language).format(value);
   const abs = Math.abs(value);
