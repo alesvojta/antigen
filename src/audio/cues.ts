@@ -40,6 +40,9 @@ export interface AudioSnapshot {
   readonly immuneCells: readonly (AudioImmuneCell | null)[];
   /** Per Run Upgrade, in a fixed order. */
   readonly runUpgradeLevels: readonly number[];
+  /** For the ambient loop's intensity (docs/design/audio.md: M5-4). */
+  readonly pathogensOnBattlefield: number;
+  readonly bossOnBattlefield: boolean;
 }
 
 export function takeAudioSnapshot(run: Run): AudioSnapshot {
@@ -62,6 +65,8 @@ export function takeAudioSnapshot(run: Run): AudioSnapshot {
         : null,
     ),
     runUpgradeLevels: Object.values(run.runUpgrades).map((upgrade) => upgrade.level),
+    pathogensOnBattlefield: run.pathogens.length,
+    bossOnBattlefield: run.pathogens.some((pathogen) => run.config.pathogenTypes[pathogen.pathogenTypeId].boss !== undefined),
   };
 }
 

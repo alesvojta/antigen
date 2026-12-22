@@ -1,7 +1,10 @@
 import type { AudioSettings } from '../save';
+import type { AmbienceParams } from './ambience';
+import { AmbienceSynth, type AmbienceMix } from './ambienceSynth';
 import type { AudioCue } from './cues';
 import { HeartbeatScheduler, type Heartbeat } from './heartbeat';
 import { AudioLimiter } from './limiter';
+import type { MelodyMood } from './melody';
 import { playHeartbeat, soundRecipes } from './sounds';
 
 /** Docs/design/audio.md: Limiter. */
@@ -34,6 +37,8 @@ export class AudioEngine {
   private input: GainNode | null = null;
   /** Straight into the mix (all but `wet` recipes, the heartbeat). */
   private dryInput: GainNode | null = null;
+  /** The ambient loop; straight into the master, past the limiter and the reverb. */
+  private ambience: AmbienceSynth | null = null;
   private readonly heartbeatScheduler = new HeartbeatScheduler(HEARTBEAT_LOOKAHEAD_SECONDS);
   private readonly limiter = new AudioLimiter(limiterOptions);
 
@@ -70,6 +75,16 @@ export class AudioEngine {
     }
   }
 
+  /** Call every frame with the ambient loop's target (ambience.ts) and the melody's mood (melody.ts, null = none); the loop glides towards it. */
+  setAmbience(target: AmbienceParams, melody: MelodyMood | null): void {
+    this.ambience?.update(target, melody, this.audible());
+  }
+
+  /** Levels of the loop's layers; for tuning by ear on the audition page (no-op before `unlock()`). */
+  setAmbienceMix(mix: AmbienceMix): void {
+    this.ambience?.setMix(mix);
+  }
+
   private audible(): boolean {
     return this.ctx?.state === 'running' && !this.settings.muted && this.settings.volume > 0;
   }
@@ -95,6 +110,7 @@ export class AudioEngine {
     this.master = master;
     this.input = input;
     this.dryInput = dryInput;
+    this.ambience = new AmbienceSynth(ctx, master);
     this.applyVolume();
   }
 

@@ -8,6 +8,8 @@
       button { font: inherit; margin: 0.25rem; padding: 0.5rem 0.9rem; background: #1d2a35; color: inherit; border: 1px solid #34495a; border-radius: 6px; cursor: pointer; }
       button:hover { background: #26384a; }
       label { display: block; margin: 1rem 0; }
+      #ambience label { margin: 0.5rem 0; }
+      pre { color: #8fa3b4; }
     </style>
   </head>
   <body>
@@ -15,6 +17,22 @@
     <p>Dev-only page (not in the build). Click a cue to hear it; "Swarm" plays a burst of destroyed Pathogens through the limiter.</p>
     <label>Volume <input id="volume" type="range" min="0" max="100" value="50" /></label>
     <div id="cues"></div>
+    <h2>Ambient loop</h2>
+    <p>"The body from inside", with a sparse melody in B (aeolian; phrygian in a Boss Wave, sparser on the Memory Tree). Start it, then flip the game state it reacts to; values glide over seconds. "Collapse" plays the flatline and silences the loop until it fades.</p>
+    <div id="ambience">
+      <button id="ambience-toggle">Start loop</button>
+      <button id="ambience-collapse">Collapse</button>
+      <label><input id="ambience-melody" type="checkbox" checked /> Melody</label>
+      <label><input id="ambience-paused" type="checkbox" /> Paused</label>
+      <label><input id="ambience-memory-tree" type="checkbox" /> Memory Tree (calm, no reactions)</label>
+      <label><input id="ambience-boss" type="checkbox" /> Boss Wave (boss on the battlefield)</label>
+      <label>Pathogens on the battlefield <input id="ambience-pathogens" type="range" min="0" max="300" value="0" /> <output id="ambience-pathogens-value">0</output></label>
+      <pre id="ambience-target"></pre>
+      <h3>Layer levels</h3>
+      <p>Each slider goes from 0 to 3× the level in the code (start the loop first). Copy the line below into <code>ambienceSynth.ts</code>.</p>
+      <div id="ambience-mix"></div>
+      <pre id="ambience-mix-values"></pre>
+    </div>
     <script type="module" src="/src/audio/audition.ts"></script>
   </body>
 </html>

@@ -15,6 +15,8 @@ const snapshot = (overrides: Partial<AudioSnapshot> = {}): AudioSnapshot => ({
   collapsed: false,
   immuneCells: [null, null, null],
   runUpgradeLevels: [0, 0, 0],
+  pathogensOnBattlefield: 0,
+  bossOnBattlefield: false,
   ...overrides,
 });
 
@@ -125,5 +127,14 @@ describe('takeAudioSnapshot', () => {
     );
     const taken = takeAudioSnapshot({ ...run, slots } as unknown as typeof run);
     expect(taken.immuneCells[0]).toEqual({ id: 5, kind: 'macrophage', level: interval * 2 + 1, milestones: 2 });
+  });
+
+  it('counts the Pathogens on the battlefield and tells whether a boss is among them', () => {
+    const run = createRun(config, 7, noAdaptations);
+    expect(takeAudioSnapshot(run)).toMatchObject({ pathogensOnBattlefield: 0, bossOnBattlefield: false });
+    const withPathogens = (pathogenTypeIds: string[]) =>
+      takeAudioSnapshot({ ...run, pathogens: pathogenTypeIds.map((pathogenTypeId) => ({ pathogenTypeId })) } as unknown as typeof run);
+    expect(withPathogens(['influenza', 'influenza'])).toMatchObject({ pathogensOnBattlefield: 2, bossOnBattlefield: false });
+    expect(withPathogens(['influenza', 'schistosoma'])).toMatchObject({ pathogensOnBattlefield: 2, bossOnBattlefield: true });
   });
 });

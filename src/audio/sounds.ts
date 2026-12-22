@@ -5,7 +5,8 @@ import type { AudioCue } from './cues';
  * wet and visceral, the alien of biological horror (a hive, a creature), not of
  * space. Built from wet noise grains (`squelch`), a rough throat (`growl`) and
  * low thumps; no high gliding tones. Web Audio only, untested: the pure logic
- * lives in cues.ts, limiter.ts and heartbeat.ts.
+ * lives in cues.ts, limiter.ts, heartbeat.ts and ambience.ts. `squelch` and
+ * `growl` are shared with the ambient loop (ambienceSynth.ts).
  */
 export interface SoundRecipe {
   /** How long the sound lasts, in seconds (for the voice limiter). */
@@ -116,7 +117,7 @@ interface SquelchOptions {
 }
 
 /** Wet flesh: short bursts of narrow-band noise, each falling in pitch, at random moments. */
-function squelch(ctx: BaseAudioContext, destination: AudioNode, start: number, options: SquelchOptions): void {
+export function squelch(ctx: BaseAudioContext, destination: AudioNode, start: number, options: SquelchOptions): void {
   const { grains, spread, low, high, peak, q = 6, grainSeconds = [0.015, 0.045], delay = 0 } = options;
   for (let i = 0; i < grains; i++) {
     const frequency = low * (high / low) ** Math.random();
@@ -146,7 +147,7 @@ interface GrowlOptions extends Envelope {
 }
 
 /** A creature's throat: a rough, fluttering sawtooth (and breath) through moving formants. */
-function growl(ctx: BaseAudioContext, destination: AudioNode, start: number, options: GrowlOptions): void {
+export function growl(ctx: BaseAudioContext, destination: AudioNode, start: number, options: GrowlOptions): void {
   const { frequency, glideTo, roughness, formants, breath = 0, delay = 0 } = options;
   const begin = start + delay;
   const end = begin + options.attack + options.decay;

@@ -76,3 +76,53 @@ Poslechová stránka `audition.html` (jen pro vývoj, `pnpm dev` → `/audition.
 - **Q1 charakter:** zvuky v této podobě stačí pro tenký řez. Tep a flatline sedí. `pathogenDestroyed` pořád není úplně ono, ale zatím zůstává. Vrátíme se k němu po V1 (viz [known-issues.md](../known-issues.md)).
 - **Q5 srdeční tep:** zůstává, jak je. Bije od první ztráty HP a zrychluje s klesajícím HP.
 - **Q2 hlasitost** (výchozí 50 %, nejtišší `pathogenDestroyed`) a **Q3 zvuk zapnutý ve výchozím stavu:** bez námitek, platí doporučení.
+
+## M5-4: ambientní loop
+
+### Rozhodnutí uživatele (2026-12-22)
+
+- **Charakter – „tělo zevnitř“:** hluboké tlumené hučení (jako pod vodou nebo v břiše), pomalé „dýchání“ tkáně (filtr se otevírá a zavírá v cyklu ~8–12 s), občas vzdálené mokré bublání nebo cvaknutí. Není to „mikroskop“ (čistý šum) ani trvalý horor. Vrčení „něčeho“ je jen v reakci na hrozbu.
+- **Jemná reakce na hru:** v Boss Wave loop ztmavne a přidá nízké tušivé dunění. Při velkém počtu Pathogenů na bojišti trochu zhoustne. Po vyčištění Wave se uklidní. Ne stupňování s každou Wave.
+- **Hlasitost a místo:** hluboko v pozadí, zhruba na úrovni nejtiššího signálu, má být spíš cítit než slyšet. Při pauze se ztiší na polovinu. Na Memory Tree a Run End hraje klidná verze bez reakcí, po Collapse až po doznění flatline. Řídí ho společná hlasitost a ztlumení, vlastní posuvník zatím ne (kdyby vadil, přepínač v nastavení panelu).
+
+### Technika (rozhodnutí)
+
+- Stejná hranice jako u signálů: loop čte stav (`AudioSnapshot` rozšířený o intenzitu: Boss Wave probíhá, počet Pathogenů na bojišti, obrazovka, pauza) a čistá funkce z něj spočítá cílové parametry (hlasitost, jas filtru, příměs dunění). Engine k nim parametry plynule dotahuje (sekundy, ne skokem). Simulace o zvuku neví.
+- Syntéza bez assetů: filtrovaný hnědý šum a nízké oscilátory s pomalým LFO, náhodné vzdálené bublání plánované na hodinách Web Audio (náhoda mimo simulaci je v pořádku, zvuk je prezentační vrstva).
+- Loop nejde přes limiter signálů (je trvalý) a nemá dozvuk navíc.
+
+### Technika (skutečné hodnoty)
+
+- **Soubory:** `src/audio/ambience.ts` (čistá logika s testy: `ambienceTarget`, `RandomEventScheduler`), `src/audio/melody.ts` (čistá logika s testy: `melodyMood`, `MelodyScheduler`), `src/audio/ambienceSynth.ts` (Web Audio, úrovně vrstev `AMBIENCE_MIX`), `AudioEngine.setAmbience(cíl, mód melodie)` v `engine.ts`, napojení v `attachAudio` (`index.ts`), poslech v `audition.html` (sekce Ambient loop: přepínač melodie, posuvníky úrovní vrstev 0–3× s výpisem řádku `AMBIENCE_MIX` k přepsání do kódu). `AudioSnapshot` nese navíc `pathogensOnBattlefield` a `bossOnBattlefield`, `GameController.nextRunWaiting` říká, že je otevřený Memory Tree.
+- **Cílové parametry** (`ambienceTarget`, vše 0–1): hlasitost, jas filtru, zhoustnutí, dunění.
+  - Run: zhoustnutí `1 − e^(−Pathogeny/50)` (10 → 0,18, 50 → 0,63, 150 → 0,95). Boss na bojišti (ne číslo Wave, takže po porážce bosse se loop hned uklidní): jas 0,45 a dunění 1. Pauza: hlasitost 0,5.
+  - Memory Tree a Run End: klidná verze (1 / 1 / 0 / 0), bez pauzy a reakcí.
+  - Collapse: ticho po dobu flatline (`soundRecipes.collapse.duration`, 3,2 s), pak se hlasitost vrací kvadraticky (pomalý náběh) 8 s. Čas od Collapse počítá `attachAudio` z reálných sekund snímků, platí na každé obrazovce.
+- **Plynulost:** `setTargetAtTime` s časovou konstantou hlasitost 1,2 s (ztišení na 0 při Collapse 0,25 s), jas 2,5 s, zhoustnutí 3 s, dunění 2,5 s. Automatizace se přidává jen při změně cíle nad 0,005.
+- **Tónina:** H. Hučení leží na F#1 (kvinta) a H1 (prima), melodie hraje H aiolskou, v Boss Wave H frygickou (malá sekunda C).
+- **Syntéza** (úrovně vrstev `AMBIENCE_MIX`: hučení 2, šum 0,7, bublání 10, melodie 0,2; mix doladil uživatel poslechem 2026-12-22):
+  - Hučení: dvě sinusovky 46,25 a 46,6 Hz (F#1, zázněje 0,35 Hz) po 0,3 a trojúhelník 61,74 Hz (H1) 0,08, přes lowpass 140 Hz.
+  - Šum (jen „hmota“ pod hučením): 6 s smyčka hnědého šumu (konce srovnané, smyčka necvaká) přes lowpass (Q 0,5) s mezní frekvencí `(60 + 70 × jas) × (1 + 0,2 × zhoustnutí)` Hz, tedy 130 Hz v klidu a ~92 Hz v Boss Wave, úroveň 0,3 (dřív 1 a 320 Hz).
+  - Dýchání: dvě LFO s periodou 10 s a 23 s (náhodná fáze) na hlasitost hučení a šumu (±14 a ±7 %) a mezní frekvenci šumu (±25 a ±12 Hz). Jejich součet se nikdy přesně neopakuje.
+  - Zhoustnutí: druhá tónová vrstva o oktávu výš, dvě sinusovky 92,5 a 92,9 Hz (F#2) po 0,14 přes lowpass 220 Hz, úroveň `× zhoustnutí`. Dýchání zrychlí až 1,8× a prohloubí až 1,5× (`1 + 0,8 × zhoustnutí`, `1 + 0,5 × zhoustnutí`). Častější bublání. Pásmový šum 320 Hz je pryč (zněl jako vítr).
+  - Bublání: střední rozestup 4 s v klidu (2–6 s) až 1,5 s při plném zhoustnutí (rozptyl 0,5–1,5×). 80 % bublání (`squelch` 3–6 zrn, 160–600 Hz, Q 3,5), 20 % cvaknutí (`squelch` 1–2 krátká zrna 0,9–1,8 kHz). Vše přes lowpass 2 kHz. Úroveň 6 (dřív 0,3): úzká zrna nesou málo energie, při 0,3 byla bublání ~38 dB pod `pathogenDestroyed`, teď ~20 dB.
+  - Melodie: tón je sinus + trojúhelník 0,12, vibrato 4,6 Hz ±4 centy, lowpass 1,4 kHz. Obálka: náběh 0,6 s lineárně, pak pozvolna klesá na 75 % (časová konstanta třetina délky tónu), release s časovou konstantou 0,9 s (doznívá ~4 s). Dozvuk: zpětnovazební delay 0,43 s, zpětná vazba 0,42 přes lowpass 1,1 kHz (každé opakování tmavší), vlhký podíl 0,55. Jde přes hlasitost loopu (pauza ji ztiší, Collapse umlčí), ne přes dozvuk signálů.
+  - Dunění: sinus 34 Hz pulzující 0,6 Hz a každých ~6 s vzdálené vrčení (`growl` 38–46 Hz, náběh 1,4 s, doznění 3 s), vše přes lowpass 320 Hz.
+- **Melodie** (`MelodyScheduler`, náhoda z injektovaného generátoru, ve hře `Math.random`): náhodná procházka po stupních, 55 % krok o 1, 25 % o 2, 20 % skok o 3–5, na okraji rozsahu se otočí. Fráze začíná na primě, tercii, kvintě nebo oktávě, tóny ve frázi navazují (další začíná, když předchozí končí, release přesahuje).
+  - Run (`calm`): H aiolská A2–A4 (110–440 Hz), fráze 3–6 tónů, tóny 1,5–4 s, ticho mezi frázemi 6–12 s.
+  - Boss na bojišti (`dread`): H frygická G2–H3 (98–247 Hz), začíná na H, C nebo F#, fráze 3–5 tónů, tóny 2–4 s, ticho 5–10 s.
+  - Memory Tree a Run End (`still`): jako Run, ale fráze 3–4 tóny, tóny 2–4 s, ticho 11–18 s.
+  - Pauza melodii nemění (ztiší ji hlasitost loopu). Při nulové hlasitosti loopu (po Collapse) nehraje, po návratu začne novou frázi. Po zapnutí nebo zaseknutí čeká půl ticha a začne novou frází, nic nedohání. Změna módu platí od dalšího tónu (nová fráze).
+- **Úroveň:** plná hlasitost loopu 0,08 do masteru (za hlasitostí a ztlumením, mimo limiter a dozvuk). Změřeno offline (OfflineAudioContext, 50 s), RMS nad 150 Hz / bez filtru:
+  - Celek: klid 0,008 / 0,027 (dřív 0,013 nad 150 Hz), plné zhoustnutí 0,010 / 0,030, Boss Wave 0,007 / 0,035. Nejhlasitější 0,5 s okno nad 150 Hz 0,013–0,015.
+  - Vrstvy v klidu nad 150 Hz: hučení 0,003 (při plném zhoustnutí 0,006), šum 0,002, melodie 0,005 (nejhlasitější 0,5 s okno 0,012), bublání špička 0,023.
+  - Pro srovnání `pathogenDestroyed`: RMS 0,023–0,029 během svých 0,2 s, špička 0,25–0,33. Melodie je tedy zhruba 6 dB pod nejtišším signálem, bublání ve špičce ~20 dB. Většina energie loopu (hučení) je pod 100 Hz, ta je spíš cítit.
+- **Plánování:** bublání, vrčení i tóny melodie se plánují 0,2 s dopředu podle hodin Web Audio, z volání každý snímek (`RandomEventScheduler`, `MelodyScheduler`). Na tabu na pozadí snímky stojí, takže se nic nehromadí, a po zaseknutí se zmeškané události nedohánějí. Ztlumený nebo neběžící kontext nic neplánuje. Uzly loopu vzniknou s `AudioContext` při první interakci.
+
+### Po prvním poslechu loopu (2026-12-22)
+
+Uživatel: hluboké hučení se líbí. Hnědý šum připomíná vítr. Bublání ani cvaknutí skoro neslyší. Chce nenápadnou melodii.
+
+- **Šum ustupuje:** základní vrstva šumu se hodně ztlumí a ztmavne, aby z ní zůstala jen „hmota“ pod hučením, ne vítr. Zhoustnutí při roji Pathogenů už nestojí na pásmovém šumu (také zněl jako vítr). Nese ho druhá tónová vrstva v hučení, rychlejší dýchání a častější bublání.
+- **Bublání slyšitelné:** hlasitější a méně tlumené. Pořád vzdálené, ale rozeznatelné, aby dávalo pocit živé tkáně.
+- **Melodie:** řídká, pomalá, generativní (náhodná procházka po tónech temné modální stupnice, kterou nastaví seedovaný generátor mimo simulaci). Měkký tón s pomalým náběhem a delším dozvukem, nízko až středně (zhruba 110–440 Hz). Mezi tóny jsou dlouhé pauzy a fráze s tichem mezi nimi. Je to podkres, ne písnička. V Boss Wave přejde do tísnivějšího modu, na Memory Tree a Run End hraje klidně.

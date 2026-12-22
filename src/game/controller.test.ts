@@ -204,6 +204,15 @@ describe('GameController', () => {
         expect(controller.paused).toBe(true);
       });
 
+      it('is reported as waiting from the Memory Tree opening until New Run', () => {
+        const controller = createController({ progress: rich });
+        expect(controller.nextRunWaiting).toBe(false);
+        controller.prepareNextRun();
+        expect(controller.nextRunWaiting).toBe(true);
+        controller.newRun();
+        expect(controller.nextRunWaiting).toBe(false);
+      });
+
       it('shows a bought Adaptation at once, with the same seed', () => {
         const controller = createController({ progress: rich });
         controller.prepareNextRun();

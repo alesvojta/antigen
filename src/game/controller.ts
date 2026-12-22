@@ -144,7 +144,7 @@ export class GameController {
   private pausedBeforeImmunopedia = false;
   private currentNudgesDone: readonly NudgeId[];
   /** Whether the current Run is the next one, waiting unstarted behind the Memory Tree (rebuilt as Adaptations are bought). */
-  private nextRunWaiting = false;
+  private isNextRunWaiting = false;
   private readonly onNudgesDoneChange: (nudgesDone: readonly NudgeId[]) => void;
 
   constructor(options: GameControllerOptions) {
@@ -425,6 +425,11 @@ export class GameController {
     return this.isPaused;
   }
 
+  /** The next Run waits behind the Memory Tree (from `prepareNextRun` until `newRun`): the Memory Tree is shown. */
+  get nextRunWaiting(): boolean {
+    return this.isNextRunWaiting;
+  }
+
   start(): void {
     if (this.frameHandle !== null) return;
     this.lastFrameMs = null;
@@ -573,7 +578,7 @@ export class GameController {
     const result = purchaseAdaptation(this.config, this.currentProgress, adaptationId);
     if (!result.ok) return result;
     this.changeProgress(result.progress);
-    if (this.nextRunWaiting) this.currentRun = this.createRun(this.currentRun.seed);
+    if (this.isNextRunWaiting) this.currentRun = this.createRun(this.currentRun.seed);
     this.notify();
     return { ok: true };
   }
@@ -585,14 +590,14 @@ export class GameController {
   prepareNextRun(): void {
     this.replaceRun(this.createRun());
     this.isPaused = true;
-    this.nextRunWaiting = true;
+    this.isNextRunWaiting = true;
     this.notify();
   }
 
   /** Starts the next Run waiting behind the Memory Tree, or a fresh one shaped by the current Adaptations, and unpauses. */
   newRun(): void {
-    if (!this.nextRunWaiting) this.replaceRun(this.createRun());
-    this.nextRunWaiting = false;
+    if (!this.isNextRunWaiting) this.replaceRun(this.createRun());
+    this.isNextRunWaiting = false;
     this.isPaused = false;
     this.notify();
   }
