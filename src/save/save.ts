@@ -15,7 +15,18 @@ export interface SaveData {
   readonly collapsedPanelSections: CollapsedPanelSections;
   /** UI preference: where each floating window over the battlefield sits and whether it is collapsed. */
   readonly floatingWindows: FloatingWindows;
+  /** UI preference: sound volume and mute (docs/design/audio.md: Ovládání). */
+  readonly audio: AudioSettings;
 }
+
+export interface AudioSettings {
+  readonly muted: boolean;
+  /** 0–1. */
+  readonly volume: number;
+}
+
+/** Sound on at half volume; a missing or unreadable value starts at its default. */
+export const defaultAudioSettings: AudioSettings = { muted: false, volume: 0.5 };
 
 /** Collapsible sections of the side panel. */
 export const panelSectionIds = ['runUpgrades', 'immuneCells'] as const;
@@ -115,6 +126,7 @@ const freshData = (): SaveData => ({
   language: null,
   collapsedPanelSections: defaultCollapsedPanelSections,
   floatingWindows: defaultFloatingWindows,
+  audio: defaultAudioSettings,
 });
 
 /** Holds the current save data and writes all of it on every update. */
@@ -161,7 +173,7 @@ export class SaveStore {
   /** Changes part of the save and writes it. Returns false if storage refused the write. */
   update(patch: Partial<SaveData>): boolean {
     this.current = { ...this.current, ...patch };
-    const { progress, language, collapsedPanelSections, floatingWindows } = this.current;
+    const { progress, language, collapsedPanelSections, floatingWindows, audio } = this.current;
     const serialized = {
       version: this.format.version,
       memory: progress.memory,
@@ -172,6 +184,7 @@ export class SaveStore {
       language,
       collapsedPanelSections,
       floatingWindows,
+      audio,
     };
     try {
       this.storage.setItem(SAVE_KEY, JSON.stringify(serialized));
@@ -217,7 +230,7 @@ function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated:
  * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, runsCompleted, bossesDefeated, adaptations, language, collapsedPanelSections, floatingWindows } = save;
+  const { memory, bestWave, runsCompleted, bossesDefeated, adaptations, language, collapsedPanelSections, floatingWindows, audio } = save;
   if (typeof memory !== 'number' || !Number.isFinite(memory) || memory < 0) return null;
   if (!isWholeNumber(bestWave)) return null;
   if (!isWholeNumber(runsCompleted)) return null;
@@ -237,6 +250,17 @@ function validate(save: Record<string, unknown>): SaveData | null {
     language: language ?? null,
     collapsedPanelSections: readCollapsedPanelSections(collapsedPanelSections),
     floatingWindows: readFloatingWindows(floatingWindows),
+    audio: readAudioSettings(audio),
+  };
+}
+
+/** Each audio setting as saved, or its default if missing or unreadable. */
+function readAudioSettings(saved: unknown): AudioSettings {
+  if (!isRecord(saved)) return defaultAudioSettings;
+  const { muted, volume } = saved;
+  return {
+    muted: typeof muted === 'boolean' ? muted : defaultAudioSettings.muted,
+    volume: typeof volume === 'number' && volume >= 0 && volume <= 1 ? volume : defaultAudioSettings.volume,
   };
 }
 

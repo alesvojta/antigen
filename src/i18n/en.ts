@@ -121,6 +121,11 @@ export const en = {
     paused: 'Paused',
     retreat: 'Retreat',
     language: 'Language',
+    sound: 'Sound',
+    mute: 'Mute',
+    unmute: 'Unmute',
+    volume: 'Volume',
+    volumeValue: 'Volume {percent}%',
   },
   runUpgrades: {
     title: 'Run Upgrades',

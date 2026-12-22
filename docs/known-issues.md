@@ -35,3 +35,7 @@ Drobné dluhy, které zatím nejsou naplánované. Řeší se průběžně nebo 
 ## Boss
 
 - Vykreslená Schistosoma je delší než její kolizní poloměr (26), takže při kontaktu hlava trochu zajede do Lymph Node.
+
+## Zvuk
+
+- `pathogenDestroyed` pořád nezní tak, jak si ho uživatel představuje. Vrátit se k němu po V1 (viz [docs/design/audio.md](design/audio.md)).

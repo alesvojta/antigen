@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Antigen – sound audition (dev only)</title>
+    <style>
+      body { font-family: system-ui, sans-serif; background: #10161c; color: #dde6ee; padding: 2rem; }
+      button { font: inherit; margin: 0.25rem; padding: 0.5rem 0.9rem; background: #1d2a35; color: inherit; border: 1px solid #34495a; border-radius: 6px; cursor: pointer; }
+      button:hover { background: #26384a; }
+      label { display: block; margin: 1rem 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Sound audition</h1>
+    <p>Dev-only page (not in the build). Click a cue to hear it; "Swarm" plays a burst of destroyed Pathogens through the limiter.</p>
+    <label>Volume <input id="volume" type="range" min="0" max="100" value="50" /></label>
+    <div id="cues"></div>
+    <script type="module" src="/src/audio/audition.ts"></script>
+  </body>
+</html>

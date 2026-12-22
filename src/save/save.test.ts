@@ -28,11 +28,14 @@ const defaultWindows = {
   pathogenLegend: { corner: 'topLeft', offsetX: 12, offsetY: 12, collapsed: false },
 };
 
+/** Default audio: sound on at half volume. */
+const defaultAudio = { muted: false, volume: 0.5 };
+
 describe('SaveStore', () => {
   it('starts fresh when nothing is saved', () => {
     const store = new SaveStore(memoryStorage());
     expect(store.load()).toEqual({ status: 'empty' });
-    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows });
+    expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio });
   });
 
   it('round-trips Memory, Adaptation levels, Best Wave, Runs completed, bosses defeated and language through storage', () => {
@@ -41,7 +44,7 @@ describe('SaveStore', () => {
 
     const reloaded = new SaveStore(storage);
     expect(reloaded.load()).toEqual({ status: 'loaded' });
-    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows });
+    expect(reloaded.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio });
   });
 
   it('writes JSON with a version number', () => {
@@ -56,7 +59,7 @@ describe('SaveStore', () => {
     store.update({ language: 'cs' });
     store.update({ progress: someProgress });
     store.load();
-    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows });
+    expect(store.data).toEqual({ progress: someProgress, language: 'cs', collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio });
   });
 
   it('starts with Run Upgrades expanded and Immune Cells collapsed', () => {
@@ -91,7 +94,7 @@ describe('SaveStore', () => {
     const before = JSON.stringify({ version: 3, runsCompleted: 3, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: 'cs' });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
     expect(store.load()).toEqual({ status: 'loaded' });
-    expect(store.data).toMatchObject({ progress: { memory: 3, runsCompleted: 3 }, language: 'cs', floatingWindows: defaultWindows });
+    expect(store.data).toMatchObject({ progress: { memory: 3, runsCompleted: 3 }, language: 'cs', floatingWindows: defaultWindows, audio: defaultAudio });
   });
 
   it('round-trips where each floating window is and whether it is collapsed', () => {
@@ -121,7 +124,7 @@ describe('SaveStore', () => {
     for (const floatingWindows of unreadable) {
       const store = new SaveStore(memoryStorage({ [SAVE_KEY]: withWindows(floatingWindows) }));
       expect(store.load()).toEqual({ status: 'loaded' });
-      expect(store.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, floatingWindows: defaultWindows });
+      expect(store.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, floatingWindows: defaultWindows, audio: defaultAudio });
     }
 
     const withUnknown = new SaveStore(
@@ -140,6 +143,32 @@ describe('SaveStore', () => {
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
     expect(store.load()).toEqual({ status: 'loaded' });
     expect(store.data.floatingWindows).toEqual({ damage, pathogenLegend: defaultWindows.pathogenLegend });
+  });
+
+  it('starts with sound on at half volume', () => {
+    expect(new SaveStore(memoryStorage()).data.audio).toEqual(defaultAudio);
+  });
+
+  it('round-trips the audio settings', () => {
+    const storage = memoryStorage();
+    new SaveStore(storage).update({ audio: { muted: true, volume: 0.25 } });
+
+    const reloaded = new SaveStore(storage);
+    expect(reloaded.load()).toEqual({ status: 'loaded' });
+    expect(reloaded.data.audio).toEqual({ muted: true, volume: 0.25 });
+  });
+
+  it('falls back to the default for missing or unreadable audio settings, keeping progress and readable values', () => {
+    const withAudio = (audio: unknown) =>
+      JSON.stringify({ version: 3, runsCompleted: 0, bossesDefeated: 0, memory: 3, adaptations: {}, bestWave: 5, language: null, audio });
+    for (const audio of [undefined, 'loud', [true], { muted: 'yes', volume: 2 }, { volume: -1 }, { volume: Number.NaN }]) {
+      const store = new SaveStore(memoryStorage({ [SAVE_KEY]: withAudio(audio) }));
+      expect(store.load()).toEqual({ status: 'loaded' });
+      expect(store.data).toMatchObject({ progress: { memory: 3, bestWave: 5 }, audio: defaultAudio });
+    }
+    const partial = new SaveStore(memoryStorage({ [SAVE_KEY]: withAudio({ muted: true }) }));
+    partial.load();
+    expect(partial.data.audio).toEqual({ muted: true, volume: 0.5 });
   });
 
   it('round-trips which panel sections are collapsed', () => {
@@ -204,7 +233,7 @@ describe('SaveStore', () => {
       const storage = memoryStorage({ [SAVE_KEY]: raw });
       const store = new SaveStore(storage);
       expect(store.load()).toEqual({ status: 'corrupt' });
-      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows });
+      expect(store.data).toEqual({ progress: newMetaProgress(), language: null, collapsedPanelSections: defaultCollapsed, floatingWindows: defaultWindows, audio: defaultAudio });
       expect(storage.entries.get(BACKUP_KEY)).toBe(raw);
       expect(storage.entries.get(SAVE_KEY)).toBe(raw);
 
@@ -312,6 +341,7 @@ describe('SaveStore', () => {
         language: 'cs',
         collapsedPanelSections: { runUpgrades: true, immuneCells: false },
         floatingWindows: defaultWindows,
+        audio: defaultAudio,
       });
 
       store.update({ progress: { ...store.data.progress, runsCompleted: 1 } });

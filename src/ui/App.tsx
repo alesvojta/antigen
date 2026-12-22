@@ -2,7 +2,9 @@ import { useEffect, useState } from 'preact/hooks';
 import type { GameController, GameSpeed } from '../game/controller';
 import { formatNumber, getLanguage, setLanguage, t, type Language } from '../i18n';
 import {
+  defaultAudioSettings,
   defaultCollapsedPanelSections,
+  type AudioSettings,
   defaultFloatingWindows,
   type CollapsedPanelSections,
   type FloatingWindowId,
@@ -10,6 +12,7 @@ import {
   type FloatingWindowState,
   type PanelSectionId,
 } from '../save';
+import { AudioControls } from './AudioControls';
 import { Battlefield } from './Battlefield';
 import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
@@ -44,6 +47,10 @@ export interface AppProps {
   readonly initialFloatingWindows?: FloatingWindows;
   /** Called after the player moves, collapses or expands a floating window (to save it). */
   readonly onFloatingWindowsChange?: (windows: FloatingWindows) => void;
+  /** Sound volume and mute at start (saved UI preference). */
+  readonly initialAudio?: AudioSettings;
+  /** Called after the player changes the volume or mute (to apply and save it). */
+  readonly onAudioChange?: (settings: AudioSettings) => void;
 }
 
 export function App({
@@ -54,12 +61,15 @@ export function App({
   onCollapsedPanelSectionsChange,
   initialFloatingWindows = defaultFloatingWindows,
   onFloatingWindowsChange,
+  initialAudio = defaultAudioSettings,
+  onAudioChange,
 }: AppProps) {
   useGameUpdates(controller);
   const [language, setLanguageState] = useState(getLanguage());
   const [screen, setScreen] = useState<Screen>(initialScreen);
   const [collapsedSections, setCollapsedSections] = useState(initialCollapsedPanelSections);
   const [floatingWindows, setFloatingWindows] = useState(initialFloatingWindows);
+  const [audio, setAudio] = useState(initialAudio);
   useKeyboardShortcuts(controller, screen === 'run');
 
   useEffect(() => {
@@ -82,6 +92,11 @@ export function App({
     const next = { ...floatingWindows, [id]: state };
     setFloatingWindows(next);
     onFloatingWindowsChange?.(next);
+  };
+
+  const changeAudio = (next: AudioSettings) => {
+    setAudio(next);
+    onAudioChange?.(next);
   };
 
   const startNewRun = () => {
@@ -126,17 +141,20 @@ export function App({
       <aside class="panel">
         <header class="panel-header">
           <h1>{t('game.title')}</h1>
-          <div class="toggle-group" role="group" aria-label={t('controls.language')}>
-            {languages.map((code) => (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={language === code}
-                onClick={() => changeLanguage(code)}
-              >
-                {code.toUpperCase()}
-              </button>
-            ))}
+          <div class="panel-header-controls">
+            <AudioControls settings={audio} onChange={changeAudio} />
+            <div class="toggle-group" role="group" aria-label={t('controls.language')}>
+              {languages.map((code) => (
+                <button
+                  key={code}
+                  type="button"
+                  aria-pressed={language === code}
+                  onClick={() => changeLanguage(code)}
+                >
+                  {code.toUpperCase()}
+                </button>
+              ))}
+            </div>
           </div>
         </header>
 

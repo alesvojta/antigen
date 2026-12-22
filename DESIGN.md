@@ -13,6 +13,7 @@
 | Dendritic Cell a Antigen Presentation | [dendritic-cell.md](docs/design/dendritic-cell.md) |
 | Boss Wave a Schistosoma | [boss-wave.md](docs/design/boss-wave.md) |
 | Slot Sites | [slot-sites.md](docs/design/slot-sites.md) |
+| Zvuk (tenký řez): signály, limiter, ovládání | [audio.md](docs/design/audio.md) |
 
 ## Vize
 
@@ -197,7 +198,8 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 - **Onboarding:** žádný tutoriál. UI se odhaluje postupně (panel se objeví, až je poprvé relevantní), doplněné jednořádkovými tipy.
 - **Přístupnost:** Damage Types se rozlišují barvou i tvarem a ikonou. Paleta je ověřená na deuteranopii, UI má minimální velikost písma.
 - **Čísla:** suffixy K/M/B/T, potom vědecký zápis, s přepínačem v nastavení. Lokalizuje se jen desetinný oddělovač.
-- **Zvuk (konec MVP):** procedurální SFX (jsfxr apod.) a ambientní „mikroskopický“ loop. Globální limiter souběžných zvuků je nutnost.
+- **Zvuk (konec MVP):** procedurální SFX a ambientní „mikroskopický“ loop. Globální limiter souběžných zvuků je nutnost.
+  - **Tenký řez (před M5):** 10 signálů s největší zpětnou vazbou (zničení Pathogenu, umístění, Level a milník, Differentiation, Apoptosis, Mutation, Boss Wave, poražený boss, Collapse jako flatline) a srdeční tep Lymph Node, který s klesajícím HP zrychluje. Vlastní syntéza ve Web Audio (organické, mokré a čvachtavé zvuky, alien ve smyslu biologického hororu), zvuková vrstva čte diff stavu Runu jako render, limiter na reálném čase. Ztlumení a hlasitost v savu. Viz [audio.md](docs/design/audio.md).
 
 ## Technika
 

@@ -1316,3 +1316,26 @@ button:focus-visible {
   white-space: nowrap;
   cursor: help;
 }
+
+.panel-header-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.audio-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.audio-mute {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.45rem;
+}
+
+.audio-controls input[type='range'] {
+  width: 4.5rem;
+  accent-color: var(--accent);
+}

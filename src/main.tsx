@@ -1,5 +1,6 @@
 import { render } from 'preact';
 import { config } from './data/config';
+import { AudioEngine, attachAudio, unlockAudioOnGesture } from './audio';
 import { GameController } from './game/controller';
 import { setLanguage } from './i18n';
 import { SaveStore, browserStorage } from './save';
@@ -23,6 +24,10 @@ const controller = new GameController({
 // A returning player starts in the Memory Tree to spend their Memory; the waiting Run is replaced on New Run.
 const returning = save.data.progress.bestWave > 0;
 if (returning) controller.setPaused(true);
+// Sound reads the Run each frame like the renderer; the browser lets it play only after the first gesture.
+const audio = new AudioEngine(save.data.audio);
+attachAudio(controller, audio);
+unlockAudioOnGesture(audio);
 controller.start();
 render(
   <App
@@ -33,6 +38,11 @@ render(
     onCollapsedPanelSectionsChange={(collapsedPanelSections) => save.update({ collapsedPanelSections })}
     initialFloatingWindows={save.data.floatingWindows}
     onFloatingWindowsChange={(floatingWindows) => save.update({ floatingWindows })}
+    initialAudio={save.data.audio}
+    onAudioChange={(settings) => {
+      audio.setSettings(settings);
+      save.update({ audio: settings });
+    }}
   />,
   root,
 );

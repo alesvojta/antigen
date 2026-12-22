@@ -124,6 +124,11 @@ export const cs: Dictionary = {
     paused: 'Pozastaveno',
     retreat: 'Ústup',
     language: 'Jazyk',
+    sound: 'Zvuk',
+    mute: 'Ztlumit',
+    unmute: 'Zapnout zvuk',
+    volume: 'Hlasitost',
+    volumeValue: 'Hlasitost {percent} %',
   },
   runUpgrades: {
     title: 'Vylepšení',
