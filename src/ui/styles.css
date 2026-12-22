@@ -58,8 +58,15 @@ body,
   gap: 1rem;
   padding: 1rem;
   overflow-y: auto;
+  /* Content wraps or is cut inside; the panel itself never scrolls sideways. */
+  overflow-x: hidden;
+  min-width: 0;
   background: var(--panel);
   border-left: 1px solid var(--border);
+}
+
+.panel > * {
+  min-width: 0;
 }
 
 .panel h1 {
@@ -262,13 +269,87 @@ button:focus-visible {
   margin-bottom: 0;
 }
 
-.immune-cells ul {
+.immune-cell-overview {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+/* One occupied Slot: number, Immune Cell and Level on the first line, short stats on the second. A click opens its Slot menu. */
+.immune-cell-row {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.05rem;
+  padding: 0.3rem 0.45rem;
+  text-align: left;
+  background: transparent;
+}
+
+.immune-cell-row[aria-pressed='true'] {
+  border-color: var(--immune-cell);
+}
+
+.immune-cell-row-main {
+  display: flex;
+  align-items: baseline;
   gap: 0.4rem;
+  min-width: 0;
+}
+
+.immune-cell-row-slot {
+  flex: 0 0 auto;
+  min-width: 1.1rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* A long Differentiated Type name is cut with an ellipsis (the full name stays in the Slot menu). */
+.immune-cell-row-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.immune-cell-row-main .differentiation-marker {
+  flex: 0 0 auto;
+  margin-right: 0;
+}
+
+.immune-cell-row-level {
+  flex: 0 0 auto;
+  margin-left: auto;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.immune-cell-row-stats {
+  min-width: 0;
+  padding-left: 1.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.immune-cell-empty-slots {
+  margin: 0.35rem 0 0;
+  /* Lined up with the Slot numbers in the rows above (their border and padding). */
+  padding: 0 calc(0.45rem + 1px);
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 .immune-cells .hint {
@@ -277,20 +358,6 @@ button:focus-visible {
   font-size: 0.85rem;
 }
 
-.slot {
-  display: flex;
-  flex-direction: column;
-  gap: 0.3rem;
-  padding: 0.35rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-}
-
-.slot.selected {
-  border-color: var(--immune-cell);
-}
-
-.slot-select,
 .slot-action {
   width: 100%;
   display: flex;
@@ -299,27 +366,8 @@ button:focus-visible {
   text-align: left;
 }
 
-.slot-select {
-  background: transparent;
-  border-color: transparent;
-  padding: 0.15rem 0.35rem;
-}
-
-.slot-select[aria-pressed='true'] {
-  border-color: transparent;
-  color: inherit;
-}
-
 .slot-name {
   font-weight: 600;
-}
-
-.slot-content {
-  color: var(--muted);
-}
-
-.digesting {
-  color: var(--immune-cell);
 }
 
 .apoptosis-action {
@@ -350,44 +398,91 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.immune-cell-stats {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 0.2rem 1rem;
-  margin: 0;
-  padding: 0 0.35rem 0.2rem;
-  font-size: 0.85rem;
-}
-
-.immune-cell-stats dt {
-  color: var(--muted);
-}
-
-.immune-cell-stats dd {
-  margin: 0;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
 .retreat {
   margin-top: auto;
   border-color: var(--danger);
   color: var(--danger);
 }
 
-.paused-badge {
+/*
+ * Top centre of the battlefield: the HUD (Wave, ATP, Paused badge), small and see-through like
+ * the floating windows, and the notices right below it (also when the HUD wraps).
+ * Later in the DOM than the floating windows, so above them where they meet.
+ */
+.battlefield-top {
   position: absolute;
-  top: 1rem;
+  top: 0.6rem;
   left: 50%;
   transform: translateX(-50%);
-  padding: 0.3rem 0.9rem;
-  border-radius: 999px;
-  background: rgb(21 27 38 / 85%);
-  border: 1px solid var(--border);
+  z-index: 1;
+  width: max-content;
+  max-width: calc(100% - 2rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.6rem;
+  pointer-events: none;
+}
+
+.battlefield-hud {
+  /* Clear of the Immunopedia button (top right) on both sides; on a very narrow battlefield it wraps instead. */
+  max-width: calc(100cqw - 7.5rem);
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.9rem;
+  padding: 0.25rem 0.8rem;
+  border-radius: 8px;
+  background: rgb(21 27 38 / 72%);
+  border: 1px solid rgb(38 48 66 / 80%);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  text-align: center;
+}
+
+.battlefield-hud-stats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 0.9rem;
+  margin: 0;
+}
+
+.battlefield-hud-paused {
+  color: var(--accent);
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  font-size: 0.85rem;
-  pointer-events: none;
+}
+
+.battlefield-hud-paused:empty {
+  display: none;
+}
+
+.battlefield-hud-item {
+  display: flex;
+  align-items: baseline;
+  gap: 0.35rem;
+}
+
+.battlefield-hud dt {
+  color: var(--muted);
+}
+
+.battlefield-hud dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.battlefield-hud .battlefield-hud-boss {
+  padding: 0 0.4rem;
+  border-radius: 999px;
+  border: 1px solid var(--danger);
+  color: var(--danger);
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
 }
 
 .overlay {
@@ -799,8 +894,7 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.milestone-badge,
-.immune-cell-stats dd.milestone {
+.milestone-badge {
   color: var(--highlight);
   font-weight: 600;
 }
@@ -1145,11 +1239,7 @@ button:focus-visible {
 }
 
 .notice-area {
-  position: absolute;
-  top: 3.25rem;
-  left: 50%;
-  transform: translateX(-50%);
-  max-width: calc(100% - 2rem);
+  max-width: 100%;
   pointer-events: none;
 }
 
@@ -1278,18 +1368,6 @@ button:focus-visible {
   transform: rotate(45deg);
   border: 1.5px solid var(--highlight);
   background: rgb(240 210 122 / 35%);
-}
-
-.slot-select .slot-name {
-  white-space: nowrap;
-}
-
-.differentiation-badge {
-  display: block;
-  text-align: right;
-  color: var(--highlight);
-  font-size: 0.8rem;
-  white-space: nowrap;
 }
 
 .differentiation {
@@ -1454,36 +1532,11 @@ button:focus-visible {
   min-width: 0;
 }
 
-.immune-cell-synergies {
-  display: flex;
-  flex-direction: column;
-  gap: 0.15rem;
-  padding: 0 0.35rem;
-}
-
-.synergy-active {
-  color: var(--highlight);
-}
-
-.synergy-active .synergy-icon {
-  color: var(--highlight);
-}
-
-.synergy-inactive {
-  opacity: 0.5;
-}
-
-.immune-cell-role {
-  margin: 0;
-  padding: 0 0.35rem;
-  font-size: 0.85rem;
-  color: var(--immune-cell);
-}
-
-/* An Immune Cell boosted by Antigen Presentation: a small amber tag by its damage (panel card, Slot menu). */
+/* An Immune Cell boosted by Antigen Presentation: a small amber tag on its own line under the Level progress in the Slot menu. */
 .presentation-badge {
-  display: inline-block;
-  margin-left: 0.4rem;
+  display: block;
+  width: fit-content;
+  margin: 0.2rem 0 0;
   padding: 0 0.35rem;
   border: 1px solid rgb(232 162 58 / 45%);
   border-radius: 999px;

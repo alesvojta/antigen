@@ -3,7 +3,7 @@ import { config as balanceConfig, type ImmuneCellTypeId, type SlotSiteId } from 
 import { pinSlotSites } from '../test/pinnedSlotSites';
 import { pinAntigenPresentation } from '../test/pinnedAntigenPresentation';
 import { setLanguage } from '../i18n';
-import { differentiationChoices, immuneCellSynergies, synergyLines } from './differentiationView';
+import { differentiationChoices, synergyLines } from './differentiationView';
 
 /** Antigen Presentation at its design defaults, independent of balancing. */
 const config = pinAntigenPresentation(balanceConfig);
@@ -199,22 +199,6 @@ describe('synergyLines', () => {
   it('speaks Czech', () => {
     setLanguage('cs');
     expect(synergyLines(config, 'm1Macrophage', none)[0]!.text).toBe('Opsonizované pohltí pod 80 % HP');
-  });
-});
-
-describe('immuneCellSynergies', () => {
-  it('reads the lineup and Run Upgrades of a Run for the card of a placed Immune Cell', () => {
-    const run = {
-      config,
-      slots: [
-        { immuneCell: { immuneCellTypeId: 'macrophage', differentiatedTypeId: 'm2Macrophage' } },
-        { immuneCell: { immuneCellTypeId: 'neutrophil', differentiatedTypeId: null } },
-        { immuneCell: null },
-      ],
-      runUpgrades: { regeneration: { level: 1 } },
-    } as const;
-    expect(immuneCellSynergies(run, run.slots[1].immuneCell).map((line) => line.active)).toEqual([true]);
-    expect(immuneCellSynergies(run, run.slots[0].immuneCell).map((line) => line.active)).toEqual([true]);
   });
 });
 

@@ -30,14 +30,14 @@ Podrobnosti o Neutrophilu, B Cell, Opsonization, Levelech, Adaptations, Apoptosi
 - **Vizuál:**
   - Neutrophil má trojlaločné jádro a zrníčka. Jeho výbuch je rozpínající se kruh.
   - B Cell má velké jádro a střílí protilátky ve tvaru Y.
-  - Opsonized Pathogen má na obvodu malá Y a zpomalený jemnou síťku. Oba stavy jsou poznat podle tvaru, ne jen podle barvy.
+  - Opsonized Pathogen má na obvodu malá Y a zpomalený prstýnek s uzlíky (od M5-1, viz [pathogens.md](pathogens.md)). Oba stavy jsou poznat podle tvaru, ne jen podle barvy.
 
 ## Apoptosis (M2c-1)
 
 - **Apoptosis (změna sestavy během Runu):** při hraní se ukázalo, že na Mutation nejde reagovat. Umístěná Immune Cell zůstane ve Slotu až do konce Runu, takže hráč nemá jak se Resistance vyhnout.
   - Hráč proto může u obsazeného Slotu vyvolat Apoptosis. Immune Cell zanikne, Slot se hned uvolní a hráč dostane zpět 50 % všech ATP, které do ní vložil (umístění i Levely).
   - Nemá cooldown. Ztráta poloviny investice stačí, aby změna sestavy byla rozhodnutí, a ne rutina.
-  - Kvůli nechtěným klikům vyžaduje potvrzení druhým klikem („Potvrdit: +15 ATP“). Je v nabídce Slotu na bojišti a na rozbalené kartě Immune Cell v panelu.
+  - Kvůli nechtěným klikům vyžaduje potvrzení druhým klikem („Potvrdit: +15 ATP“). Je v nabídce Slotu na bojišti (do M5-1 i na rozbalené kartě Immune Cell v panelu).
   - Headless bot Apoptosis nepoužívá.
   - Další způsoby reakce přijdou později: Vaccination (snižuje Resistance) a Differentiation (mění Damage Type nebo efekt).
 
@@ -46,3 +46,20 @@ Podrobnosti o Neutrophilu, B Cell, Opsonization, Levelech, Adaptations, Apoptosi
 - **Otevřená otázka (M2c/M2d): slabá B Cell.** Ve sestavě se 4 Sloty a Adaptations po Runu 10 dojde Macrophage, Neutrophil, Neutrophil, B Cell průměrně do Wave 15,95. Se stejnými Adaptations dojde Macrophage, Neutrophil, Neutrophil, Macrophage do Wave 17,1, i když má Opsonization +75 %. Proti rojům vyhrává plošné poškození. Hodnota Opsonization se má ukázat proti odolným jednotlivým cílům, tedy proti bossovi (M2d) a s Differentiation (Plasma Cell, M2c). Pokud se ani tam neprosadí, zvážit změnu mechaniky, například aby Opsonized Pathogeny zpomalovala nebo aby protilátky zasahovaly víc cílů. Před úpravou počkat na dojmy z hraní.
 - (M2c-1) **Slabá B Cell** zůstává otevřená až do M2c-2 (Plasma Cell) a M2d (boss). Resistance proti Phagocytosis a Chemical ji nepřímo posílí.
 - (M2d-1) Uzavřeno s bossem, viz „Otevřená otázka slabé B Cell je s bossem uzavřená“ v [boss-wave.md](boss-wave.md#rozhodnutí-m2d-1).
+
+## Přehled Immune Cells v panelu (M5-1)
+
+- **Proč:** při hraní hráč sekci Imunitní buňky v pravém panelu skoro nepoužíval. Umisťoval, zvyšoval Levely a diferencoval přes nabídku Slotu na bojišti. Zároveň mu chyběl přehled Levelů (Level viděl jen po kliknutí na buňku). V pozdní hře (7+ obsazených Slotů, všechny s dostupnou Differentiation) obsah sekce přetékal do šířky a celý panel se posouval do strany.
+- **Rozhodnutí:** sekce je jen přehled, bez nákupů. Umístění, Level up, Differentiation a Apoptosis jsou jen v nabídce Slotu.
+  - Jeden kompaktní řádek na obsazený Slot v pořadí Slotů. První řádek: číslo Slotu, Immune Cell Type (po Differentiation Differentiated Type), zlatý ◆ při dostupné Differentiation a vpravo Level („Úr. 20“). Druhý řádek: krátké statistiky jako v nabídce Slotu (poškození s Antigen Presentation, rychlost útoku, dosah; Dendritic Cell bonus sousedům). Lokalita a její bonus jsou v nápovědě řádku.
+  - Prázdné odemčené Sloty mají jeden souhrnný řádek („2 volné pozice“), zamčené Sloty se neukazují. Hlavička sekce dál ukazuje obsazenost.
+  - Klik na řádek (i klávesnicí, řádky jsou tlačítka) otevře nabídku Slotu na bojišti, stejně jako klik na Slot.
+  - Dlouhý název se ořízne trojtečkou, aby řádek zůstal na dvou řádcích. Panel se nikdy neposouvá do strany.
+- **Nabídka Slotu:** štítek prezentace („+155 % prezentace“) je vždy na vlastním řádku pod postupem k Milestone, zarovnaný s jeho levým okrajem. Nabídka tak nemění výšku podle toho, jestli se štítek vejde za text.
+
+## Úroveň ve vybrané Immune Cell (M5-1)
+
+- Když hráč vybere Slot s Immune Cell, uprostřed buňky se rozsvítí číslo rovné jejímu Levelu. Prázdný Slot ani žádný výběr číslo nemají; se zrušením výběru zmizí.
+- Barva: zelená (`palette.levelMark`), zlatá (`palette.differentiationAvailable`), když je pro buňku dostupná Differentiation – stejná podmínka jako zlatý ◆ (`canDifferentiate` a Run neskončil).
+- Jemně pulzuje (průhlednost 0,65–1 a zvětšení o 5 % za 1,6 s reálného času). Střední řez písma a malá velikost s tenkým tmavým obrysem (`statusMarkHalo`), čitelné na každém Immune Cell Type. Je to jediné číslo v buňce, takže nemusí být velké; první tučná a větší verze působila moc kresleně (dojem z hraní); trojmístná čísla jsou menší, aby se vešla do buňky. Nebere události ukazatele.
+- Logika v `src/render/selectedLevelMark.ts` (testovaná), kreslení v `src/render/immuneCells.ts`. Úrovně na bojišti bez výběru zatím nezobrazujeme (rušilo by to).

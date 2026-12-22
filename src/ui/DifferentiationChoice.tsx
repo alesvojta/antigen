@@ -12,8 +12,8 @@ import { StatChangeItem, SynergyLineItem } from './StatIcons';
  * name, a short role, a row of icons for every stat that changes against now,
  * and its synergies. One click commits; the hover text describes the type and
  * says the choice is free but permanent. Hovering or focusing a type that
- * changes the range previews the new range on the battlefield. Shared by the
- * Slot menu on the battlefield and the side panel.
+ * changes the range previews the new range on the battlefield. Lives in the
+ * Slot menu on the battlefield.
  */
 export function DifferentiationChoice({
   controller,
@@ -25,7 +25,7 @@ export function DifferentiationChoice({
   disabled: boolean;
 }) {
   // The Immune Cell this component last showed without a choice: only a choice
-  // that opens while the menu or card is already showing that Immune Cell (the
+  // that opens while the menu is already showing that Immune Cell (the
   // Level up from 4 to 5) arms with a delay; one already open when shown does not.
   const lastWithoutChoice = useRef<number | null>(null);
   const run = controller.run;
@@ -110,7 +110,7 @@ function ChoiceButtons({
             ))}
           </span>
           {choice.synergies.map((line) => (
-            <SynergyLineItem key={line.id} line={line} label={synergyLabel} showState={false} />
+            <SynergyLineItem key={line.id} line={line} label={synergyLabel} />
           ))}
         </button>
       ))}

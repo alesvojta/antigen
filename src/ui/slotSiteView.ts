@@ -67,7 +67,7 @@ export interface SlotMenuStat {
   readonly boosted: boolean;
 }
 
-/** Attack speed shows two decimals, as on the Immune Cell card. */
+/** Attack speed shows two decimals, so its small per-Level gains stay visible. */
 const attackSpeedDecimals: FormatStatOptions = { smallValueDecimals: 2 };
 
 /**

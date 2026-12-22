@@ -3,6 +3,7 @@ import type { AbilityId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { t } from '../i18n';
 import { abilityBar } from './abilityBarView';
+import { keepFloatingWindowsOut } from './FloatingWindow';
 
 /**
  * Ability icons: Fever a thermometer, Inflammation a swollen red drop with a
@@ -44,7 +45,8 @@ export function AbilityIcon({ abilityId }: { abilityId: AbilityId }) {
 /**
  * GLOSSARY: Ability Bar. Bottom centre of the battlefield during a Run, once an
  * Ability is unlocked: a button per unlocked Ability with its icon, name, key
- * and state (charged, effect running, Cooldown, cannot be used). Pointer
+ * and state (charged, effect running, Cooldown, cannot be used). Floating
+ * windows keep out of it. Pointer
  * presses stop here, so they do not close the Slot menu or tap the battlefield.
  */
 export function AbilityBar({ controller }: { controller: GameController }) {
@@ -55,6 +57,7 @@ export function AbilityBar({ controller }: { controller: GameController }) {
       class="ability-bar"
       role="toolbar"
       aria-label={t('abilities.barLabel')}
+      {...keepFloatingWindowsOut}
       onPointerDown={(event) => event.stopPropagation()}
     >
       {buttons.map(({ abilityId, key, name, status, secondsLeft, progress, label }) => (

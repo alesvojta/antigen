@@ -416,11 +416,3 @@ export function synergyContext(run: {
     runUpgradeLevels: Object.fromEntries(Object.entries(run.runUpgrades).map(([id, state]) => [id, state?.level ?? 0])),
   };
 }
-
-/** Synergies on the card of a placed Immune Cell, active against the Run's lineup and Run Upgrades. */
-export function immuneCellSynergies(
-  run: Parameters<typeof synergyContext>[0] & { readonly config: GameConfig },
-  immuneCell: Pick<ImmuneCell, 'immuneCellTypeId' | 'differentiatedTypeId'>,
-): SynergyLine[] {
-  return synergyLines(run.config, immuneCellKind(immuneCell), synergyContext(run));
-}

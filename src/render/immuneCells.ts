@@ -1,4 +1,4 @@
-import { Circle, Container, Graphics, type FederatedPointerEvent } from 'pixi.js';
+import { Circle, Container, Graphics, Text, type FederatedPointerEvent } from 'pixi.js';
 import type { GameController } from '../game/controller';
 import {
   canDifferentiate,
@@ -13,6 +13,7 @@ import { dendrites, presentationLinkPoints, presentationLinks, type DendriticCel
 import { createDifferentiationMarkers, type DifferentiationMarker } from './differentiationMarker';
 import { dashedCircleArcs, idUnit, SLOT_HIT_RADIUS } from './geometry';
 import { palette } from './palette';
+import { selectedLevelMark } from './selectedLevelMark';
 import { slotSiteMotif, type SlotSiteMotif } from './slotSiteMotif';
 
 function isOverCanvas(event: FederatedPointerEvent): boolean {
@@ -65,6 +66,12 @@ const BURST_SECONDS = 0.35;
 const B_CELL_RADIUS = 11;
 /** How long a B Cell pulses after releasing an antibody, in game seconds. */
 const ANTIBODY_RELEASE_SECONDS = 0.25;
+/** Height of the Level number in the selected Immune Cell, in battlefield units (smaller for three digits, to fit inside). */
+const LEVEL_MARK_SIZE = 10;
+const LEVEL_MARK_SIZE_3_DIGITS = 8.5;
+/** The Level number is rasterised this many times larger and scaled down, so it stays crisp when the battlefield is zoomed. */
+const LEVEL_MARK_OVERSAMPLE = 4;
+
 /** One breath of the ring around an Immune Cell whose Differentiation choice just opened, in real seconds. */
 const DIFFERENTIATION_BREATH_SECONDS = 1;
 
@@ -120,9 +127,22 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
   const bodies = new Graphics();
   const strikes = new Graphics();
   const hitAreas = new Container();
-  container.addChild(motifs, slotMarkers, range, presentation, strikes, bodies, hitAreas);
+  // The Level of the selected Immune Cell: one Text, reused; white and tinted, so a colour change needs no re-render.
+  const levelMark = new Text({
+    text: '',
+    style: {
+      fontFamily: 'system-ui, sans-serif',
+      fontWeight: '500',
+      fontSize: LEVEL_MARK_SIZE * LEVEL_MARK_OVERSAMPLE,
+      fill: 0xffffff,
+      stroke: { color: palette.statusMarkHalo, width: 2 * LEVEL_MARK_OVERSAMPLE, join: 'round' },
+    },
+    anchor: 0.5,
+  });
+  levelMark.visible = false;
+  container.addChild(motifs, slotMarkers, range, presentation, strikes, bodies, levelMark, hitAreas);
   // Visuals never take pointer events: only the Slot hit areas do (see createBattlefield).
-  for (const visual of [motifs, slotMarkers, range, presentation, strikes, bodies]) visual.eventMode = 'none';
+  for (const visual of [motifs, slotMarkers, range, presentation, strikes, bodies, levelMark]) visual.eventMode = 'none';
   // The Slot Site motifs only change with the Run (its layout) or the first unlocked Slot.
   let motifsDrawnFor: { run: Run; anyUnlocked: boolean } | null = null;
 
@@ -225,11 +245,28 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
           if (marker) drawDifferentiationMarker(slotMarkers, slot, marker, visualTime);
         }
       }
+      updateLevelMark(levelMark, run, selectedIndex, visualTime);
     },
     destroy() {
       container.destroy({ children: true });
     },
   };
+}
+
+function updateLevelMark(levelMark: Text, run: Run, selectedIndex: number | null, visualTime: number): void {
+  const slot = selectedIndex === null ? null : (run.slots[selectedIndex] ?? null);
+  const immuneCell = slot?.unlocked ? slot.immuneCell : null;
+  // Gold under the same condition as the ◆ Differentiation marker.
+  const differentiable = immuneCell !== null && run.runEnd === null && canDifferentiate(immuneCell, run.config);
+  const mark = selectedLevelMark(immuneCell ? { immuneCell } : null, differentiable, visualTime);
+  levelMark.visible = mark !== null;
+  if (!mark || !immuneCell) return;
+  if (levelMark.text !== mark.text) levelMark.text = mark.text;
+  levelMark.tint = mark.tone === 'differentiation' ? palette.differentiationAvailable : palette.levelMark;
+  levelMark.alpha = mark.alpha;
+  const size = mark.text.length >= 3 ? LEVEL_MARK_SIZE_3_DIGITS : LEVEL_MARK_SIZE;
+  levelMark.scale.set((size / LEVEL_MARK_SIZE / LEVEL_MARK_OVERSAMPLE) * mark.scale);
+  levelMark.position.set(immuneCell.x, immuneCell.y);
 }
 
 function drawImmuneCell(bodies: Graphics, strikes: Graphics, immuneCell: ImmuneCell, run: Run, visualTime: number): void {

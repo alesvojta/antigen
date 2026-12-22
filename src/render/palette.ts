@@ -57,11 +57,15 @@ export const palette = {
   degranulationGranule: 0xf3c8ff,
   /** NETs: pale lilac chromatin fibres, trailing from a NETotic Neutrophil and laid as a mesh on the battlefield. */
   netFibre: 0xe6d2f5,
+  /** The Level number lit up in the selected Immune Cell (gold `differentiationAvailable` when a Differentiation is available). */
+  levelMark: 0x9ee6b8,
+  /** Dark outline under every status mark over a Pathogen, so it stands out against the bodies of a swarm. */
+  statusMarkHalo: 0x0a0d13,
   /** Degranulation on a Pathogen: small droplets just off its rim. */
   degranulation: 0xf29ad0,
   /** Oxidative burst: an expanding ring the size of the splash radius. */
   oxidativeBurst: 0xa8e6d6,
-  /** Fine net of strands over a slowed Pathogen (a shape, not just a tint). */
+  /** Slow on a Pathogen: a knotted ring of net strand around its rim (a shape, not just a tint). */
   slowNet: 0xd8eef5,
   /** B Cell (a lymphocyte): a thin rim of pale blue cytoplasm around a large, dark violet nucleus. */
   bCell: 0x9fd0e0,

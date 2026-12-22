@@ -16,6 +16,7 @@ import { AbilityBar } from './AbilityBar';
 import { abilityForKey } from './abilityBarView';
 import { AudioControls } from './AudioControls';
 import { Battlefield } from './Battlefield';
+import { BattlefieldHud } from './BattlefieldHud';
 import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { ImmunopediaButton } from './ImmunopediaButton';
@@ -148,17 +149,16 @@ export function App({
         {screen === 'run' && <AbilityBar controller={controller} />}
         {/* Above the Ability Bar; the controller hides it after Run End and under the Immunopedia and the Welcome back card. */}
         {screen === 'run' && <NudgeLine controller={controller} />}
+        {/* Top centre: the HUD (with the Paused badge; floating windows keep out of it) and the notices below it, over the floating windows. */}
         {screen === 'run' && !run.runEnd && (
-          <Notice notice={notice} durationMs={latestNotice?.kind === 'bossWave' ? BOSS_WAVE_NOTICE_DURATION_MS : NOTICE_DURATION_MS} />
-        )}
-        {controller.paused && !ended && (
-          <div class="paused-badge" aria-live="polite">
-            {t('controls.paused')}
+          <div class="battlefield-top">
+            <BattlefieldHud run={run} paused={controller.paused && !controller.immunopediaOpen} />
+            <Notice notice={notice} durationMs={latestNotice?.kind === 'bossWave' ? BOSS_WAVE_NOTICE_DURATION_MS : NOTICE_DURATION_MS} />
           </div>
         )}
         {screen === 'run' && <RunEndOverlay controller={controller} onContinue={openMemoryTree} />}
         {screen === 'memoryTree' && <MemoryTreeScreen controller={controller} onNewRun={startNewRun} saveBackup={saveBackup} />}
-        {/* Top right of the battlefield, clear of the Pathogen legend (top left), Paused badge and notices (top centre) and the Ability Bar (bottom). */}
+        {/* Top right of the battlefield, clear of the Pathogen legend (top left), the HUD and notices (top centre) and the Ability Bar (bottom). */}
         {/* The notice about new Entries only over the Run: on the Memory Tree it would cover the Memory balance. */}
         <ImmunopediaButton controller={controller} notice={screen === 'run' && !controller.immunopediaOpen} />
         {controller.immunopediaOpen && <ImmunopediaScreen controller={controller} />}

@@ -114,7 +114,7 @@ export function SlotMenu({
   const { config } = run;
   const kind = immuneCell ? immuneCellKind(immuneCell) : null;
   const siteBonus = kind ? slotSiteBonus(config, slot.slotSite, kind) : null;
-  // A fighting Immune Cell boosted by a Dendritic Cell nearby says so (the panel card shows the boosted damage).
+  // A fighting Immune Cell boosted by a Dendritic Cell nearby says so; the stats above already include the boost.
   const badge =
     immuneCell && !isSupportKind(immuneCellKind(immuneCell)) ? presentationBadge(antigenPresentationBonus(run, slot.index)) : null;
   const presentationBonus = immuneCell ? antigenPresentationBonus(run, slot.index) : 0;

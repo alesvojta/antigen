@@ -23,7 +23,7 @@
 
 Incremental tower defense v prohlížeči. Hráč brání Lymph Node před Pathogeny pomocí Immune Cells a postupně posiluje imunitní systém napříč Runy. Hra má plnou hloubku žánru a k tomu vzdělávací vrstvu: kdo chce, naučí se, jak skutečně funguje imunita.
 
-- **Cíl projektu:** hotová malá hra vydaná na itch.io, zhruba 1–3 měsíce práce po večerech. Bez monetizace.
+- **Cíl projektu:** hotová malá hra, zhruba 1–3 měsíce práce po večerech. Bez monetizace, zveřejněná jako open source na GitHubu (rozhodnutí 2026-12-22). Licence MIT pro celé repo včetně textů Imunopedie. Historie commitů se zveřejní, jak je. README otevřeně uvádí, že projekt je celý vibe coded (veškerý kód napsala AI).
 - **Publikum:** hráči 12+ (teenageři i dospělí). Texty srozumitelné i pro mladší hráče s rodičem.
 - **Platforma:** primárně desktop. Layout držet tak, aby šel později přizpůsobit na výšku (bojiště nahoře, panel dole).
 - **Jazyk:** angličtina jako výchozí, čeština kompletní od začátku.
@@ -75,7 +75,7 @@ Podrobnosti: [docs/design/boss-wave.md](docs/design/boss-wave.md).
 - Ceny rostou exponenciálně: `základ × růst^úroveň`, růst ~1,07–1,15.
 - Hlavní napětí: vylepšit Lymph Node, nebo Immune Cell?
 - **Milníky Levelů:** každý Level přidává Immune Cell poškození lineárně, pravidelné milníkové Levely ho navíc násobí. Lineární růst proti exponenciálním cenám by jinak vedl k tvrdému stropu; milník dává skokové posílení, ke kterému má hráč viditelný cíl („ještě 3 do ×2“), a odměňuje soustředit ATP do jedné Immune Cell místo rozdrobení. UI ukazuje postup k dalšímu milníku a náhled dalšího Levelu milník zvýrazní.
-- **Umístění na bojišti:** klik na prázdný Slot otevře hned vedle něj malou nabídku Immune Cell Types s cenou, klik na obsazený Slot nabídne rychlé zvýšení Levelu. Panel zůstává pro podrobnosti a jako alternativní cesta.
+- **Umístění na bojišti:** klik na prázdný Slot otevře hned vedle něj malou nabídku Immune Cell Types s cenou, klik na obsazený Slot nabídne rychlé zvýšení Levelu. Od M5-1 je nabídka Slotu jediná cesta k nákupům, panel ukazuje jen přehled Immune Cells.
 
 ### Differentiation
 
@@ -218,7 +218,7 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 - **Balancování:** všechna čísla v datových konfiguracích, žádná natvrdo v kódu. Headless simulace odehraje Run s jednoduchou strategií a vypíše, na které Wave skončil a kolik Memory vydělal.
 - **i18n:** vlastní typovaný slovník. EN je zdroj pravdy a build selže, pokud CS nemá všechny klíče. Plurály přes `Intl.PluralRules`, čísla přes `Intl.NumberFormat`. Jazyk se bere z prohlížeče a jde přepnout v nastavení. Texty Immunopedie jsou v samostatných souborech na jazyk.
 - **Uložená hra (Save):** localStorage s číslem verze a řetězem migrací od první verze. Export a import jako base64 string v sekci „Záloha“ na obrazovce Memory Tree, import prochází stejnými migracemi a validací jako načtení ([offline-gain.md](docs/design/offline-gain.md)).
-- **Distribuce:** HTML5 zip na itch.io, průběžné buildy na GitHub Pages pro playtestery.
+- **Distribuce:** veřejný repozitář na GitHubu, hra se hraje z GitHub Pages (build z větve main). Tentýž odkaz dostanou playtesteři.
 
 ### Zásady balancu
 
@@ -239,7 +239,7 @@ Platí pro všechny systémy (stanoveno v M2b). Soubory v [docs/design/](docs/de
 2. **M2 – Immune Cells a Resistance:** Slots, 4 Immune Cell Types, Differentiation, 3 Pathogen Types a boss, Resistance a Mutation.
 3. **M3 – Meta:** Memory Tree, odemykání, Offline Gain, uložená hra a migrace, headless simulace pro balancování.
 4. **M4 – Obsah a učení:** Immunopedia, Facts, kompletní čeština, postupné odhalování UI, Abilities.
-5. **M5 – Polish a vydání:** vizuální efekty, zvuk, přístupnost, playtest, kontrola faktů odborníkem, vydání na itch.io.
+5. **M5 – Polish a vydání:** vizuální efekty, zvuk, přístupnost, playtest, kontrola faktů odborníkem, vydání jako open source na GitHubu.
 
 ### Stav M2
 
@@ -253,4 +253,24 @@ Hotovo: Memory Tree, odemykání, uložená hra a migrace, headless simulace, Of
 
 ### Stav M4
 
-Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Hotovo: M4-2 Immunopedia a Facts (19 Entries, 20 Facts, ilustrace kreslené kódem bojiště). Hotovo (čeká na dojmy): M4-3 postupné odhalování UI a Nudges, viz [progressive-reveal.md](docs/design/progressive-reveal.md). Hotovo: kontrola češtiny (všechny texty přes `t()`, terminologie podle GLOSSARY, adaptace Lymph Vessel česky „Mízní řečiště“, aby se nepletla s lokalitou Mízní céva). Dojmy z hraní v CS (2026-12-22): hráč hrál celou dobu česky, texty jsou v pořádku. **M4 je hotové**, na řadě je M5.
+Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Hotovo: M4-2 Immunopedia a Facts (19 Entries, 20 Facts, ilustrace kreslené kódem bojiště). Hotovo: M4-3 postupné odhalování UI a Nudges, viz [progressive-reveal.md](docs/design/progressive-reveal.md) (dojmy: odhalování sedí, Nudges neruší, doladí se při playtestu). Hotovo: kontrola češtiny (všechny texty přes `t()`, terminologie podle GLOSSARY, adaptace Lymph Vessel česky „Mízní řečiště“, aby se nepletla s lokalitou Mízní céva). Dojmy z hraní v CS (2026-12-22): hráč hrál celou dobu česky, texty jsou v pořádku. **M4 je hotové**, na řadě je M5.
+
+### Stav M5
+
+M5 se dělí na kroky (pořadí rozhodnuto 2026-12-22). Playtest s dalšími hráči začíná co nejdřív, protože na jejich dojmy se čeká. Ze stejného důvodu jde hned ven podklad pro odborníka.
+
+- **Hned:** podklad pro kontrolu odborníkem, [expert-review.md](docs/expert-review.md).
+- **M5-1 Bojiště pro nové hráče** (hotovo, čeká na dojmy, viz [progressive-reveal.md](docs/design/progressive-reveal.md) a [pathogens.md](docs/design/pathogens.md))**:** Wave a ATP přímo na bojišti (pravý panel hráči přehlížejí), lišta Abilities se na úzkém displeji nepřekrývá s oknem Poškození, čitelné značky Opsonized a Slow v hustém roji.
+- **M5-2 Přístupnost a nastavení:** minimální velikost písma 12 px, paleta ověřená simulací deuteranopie, přepínač zápisu čísel (suffixy / vědecký zápis, formátovač ho už umí, v nastavení chybí), klávesnice do vypnutého tlačítka typu ve Slotu, nápovědy dostupné i bez najetí myší, drobnosti ze sekce UI v [known-issues.md](docs/known-issues.md).
+- **M5-3 Playtest build:** ikona a favicon, ověření názvu, příprava repozitáře ke zveřejnění (licence, README, kontrola historie), nasazení na GitHub Pages, sonda pozdních Runů (riziko z M4-1: aktivní hráč s Abilities to má moc snadné). Pak hrají další hráči, dál se pracuje souběžně.
+- **M5-4 Zvuk:** signály Abilities, ambientní „mikroskopický“ loop, doladění mixu ([audio.md](docs/design/audio.md)).
+- **M5-5 Vizuál a efekty:** ilustrace Apoptosis jako rozpadající se buňka, drobnosti ze sekce Vizuál v known-issues, efekty podle dojmů z playtestu. Ilustrace Imunopedie zůstávají kreslené kódem bojiště (rozhodnutí M4-2), samostatné „skutečné ilustrace“ se nedělají.
+- **M5-6 Vydání:** README jako stránka hry (EN, s odkazem na hru a screenshoty), zmínka o kontrole odborníkem až po jejím skutečném proběhnutí, opravy podle playtestu a odborníka.
+
+
+#### Dojmy z hraní (po M5-1, 2026-12-22)
+
+- HUD na bojišti, Boss Wave, pauza v HUD, přetahování oken i značky v roji jsou v pořádku.
+- Sekci Imunitní buňky v panelu hráč skoro nepoužíval a v pozdní hře přetékala do strany. **Rozhodnutí:** sekce je jen přehled (Level, statistiky, ◆ u dostupné Differentiation, klik vybere Slot), nákupy jen v nabídce Slotu. Viz [immune-cells.md](docs/design/immune-cells.md).
+- Chyběl viditelný přehled Levelů. **Rozhodnutí:** přehled v panelu a po výběru Slotu svítí uprostřed buňky číslo Levelu (zelené, zlaté při dostupné Differentiation). Trvalé štítky na bojišti zatím ne, rušily by.
+- Štítek prezentace v nabídce Slotu je vždy na vlastním řádku bez odsazení.

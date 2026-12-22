@@ -11,6 +11,10 @@ export const en = {
   hud: {
     wave: 'Wave {wave}',
     waveLabel: 'Wave',
+    /** The marker in the battlefield HUD while the current Wave is a Boss Wave. */
+    bossWave: 'Boss Wave',
+    /** The battlefield HUD (Wave and ATP) for screen readers. */
+    battlefieldLabel: 'Wave and ATP',
     atp: 'ATP',
     memory: 'Memory',
     lymphNodeHp: 'Lymph Node',
@@ -215,10 +219,8 @@ export const en = {
   },
   immuneCells: {
     title: 'Immune Cells',
-    hint: 'Click a Slot on the battlefield to place an Immune Cell there, or select a Slot here.',
+    hint: 'Click a Slot on the battlefield to place an Immune Cell there.',
     slot: 'Slot {number}',
-    empty: 'Empty',
-    place: 'Place {name}',
     level: 'Lv {level}',
     levelUp: 'Level up',
     milestoneProgress: 'Level {level} — {count} to ×{multiplier}',
@@ -229,35 +231,17 @@ export const en = {
     slotMenu: 'Slot {number} actions',
     closeMenu: 'Close',
     cost: '{cost} ATP',
-    digesting: 'Digesting',
     apoptosis: 'Apoptosis',
     apoptosisConfirm: 'Confirm: +{refund} ATP',
     apoptosisHint: 'The Immune Cell dies and frees its Slot. Returns {percent}% of the ATP invested.',
     occupiedSummary: '{occupied}/{total} occupied',
+    emptySlots: {
+      one: '{count} empty Slot',
+      other: '{count} empty Slots',
+    },
     hints: {
-      net: {
-        one: 'NET: each attack also lays a NET where it hits. Pathogens inside are strongly slowed; the NET itself deals no damage. At most {count} NET at a time: a new one replaces the oldest.',
-        other: 'NET: each attack also lays a NET where it hits. Pathogens inside are strongly slowed; the NET itself deals no damage. At most {count} NETs at a time: a new one replaces the oldest.',
-      },
-      degranulation:
-        'Degranulation: every Pathogen hit, splash included, keeps taking Chemical damage for a while (small dots around it). It does not stack: the strongest applies, and a repeat hit refreshes it.',
-      antibodiesPerAttack: 'Each attack releases several antibodies, each at a different Pathogen, so many more Pathogens get Opsonized.',
-      targetMostHp: 'Aims at the toughest Pathogen in range (the most HP left), where strong Opsonization pays off most.',
-      tissueRepair: 'Tissue Repair: heals the Lymph Node every second, on top of its Regeneration. Grows with Level like damage.',
-      engulf:
-        'Engulf: an attack on a Pathogen with this much HP left or less destroys it at once, but only if the hit alone would not. Every Engulf starts Digestion.',
-      digestion: 'Digestion: after an Engulf, the Immune Cell digests the Pathogen and does not attack for this long.',
-      splashRadius: 'Oxidative burst: every attack also hits all Pathogens within this distance of its target.',
-      slow: 'Slow: every Pathogen hit moves this much slower for a while. Slows do not stack: a repeat hit only refreshes the duration.',
-      opsonization:
-        'Opsonization: antibodies stick to the Pathogen they hit and mark it for the immune system. While Opsonized (small Y shapes on its edge), it takes this much more damage from everything, the Lymph Node included. A repeat hit only refreshes the duration.',
-      damageBonus:
-        'Antigen Presentation: Immune Cells in Slots within reach deal this much more damage, Degranulation and Tissue Repair included. Dendritic Cells do not stack: the strongest applies.',
-      mutationSlowdown:
-        'While a Dendritic Cell is on the battlefield, every Resistance increase at a Mutation is this much smaller. Drops stay as they are. Dendritic Cells do not stack: the strongest applies.',
       presentationBadge:
         'Antigen Presentation: a Dendritic Cell nearby boosts this Immune Cell. The damage shown already includes it (Degranulation and Tissue Repair too).',
-      presentationRange: 'Antigen Presentation reaches every Slot whose centre is this close to its own.',
     },
     stats: {
       damage: 'Damage',
@@ -268,8 +252,6 @@ export const en = {
       splashRadius: 'Splash Radius',
       slow: 'Slow',
       opsonization: 'Opsonization',
-      damageMultiplier: 'Milestone bonus',
-      nextLevel: 'Next Level',
       net: 'NET',
       degranulation: 'Degranulation',
       antibodiesPerAttack: 'Antibodies',
@@ -277,34 +259,11 @@ export const en = {
       tissueRepair: 'Tissue Repair',
       damageBonus: 'Damage bonus',
       mutationSlowdown: 'Mutation slowdown',
-      presentationRange: 'Reach',
     },
     values: {
-      damage: '{value} ({damageType})',
       attackSpeed: '{value}/s',
-      range: '{value}',
-      engulf: 'at most {value}% HP',
-      engulfOpsonized: 'at most {value}% HP ({opsonized}% if Opsonized)',
-      net: '−{value}% inside, radius {radius}, for {seconds} s',
-      degranulation: '{value} damage/s for {seconds} s',
-      antibodiesPerAttack: '{count} per attack, each at another Pathogen',
-      targetMostHp: 'The Pathogen with the most HP',
-      tissueRepair: '+{value} HP/s',
-      digestion: '{value} s',
-      splashRadius: '{value}',
-      slow: '−{value}% for {seconds} s',
-      opsonization: '+{value}% damage for {seconds} s',
-      damageMultiplier: '×{value} damage',
-      nextLevelDamage: '{current} → {next} damage',
-      nextLevelMilestone: '{current} → {next} damage (milestone ×{multiplier})',
       damageBonus: '+{value}% to neighbours',
-      mutationSlowdown: '−{value}% Resistance gain',
-      mutationSlowdownNone: 'None',
-      presentationRange: '{value}',
       presentationBadge: '+{value}% presentation',
-      bonusPercent: '+{value}%',
-      nextLevelDamageBonus: '{current} → {next} damage bonus',
-      nextLevelDamageBonusMilestone: '{current} → {next} damage bonus (milestone)',
     },
     names: {
       macrophage: 'Macrophage',

@@ -11,7 +11,7 @@ const CONFIRM_TIMEOUT_MS = 3000;
  * clicks it takes two: the first turns it into a confirmation showing the ATP
  * returned, the second confirms. The confirmation lapses after a few seconds,
  * on a click or focus elsewhere, and when the button goes away (menu closed).
- * Shared by the Slot menu on the battlefield and the side panel.
+ * Lives in the Slot menu on the battlefield.
  */
 export function ApoptosisButton({
   controller,

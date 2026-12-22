@@ -38,3 +38,18 @@ Podrobnosti o Influenze, Candidě, tematických Waves a legendě Pathogenů; př
 ## Dojmy z hraní (M2b)
 
 - **Dojmy z hraní (po M2b):** Influenza vytváří příjemný tlak na rychlé dočištění. Značky Opsonized a Slow jsou čitelné, dokud se Pathogeny nenahrnou kolem Lymph Node. V hustém roji je obraz zmatený. Řeší se až v polishi (M5), protože se Pathogeny ještě budou měnit.
+
+## Čitelné značky v roji (M5-1)
+
+- **Problém:** značky Slow, Opsonization a Degranulation se kreslily uvnitř zobrazení každého Pathogenu. V hustém roji kolem Lymph Node je zakrývala těla sousedů a jemné síťky Slow (u Candidy velké přes celé tělo) splývaly v nečitelnou změť.
+- **Řešení:**
+  - Značky mají vlastní vrstvu nad všemi těly Pathogenů (pod projektily). Žádné tělo je nezakryje.
+  - Každá značka leží na tmavém obrysu, takže vynikne i na pestrých tělech.
+  - Slow už není síťka přes tělo, ale prstýnek z vlákna sítě těsně kolem obvodu se 6 uzlíky. Barva zůstala (bledě modrá).
+  - Opsonized má 3 výraznější protilátková Y (místo 5 drobných) na obvodu, ramena k povrchu, nožky ven. Barva zůstala (zlatá).
+  - Degranulation má 3 kapky mezi Y, stejně jako dřív.
+  - Stavy se rozliší tvarem (prstýnek s uzlíky, Y, kapky), nejen barvou.
+  - Značky se kreslí ve skutečné velikosti podle poloměru Pathogen Type (ne škálováním), takže mají stejně silnou čáru u Influenzy i Candidy. Drobné Pathogeny dostanou značky aspoň pro poloměr 7,5.
+  - Boss má značky stejně. Jeho ukazatel HP s „Y“ zůstal beze změny.
+- **Výkon:** sdílené `GraphicsContext` pro každou kombinaci značky a poloměru (jen pár Pathogen Types), kontejner značek je součástí poolu zobrazení Pathogenu. Pathogen bez stavu má kontejner skrytý, takže se neprochází.
+- **Logika** (průhlednost při doznívání, obvod značek) je v `src/render/statusMarks.ts` s testy.

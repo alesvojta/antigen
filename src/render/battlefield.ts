@@ -7,6 +7,7 @@ import { createImmuneCellLayer } from './immuneCells';
 import { battlefieldTransform, cocciChainLength, idUnit, lerpColor, netOpacity, netStrands } from './geometry';
 import { abilityEffectIntensity, inflammationGlow } from './abilityEffects';
 import { bossHpBar } from './bossHpBar';
+import { statusMarkRim, statusMarks } from './statusMarks';
 import { cocciChainLengths, pathogenShape, schistosomaShape, shapeBounds, type PathogenShape } from './pathogenShapes';
 import { drawLymphNodeBody } from './lymphNode';
 import { palette } from './palette';
@@ -36,23 +37,13 @@ const INFLAMMATION_GLOW_ALPHA = 0.34;
 const INFLAMMATION_SLOT_RADIUS = 17;
 /** Redraw the HP ring only when HP changes by more than this fraction. */
 const HP_RING_EPSILON = 0.002;
-/** The slow net shape is drawn at this radius and scaled to each Pathogen Type. */
-const SLOW_NET_RADIUS = 10;
-/** The slow net fades out over a slow's last this many seconds. */
-const SLOW_NET_FADE_SECONDS = 0.3;
-/** The Opsonization marks are drawn on a rim of this radius and scaled to each Pathogen Type. */
-const OPSONIZATION_RIM_RADIUS = 10;
+/** Knots on the Slow ring (the net strand around a slowed Pathogen). */
+const SLOW_KNOT_COUNT = 6;
 /** Antibodies stuck on the rim of an Opsonized Pathogen. */
-const OPSONIZATION_MARK_COUNT = 5;
-/** The Opsonization marks fade out over its last this many seconds. */
-const OPSONIZATION_FADE_SECONDS = 0.5;
-/** Tiny Pathogens (Influenza) get marks no smaller than for this radius, so the Ys stay legible. */
-const MIN_MARKED_RADIUS = 7.5;
-/** The Degranulation droplets are drawn around a rim of this radius and scaled to each Pathogen Type. */
-const DEGRANULATION_RIM_RADIUS = 10;
-const DEGRANULATION_DROPLET_COUNT = 4;
-/** The Degranulation droplets fade out over its last this many seconds. */
-const DEGRANULATION_FADE_SECONDS = 0.4;
+const OPSONIZATION_MARK_COUNT = 3;
+const DEGRANULATION_DROPLET_COUNT = 3;
+/** Every status mark sits on a dark outline this much wider than its strokes (world units). */
+const STATUS_MARK_HALO = 1.8;
 /** Memory B Cell antibodies (high affinity) fly a little larger than other antibodies. */
 const MEMORY_B_CELL_ANTIBODY_SCALE = 1.4;
 /** Tissue Repair: "+" particles rising around the Lymph Node, each living this long (real seconds). */
@@ -71,11 +62,16 @@ interface PathogenDisplay {
   /** A boss's body, redrawn every frame (it undulates and pulses); hidden for other Pathogens. */
   readonly animatedBody: Graphics;
   readonly hpBar: Graphics;
-  /** Fine net over the Pathogen while it is slowed (shares one context). */
-  readonly slowNet: Graphics;
-  /** Small antibody Ys on the rim while the Pathogen is Opsonized (shares one context). */
+  /**
+   * The status marks, in the mark layer above every Pathogen body (so a swarm's
+   * neighbours never cover them), following the Pathogen; hidden when it has none.
+   */
+  readonly marks: Container;
+  /** Knotted ring of net strand around the rim while the Pathogen is slowed (shared context per rim). */
+  readonly slowMark: Graphics;
+  /** Antibody Ys on the rim while the Pathogen is Opsonized (shared context per rim). */
   readonly opsonizationMarks: Graphics;
-  /** Small droplets just off the rim while the Pathogen suffers Degranulation (shares one context). */
+  /** Droplets just off the rim while the Pathogen suffers Degranulation (shared context per rim). */
   readonly degranulationDroplets: Graphics;
   id: number;
   lastHp: number;
@@ -121,6 +117,7 @@ export async function createBattlefield(
   const immuneCellLayer = createImmuneCellLayer(controller);
   const netLayer = new Graphics();
   const pathogenLayer = new Container();
+  const markLayer = new Container();
   const projectileLayer = new Container();
   world.addChild(
     slide,
@@ -132,6 +129,7 @@ export async function createBattlefield(
     immuneCellLayer.container,
     netLayer,
     pathogenLayer,
+    markLayer,
     projectileLayer,
   );
   // Fever's edge lies on the background, under every battlefield entity.
@@ -140,7 +138,7 @@ export async function createBattlefield(
   // hit-tests every descendant of an interactive parent, so a visual drawn over a
   // Slot (a NET, a Pathogen, a projectile) would otherwise win the hit test and
   // turn a tap on the Immune Cell under it into a tap on the empty battlefield.
-  const decorations = [background, feverEdge, inflammationCue, slide, rangeRing, lymphNodeBody, tissueRepairCue, hpRing, netLayer, pathogenLayer, projectileLayer];
+  const decorations = [background, feverEdge, inflammationCue, slide, rangeRing, lymphNodeBody, tissueRepairCue, hpRing, netLayer, pathogenLayer, markLayer, projectileLayer];
   for (const decoration of decorations) decoration.eventMode = 'none';
   // A tap on the battlefield outside any Slot clears the selection and closes the Slot menu (Slot taps bubble here too).
   app.stage.eventMode = 'static';
@@ -151,9 +149,7 @@ export async function createBattlefield(
 
   const pathogenContexts = createPathogenContexts();
   const projectileContexts = createProjectileContexts();
-  const slowNetContext = createSlowNetContext();
-  const opsonizationContext = createOpsonizationContext();
-  const degranulationContext = createDegranulationContext();
+  const markContexts = createStatusMarkContexts();
 
   const pathogenDisplays = new Map<number, PathogenDisplay>();
   const pathogenPool: PathogenDisplay[] = [];
@@ -200,12 +196,16 @@ export async function createBattlefield(
   };
 
   const acquirePathogenDisplay = (pathogen: Pathogen): PathogenDisplay => {
-    const display = pathogenPool.pop() ?? createPathogenDisplay(slowNetContext, opsonizationContext, degranulationContext);
+    const display = pathogenPool.pop() ?? createPathogenDisplay();
     display.id = pathogen.id;
-    display.slowNet.visible = false;
-    display.opsonizationMarks.visible = false;
-    display.degranulationDroplets.visible = false;
-    const isBoss = lastRun!.config.pathogenTypes[pathogen.pathogenTypeId].boss !== undefined;
+    const typeConfig = lastRun!.config.pathogenTypes[pathogen.pathogenTypeId];
+    // The rim of the marks depends only on the Pathogen Type, so the shared contexts are set once.
+    const rim = statusMarkRim(typeConfig.radius);
+    display.slowMark.context = markContexts.slow(rim);
+    display.opsonizationMarks.context = markContexts.opsonization(rim);
+    display.degranulationDroplets.context = markContexts.degranulation(rim);
+    display.marks.visible = false;
+    const isBoss = typeConfig.boss !== undefined;
     display.body.context = shapeFor(pathogen, pathogenContexts);
     display.body.visible = !isBoss;
     display.animatedBody.visible = isBoss;
@@ -220,6 +220,7 @@ export async function createBattlefield(
     display.wobblePhase = idUnit(pathogen.id, 2) * Math.PI * 2;
     display.root.visible = true;
     pathogenLayer.addChild(display.root);
+    markLayer.addChild(display.marks);
     return display;
   };
 
@@ -232,6 +233,7 @@ export async function createBattlefield(
       }
       display.seenFrame = frame;
       display.root.position.set(pathogen.x, pathogen.y);
+      updateStatusMarks(display, pathogen, visualTime);
       const boss = typeConfigs[pathogen.pathogenTypeId].boss;
       if (boss) {
         updateBoss(display, pathogen, boss, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
@@ -239,9 +241,6 @@ export async function createBattlefield(
         const wobble = pathogen.inContact ? 0.6 : 0.25;
         display.body.rotation = display.baseRotation + Math.sin(visualTime * 0.8 + display.wobblePhase) * wobble;
       }
-      updateSlowNet(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
-      updateOpsonizationMarks(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
-      updateDegranulationDroplets(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
 
       if (pathogen.hp !== display.lastHp || pathogen.maxHp !== display.lastMaxHp) {
         display.lastHp = pathogen.hp;
@@ -261,6 +260,7 @@ export async function createBattlefield(
       if (display.seenFrame === frame) continue;
       pathogenDisplays.delete(id);
       pathogenLayer.removeChild(display.root);
+      markLayer.removeChild(display.marks);
       pathogenPool.push(display);
     }
   };
@@ -321,7 +321,7 @@ export async function createBattlefield(
       unsubscribe();
       // Pooled and live displays share contexts: destroy them without their
       // contexts first, then the shared contexts, then the app.
-      const pathogenRoots = [...pathogenDisplays.values(), ...pathogenPool].map((d) => d.root);
+      const pathogenRoots = [...pathogenDisplays.values(), ...pathogenPool].flatMap((d) => [d.root, d.marks]);
       for (const root of pathogenRoots) root.destroy({ children: true });
       const projectileGraphics = [...projectileDisplays.values(), ...projectilePool].map((d) => d.graphics);
       for (const graphics of projectileGraphics) graphics.destroy();
@@ -332,38 +332,33 @@ export async function createBattlefield(
       pathogenContexts.schistosoma.destroy();
       projectileContexts.neutral.destroy();
       projectileContexts.antibody.destroy();
-      slowNetContext.destroy();
-      opsonizationContext.destroy();
-      degranulationContext.destroy();
+      markContexts.destroy();
       immuneCellLayer.destroy();
       app.destroy(true, { children: true });
     },
   };
 }
 
-function createPathogenDisplay(
-  slowNetContext: GraphicsContext,
-  opsonizationContext: GraphicsContext,
-  degranulationContext: GraphicsContext,
-): PathogenDisplay {
+function createPathogenDisplay(): PathogenDisplay {
   const root = new Container();
   const body = new Graphics();
   const animatedBody = new Graphics();
   animatedBody.visible = false;
   const hpBar = new Graphics();
-  const slowNet = new Graphics(slowNetContext);
-  slowNet.visible = false;
-  const opsonizationMarks = new Graphics(opsonizationContext);
-  opsonizationMarks.visible = false;
-  const degranulationDroplets = new Graphics(degranulationContext);
-  degranulationDroplets.visible = false;
-  root.addChild(body, animatedBody, slowNet, degranulationDroplets, opsonizationMarks, hpBar);
+  root.addChild(body, animatedBody, hpBar);
+  const marks = new Container();
+  const slowMark = new Graphics();
+  const opsonizationMarks = new Graphics();
+  const degranulationDroplets = new Graphics();
+  // Ys on top: they reach over the Slow ring and between the droplets.
+  marks.addChild(slowMark, degranulationDroplets, opsonizationMarks);
   return {
     root,
     body,
     animatedBody,
     hpBar,
-    slowNet,
+    marks,
+    slowMark,
     opsonizationMarks,
     degranulationDroplets,
     id: 0,
@@ -439,49 +434,6 @@ function drawShape(context: GraphicsContext, shape: PathogenShape): GraphicsCont
   return context;
 }
 
-/**
- * A slowed Pathogen is wrapped in a fine net of strands (a shape, so it reads
- * without colour too), slowly turning and fading out as the slow runs out.
- */
-function updateSlowNet(display: PathogenDisplay, pathogen: Pathogen, pathogenRadius: number, time: number): void {
-  const slow = pathogen.slow;
-  display.slowNet.visible = slow !== null;
-  if (!slow) return;
-  display.slowNet.scale.set((pathogenRadius * 1.3) / SLOW_NET_RADIUS);
-  display.slowNet.rotation = display.baseRotation + time * 0.4;
-  display.slowNet.alpha = Math.min(1, slow.secondsLeft / SLOW_NET_FADE_SECONDS);
-}
-
-/** Two crossing sets of strands inside a circle, with knots where they cross: a fine net. */
-function createSlowNetContext(): GraphicsContext {
-  const r = SLOW_NET_RADIUS;
-  const context = new GraphicsContext();
-  const offsets = [-0.55, 0, 0.55];
-  for (const angle of [Math.PI / 4, -Math.PI / 4]) {
-    const dx = Math.cos(angle);
-    const dy = Math.sin(angle);
-    for (const offset of offsets) {
-      // A chord of the circle, `offset × r` from its centre, along (dx, dy).
-      const half = r * Math.sqrt(1 - offset * offset);
-      const ox = -dy * offset * r;
-      const oy = dx * offset * r;
-      context.moveTo(ox - dx * half, oy - dy * half).lineTo(ox + dx * half, oy + dy * half);
-    }
-  }
-  context.stroke({ color: palette.slowNet, alpha: 0.6, width: 0.6, cap: 'round' });
-  context.circle(0, 0, r).stroke({ color: palette.slowNet, alpha: 0.45, width: 0.6 });
-  // Knots at the crossings inside the circle.
-  // A +45° strand at offset a crosses a −45° strand at offset b here (the normals are orthogonal).
-  for (const a of offsets) {
-    for (const b of offsets) {
-      const x = r * Math.SQRT1_2 * (b - a);
-      const y = r * Math.SQRT1_2 * (a + b);
-      if (Math.hypot(x, y) < r * 0.95) context.circle(x, y, 0.7).fill({ color: palette.slowNet, alpha: 0.75 });
-    }
-  }
-  return context;
-}
-
 /** Shared projectile shapes: the Lymph Node's Neutral shots and the B Cell's antibodies. */
 interface ProjectileContexts {
   readonly neutral: GraphicsContext;
@@ -530,7 +482,17 @@ function createAntibodyContext(): GraphicsContext {
  * direction (ux, uy) and the stem pointing the other way, scaled by `length`.
  * Shared by antibodies in flight and those stuck on Opsonized Pathogens.
  */
-function drawY(context: GraphicsContext, x: number, y: number, ux: number, uy: number, length: number, width: number): void {
+function drawY(
+  context: GraphicsContext,
+  x: number,
+  y: number,
+  ux: number,
+  uy: number,
+  length: number,
+  width: number,
+  color: number = palette.antibody,
+  alpha = 0.95,
+): void {
   const spread = 0.6;
   const cos = Math.cos(spread);
   const sin = Math.sin(spread);
@@ -544,66 +506,122 @@ function drawY(context: GraphicsContext, x: number, y: number, ux: number, uy: n
     .moveTo(x + arm1[0] * armLength, y + arm1[1] * armLength)
     .lineTo(x, y)
     .lineTo(x + arm2[0] * armLength, y + arm2[1] * armLength)
-    .stroke({ color: palette.antibody, alpha: 0.95, width, cap: 'round', join: 'round' });
+    .stroke({ color, alpha, width, cap: 'round', join: 'round' });
 }
 
 /**
- * An Opsonized Pathogen carries a few small antibody Ys on its rim, arms
- * gripping the surface and stems pointing outward: a shape outside the body,
- * so it reads without colour and alongside the slow net inside it. The marks
- * slowly turn and fade out as the Opsonization runs out.
+ * The status marks follow the Pathogen in their own layer above every
+ * Pathogen body, so neighbours in a swarm never cover them. Each status has
+ * its own shape (a knotted ring, antibody Ys, droplets), so they read without
+ * colour too; each turns slowly and fades out as its status runs out.
  */
-function updateOpsonizationMarks(display: PathogenDisplay, pathogen: Pathogen, pathogenRadius: number, time: number): void {
-  const opsonization = pathogen.opsonization;
-  display.opsonizationMarks.visible = opsonization !== null;
-  if (!opsonization) return;
-  display.opsonizationMarks.scale.set(Math.max(pathogenRadius, MIN_MARKED_RADIUS) / OPSONIZATION_RIM_RADIUS);
-  display.opsonizationMarks.rotation = display.baseRotation - time * 0.3;
-  display.opsonizationMarks.alpha = Math.min(1, opsonization.secondsLeft / OPSONIZATION_FADE_SECONDS);
+function updateStatusMarks(display: PathogenDisplay, pathogen: Pathogen, time: number): void {
+  const marks = statusMarks(pathogen);
+  display.marks.visible = marks.slow !== null || marks.opsonization !== null || marks.degranulation !== null;
+  if (!display.marks.visible) return;
+  display.marks.position.set(pathogen.x, pathogen.y);
+  showMark(display.slowMark, marks.slow, display.baseRotation + time * 0.4);
+  showMark(display.opsonizationMarks, marks.opsonization, display.baseRotation - time * 0.3);
+  showMark(display.degranulationDroplets, marks.degranulation, display.baseRotation + time * 0.5);
+  if (marks.degranulation) display.degranulationDroplets.scale.set(1 + 0.06 * Math.sin(time * 4 + display.wobblePhase));
 }
 
-function createOpsonizationContext(): GraphicsContext {
+function showMark(graphics: Graphics, mark: { readonly alpha: number } | null, rotation: number): void {
+  graphics.visible = mark !== null;
+  if (!mark) return;
+  graphics.alpha = mark.alpha;
+  graphics.rotation = rotation;
+}
+
+/**
+ * Shared status mark contexts, one per rim radius (a few Pathogen Types), drawn
+ * at their real size so every mark has the same bold stroke whatever its Pathogen.
+ */
+interface StatusMarkContexts {
+  slow(rimRadius: number): GraphicsContext;
+  opsonization(rimRadius: number): GraphicsContext;
+  degranulation(rimRadius: number): GraphicsContext;
+  destroy(): void;
+}
+
+function createStatusMarkContexts(): StatusMarkContexts {
+  const caches: Map<number, GraphicsContext>[] = [];
+  const cached = (draw: (rimRadius: number) => GraphicsContext) => {
+    const cache = new Map<number, GraphicsContext>();
+    caches.push(cache);
+    return (rimRadius: number) => {
+      let context = cache.get(rimRadius);
+      if (!context) cache.set(rimRadius, (context = draw(rimRadius)));
+      return context;
+    };
+  };
+  return {
+    slow: cached(createSlowMarkContext),
+    opsonization: cached(createOpsonizationContext),
+    degranulation: cached(createDegranulationContext),
+    destroy() {
+      for (const cache of caches) for (const context of cache.values()) context.destroy();
+    },
+  };
+}
+
+/** A slowed Pathogen: a ring of net strand just outside its rim, with knots along it. */
+function createSlowMarkContext(rimRadius: number): GraphicsContext {
+  const r = rimRadius + 0.8;
+  const width = 1.1;
+  const knot = 1.4;
   const context = new GraphicsContext();
-  for (let i = 0; i < OPSONIZATION_MARK_COUNT; i++) {
-    const angle = (i / OPSONIZATION_MARK_COUNT) * Math.PI * 2;
-    const ux = Math.cos(angle);
-    const uy = Math.sin(angle);
-    // Fork just outside the rim; arms point inward to the surface, stem outward.
-    const fork = OPSONIZATION_RIM_RADIUS + 2.2;
-    drawY(context, ux * fork, uy * fork, -ux, -uy, 3.6, 1);
+  const knots = Array.from({ length: SLOW_KNOT_COUNT }, (_, i) => (i / SLOW_KNOT_COUNT) * Math.PI * 2);
+  context.circle(0, 0, r).stroke({ color: palette.statusMarkHalo, alpha: 0.7, width: width + STATUS_MARK_HALO });
+  for (const angle of knots) context.circle(Math.cos(angle) * r, Math.sin(angle) * r, knot + STATUS_MARK_HALO / 2).fill({ color: palette.statusMarkHalo, alpha: 0.7 });
+  context.circle(0, 0, r).stroke({ color: palette.slowNet, alpha: 0.9, width });
+  for (const angle of knots) context.circle(Math.cos(angle) * r, Math.sin(angle) * r, knot).fill({ color: palette.slowNet, alpha: 1 });
+  return context;
+}
+
+/**
+ * An Opsonized Pathogen carries antibody Ys on its rim, arms gripping the
+ * surface and stems pointing outward.
+ */
+function createOpsonizationContext(rimRadius: number): GraphicsContext {
+  const context = new GraphicsContext();
+  const length = 4.2;
+  const width = 1.4;
+  const fork = rimRadius + 3.2;
+  for (const [color, alpha, strokeWidth] of [
+    [palette.statusMarkHalo, 0.75, width + STATUS_MARK_HALO],
+    [palette.antibody, 1, width],
+  ] as const) {
+    for (let i = 0; i < OPSONIZATION_MARK_COUNT; i++) {
+      const angle = (i / OPSONIZATION_MARK_COUNT) * Math.PI * 2;
+      const ux = Math.cos(angle);
+      const uy = Math.sin(angle);
+      drawY(context, ux * fork, uy * fork, -ux, -uy, length, strokeWidth, color, alpha);
+    }
   }
   return context;
 }
 
 /**
- * A Pathogen suffering Degranulation sheds a few small droplets just off its
- * rim, between where the Opsonization Ys sit: round dots, unlike the Ys and the
- * slow net, so all three read by shape. They drift in and out slightly and
- * fade out as the Degranulation runs out.
+ * A Pathogen suffering Degranulation sheds droplets (a dot with a smaller one
+ * trailing outward) just off its rim, between where the Opsonization Ys sit.
  */
-function updateDegranulationDroplets(display: PathogenDisplay, pathogen: Pathogen, pathogenRadius: number, time: number): void {
-  const degranulation = pathogen.degranulation;
-  display.degranulationDroplets.visible = degranulation !== null;
-  if (!degranulation) return;
-  const breathe = 1 + 0.06 * Math.sin(time * 4 + display.wobblePhase);
-  display.degranulationDroplets.scale.set((Math.max(pathogenRadius, MIN_MARKED_RADIUS) / DEGRANULATION_RIM_RADIUS) * breathe);
-  display.degranulationDroplets.rotation = display.baseRotation + time * 0.5;
-  display.degranulationDroplets.alpha = Math.min(1, degranulation.secondsLeft / DEGRANULATION_FADE_SECONDS);
-}
-
-/** Droplets (a dot with a smaller one trailing outward) on a rim, offset from the Opsonization Ys. */
-function createDegranulationContext(): GraphicsContext {
+function createDegranulationContext(rimRadius: number): GraphicsContext {
   const context = new GraphicsContext();
+  const r = rimRadius + 2.4;
   for (let i = 0; i < DEGRANULATION_DROPLET_COUNT; i++) {
     const angle = ((i + 0.5) / DEGRANULATION_DROPLET_COUNT) * Math.PI * 2;
     const ux = Math.cos(angle);
     const uy = Math.sin(angle);
-    const r = DEGRANULATION_RIM_RADIUS + 1.6;
     context
-      .circle(ux * r, uy * r, 1.8)
-      .fill({ color: palette.degranulation, alpha: 0.95 })
-      .circle(ux * (r + 2.6), uy * (r + 2.6), 0.85)
-      .fill({ color: palette.degranulation, alpha: 0.7 });
+      .circle(ux * r, uy * r, 2 + STATUS_MARK_HALO / 2)
+      .fill({ color: palette.statusMarkHalo, alpha: 0.7 })
+      .circle(ux * (r + 2.9), uy * (r + 2.9), 1 + STATUS_MARK_HALO / 2)
+      .fill({ color: palette.statusMarkHalo, alpha: 0.6 })
+      .circle(ux * r, uy * r, 2)
+      .fill({ color: palette.degranulation, alpha: 1 })
+      .circle(ux * (r + 2.9), uy * (r + 2.9), 1)
+      .fill({ color: palette.degranulation, alpha: 0.85 });
   }
   return context;
 }

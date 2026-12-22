@@ -136,14 +136,10 @@ export function StatChangeItem({ change }: { change: StatChange }) {
   );
 }
 
-/**
- * A synergy line: link icon, the partner's icons and a short text. With
- * `showState`, it is highlighted while active and dimmed otherwise.
- */
-export function SynergyLineItem({ line, label, showState }: { line: SynergyLine; label: string; showState: boolean }) {
-  const state = showState ? (line.active ? ' synergy-active' : ' synergy-inactive') : '';
+/** A synergy line: link icon, the partner's icons and a short text. */
+export function SynergyLineItem({ line, label }: { line: SynergyLine; label: string }) {
   return (
-    <span class={`synergy${state}`} title={`${label}: ${line.text}\n${line.hint}`}>
+    <span class="synergy" title={`${label}: ${line.text}\n${line.hint}`}>
       <SynergyIcon />
       <span class="synergy-partners">
         {line.partnerIcons.map((damageType) => (
