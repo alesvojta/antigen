@@ -1,9 +1,11 @@
 import { Application, Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { BossConfig, PathogenTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
+import type { AbilityId } from '../data/config';
 import { tissueRepair, type LymphNode, type Net, type Pathogen, type Projectile, type Run } from '../sim';
 import { createImmuneCellLayer } from './immuneCells';
 import { battlefieldTransform, cocciChainLength, idUnit, lerpColor, netOpacity, netStrands } from './geometry';
+import { abilityEffectIntensity, inflammationGlow } from './abilityEffects';
 import { bossHpBar } from './bossHpBar';
 import { cocciChainLengths, pathogenShape, schistosomaShape, shapeBounds, type PathogenShape } from './pathogenShapes';
 import { palette } from './palette';
@@ -21,6 +23,17 @@ export interface BattlefieldRenderer {
 const LYMPH_NODE_OUTLINE_POINTS = 56;
 const SLIDE_DEBRIS_COUNT = 140;
 const VIGNETTE_RINGS = 28;
+/** Fever's warm edge: as many rings as the vignette, from this share of the shorter side outwards. */
+const FEVER_EDGE_INNER = 0.3;
+/** Fever's edge at its strongest (outermost ring). */
+const FEVER_EDGE_ALPHA = 0.2;
+/** Inflammation's glow: soft rings out to this multiple of the body's radius… */
+const INFLAMMATION_GLOW_REACH = 1.8;
+const INFLAMMATION_GLOW_RINGS = 6;
+/** …at most this opaque next to the body. */
+const INFLAMMATION_GLOW_ALPHA = 0.34;
+/** Occupied Slots glow around this radius (about an Immune Cell's body). */
+const INFLAMMATION_SLOT_RADIUS = 17;
 /** Redraw the HP ring only when HP changes by more than this fraction. */
 const HP_RING_EPSILON = 0.002;
 /** The slow net shape is drawn at this radius and scaled to each Pathogen Type. */
@@ -97,6 +110,8 @@ export async function createBattlefield(
   container.appendChild(app.canvas);
 
   const background = new Graphics();
+  const feverEdge = new Graphics();
+  const inflammationCue = new Graphics();
   const world = new Container();
   const slide = drawSlide(controller.run.config.battlefield.radius);
   const rangeRing = new Graphics();
@@ -110,6 +125,7 @@ export async function createBattlefield(
   world.addChild(
     slide,
     rangeRing,
+    inflammationCue,
     lymphNodeBody,
     tissueRepairCue,
     hpRing,
@@ -118,12 +134,13 @@ export async function createBattlefield(
     pathogenLayer,
     projectileLayer,
   );
-  app.stage.addChild(background, world);
+  // Fever's edge lies on the background, under every battlefield entity.
+  app.stage.addChild(background, feverEdge, world);
   // Only the Slot hit areas take pointer events. The stage is 'static', and Pixi
   // hit-tests every descendant of an interactive parent, so a visual drawn over a
   // Slot (a NET, a Pathogen, a projectile) would otherwise win the hit test and
   // turn a tap on the Immune Cell under it into a tap on the empty battlefield.
-  const decorations = [background, slide, rangeRing, lymphNodeBody, tissueRepairCue, hpRing, netLayer, pathogenLayer, projectileLayer];
+  const decorations = [background, feverEdge, inflammationCue, slide, rangeRing, lymphNodeBody, tissueRepairCue, hpRing, netLayer, pathogenLayer, projectileLayer];
   for (const decoration of decorations) decoration.eventMode = 'none';
   // A tap on the battlefield outside any Slot clears the selection and closes the Slot menu (Slot taps bubble here too).
   app.stage.eventMode = 'static';
@@ -161,6 +178,7 @@ export async function createBattlefield(
     world.position.set(transform.x, transform.y);
     world.scale.set(transform.scale);
     drawBackground(background, width, height);
+    drawFeverEdge(feverEdge, width, height);
   };
 
   const updateLymphNode = (lymphNode: LymphNode) => {
@@ -288,6 +306,9 @@ export async function createBattlefield(
     layout(run);
     updateLymphNode(run.lymphNode);
     drawTissueRepairCue(tissueRepairCue, run.lymphNode.radius, tissueRepair(run) > 0 && run.runEnd === null, visualTime);
+    feverEdge.alpha = effectIntensity(run, 'fever');
+    feverEdge.visible = feverEdge.alpha > 0;
+    drawInflammationCue(inflammationCue, run, inflammationGlow(effectIntensity(run, 'inflammation'), visualTime));
     immuneCellLayer.update(run, visualTime);
     drawNets(netLayer, run.nets);
     updatePathogens(run.pathogens, run.config.pathogenTypes);
@@ -616,6 +637,53 @@ function drawNets(graphics: Graphics, nets: readonly Net[]): void {
         )
         .stroke({ color: palette.netFibre, alpha: 0.38 * opacity, width: 0.8, cap: 'round' });
     }
+  }
+}
+
+/** 0–1 on-screen strength of a lasting Ability's effect now (0 after Run End). */
+function effectIntensity(run: Run, abilityId: Exclude<AbilityId, 'vaccination'>): number {
+  if (run.runEnd) return 0;
+  const ability = run.abilities.find((a) => a.abilityId === abilityId);
+  return ability ? abilityEffectIntensity(ability.effectSecondsLeft, run.config.abilities[abilityId].durationSeconds) : 0;
+}
+
+/**
+ * Inflammation: soft reddish rings around the Lymph Node and every occupied
+ * Slot, fading outwards; `glow` (0–1, pulsing) scales them.
+ */
+function drawInflammationCue(graphics: Graphics, run: Run, glow: number): void {
+  graphics.clear();
+  if (glow <= 0) return;
+  const halo = (x: number, y: number, radius: number) => {
+    const reach = radius * (INFLAMMATION_GLOW_REACH - 1);
+    for (let i = 0; i < INFLAMMATION_GLOW_RINGS; i++) {
+      const progress = i / INFLAMMATION_GLOW_RINGS;
+      const ringWidth = reach / INFLAMMATION_GLOW_RINGS;
+      graphics
+        .circle(x, y, radius + ringWidth * (i + 0.5))
+        .stroke({ color: palette.inflammation, alpha: INFLAMMATION_GLOW_ALPHA * glow * (1 - progress) ** 2, width: ringWidth + 0.5 });
+    }
+  };
+  halo(0, 0, run.lymphNode.radius);
+  for (const slot of run.slots) if (slot.immuneCell) halo(slot.x, slot.y, INFLAMMATION_SLOT_RADIUS);
+}
+
+/**
+ * Fever: a warm tone in screen space, strongest at the corners (like the
+ * vignette); drawn once per size, its alpha follows the effect.
+ */
+function drawFeverEdge(graphics: Graphics, width: number, height: number): void {
+  graphics.clear();
+  const cx = width / 2;
+  const cy = height / 2;
+  const inner = Math.min(width, height) * FEVER_EDGE_INNER;
+  const outer = Math.hypot(width, height) / 2;
+  const step = (outer - inner) / VIGNETTE_RINGS;
+  for (let i = 0; i < VIGNETTE_RINGS; i++) {
+    const progress = (i + 1) / VIGNETTE_RINGS;
+    graphics
+      .circle(cx, cy, inner + step * (i + 0.5))
+      .stroke({ color: palette.fever, alpha: FEVER_EDGE_ALPHA * progress * progress, width: step + 1 });
   }
 }
 

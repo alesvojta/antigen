@@ -12,6 +12,8 @@ import {
   type FloatingWindowState,
   type PanelSectionId,
 } from '../save';
+import { AbilityBar } from './AbilityBar';
+import { abilityForKey } from './abilityBarView';
 import { AudioControls } from './AudioControls';
 import { Battlefield } from './Battlefield';
 import { formatClock, formatLymphNodeHp } from './format';
@@ -21,7 +23,7 @@ import type { SaveBackup } from './SaveBackupSection';
 import { Notice, NOTICE_DURATION_MS, type NoticeContent } from './Notice';
 import { DamageWindow } from './DamageWindow';
 import { PathogenLegendWindow } from './PathogenLegendWindow';
-import { MutationNoticeDetail, ResistanceSection } from './ResistanceIndicators';
+import { DamageTypeIcon, MutationNoticeDetail, ResistanceSection } from './ResistanceIndicators';
 import { runNotice, type RunNotice } from './bossView';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
@@ -132,6 +134,7 @@ export function App({
             <DamageWindow run={run} state={floatingWindows.damage} onStateChange={setWindowState('damage')} />
           </>
         )}
+        {screen === 'run' && <AbilityBar controller={controller} />}
         {screen === 'run' && !run.runEnd && (
           <Notice notice={notice} durationMs={latestNotice?.kind === 'bossWave' ? BOSS_WAVE_NOTICE_DURATION_MS : NOTICE_DURATION_MS} />
         )}
@@ -232,13 +235,19 @@ export function App({
 
 /**
  * Space toggles pause while a Run is on screen. Handled on keydown; keyup is
- * swallowed so a focused button isn't also clicked.
+ * swallowed so a focused button isn't also clicked. Keys 1, 2, 3 cast the
+ * Abilities (also while paused), but not while typing into a field.
  */
 function useKeyboardShortcuts(controller: GameController, enabled: boolean): void {
   useEffect(() => {
     if (!enabled) return;
     const isSpace = (event: KeyboardEvent) => event.code === 'Space';
     const onKeyDown = (event: KeyboardEvent) => {
+      const abilityId = abilityForKey({ ...pickModifiers(event), code: event.code, typing: isTextField(event.target) });
+      if (abilityId) {
+        if (!event.repeat && !controller.run.runEnd) controller.castAbility(abilityId);
+        return;
+      }
       if (!isSpace(event)) return;
       event.preventDefault();
       if (!event.repeat && !controller.run.runEnd) controller.togglePause();
@@ -255,6 +264,14 @@ function useKeyboardShortcuts(controller: GameController, enabled: boolean): voi
   }, [controller, enabled]);
 }
 
+const pickModifiers = ({ ctrlKey, altKey, metaKey, shiftKey }: KeyboardEvent) => ({ ctrlKey, altKey, metaKey, shiftKey });
+
+/** Whether keys go into a text field (e.g. the save import), not to the game. */
+function isTextField(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement || target instanceof HTMLInputElement;
+}
+
 /** The Run's latest notice as `Notice` content; a Boss Wave shows its Mutation under the boss's traits. */
 function noticeContent(notice: RunNotice): NoticeContent {
   switch (notice.kind) {
@@ -262,6 +279,17 @@ function noticeContent(notice: RunNotice): NoticeContent {
       return { id: notice.id, title: notice.title, detail: <MutationNoticeDetail text={notice.mutation} /> };
     case 'bossDefeat':
       return { id: notice.id, title: notice.title, detail: notice.detail };
+    case 'vaccination':
+      return {
+        id: notice.id,
+        title: notice.title,
+        detail: (
+          <span class="vaccination-notice-detail">
+            <DamageTypeIcon damageType={notice.damageType} />
+            {notice.detail}
+          </span>
+        ),
+      };
     case 'bossWave':
       return {
         id: notice.id,

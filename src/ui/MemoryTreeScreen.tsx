@@ -3,7 +3,7 @@ import type { AdaptationId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { adaptationCost } from '../sim';
-import { adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
+import { adaptationDescriptionText, adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
 import { SaveBackupSection, type SaveBackup } from './SaveBackupSection';
 
 /** Between Runs: spend Memory on Adaptations, then start a New Run. */
@@ -78,7 +78,7 @@ function AdaptationItem({ controller, id }: { controller: GameController; id: Ad
         <span class="adaptation-level">
           {Number.isFinite(maxLevel) ? t('memoryTree.levelOfMax', { level, maxLevel }) : t('memoryTree.level', { level })}
         </span>
-        <span class="adaptation-description">{t(`memoryTree.descriptions.${id}`)}</span>
+        <span class="adaptation-description">{adaptationDescriptionText(config, id)}</span>
         <span class="adaptation-effect">
           {maxed ? current : t('memoryTree.effectChange', { current, next: adaptationEffectText(config, id, level + 1) })}
         </span>

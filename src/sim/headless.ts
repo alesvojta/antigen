@@ -1,4 +1,6 @@
+import { castAbility } from './abilities';
 import {
+  abilityIds,
   adaptationIds,
   runUpgradeIds,
   type AdaptationId,
@@ -67,17 +69,28 @@ const placeInUnlockOrder: Placement = (run, types) => {
   return slot ? { slotIndex: slot.index, immuneCellTypeId: immuneCellTypeForSlot(slot.index, types) } : null;
 };
 
+export interface GreedyStrategyOptions {
+  /** Whether to cast Abilities (docs/design/abilities.md); off only to compare against. Default true. */
+  readonly castAbilities?: boolean;
+}
+
 /**
- * Each second: while a Slot is empty, save ATP to place an Immune Cell there
- * (by `placement`; by default Slots in unlock order, Immune Cell Type from
- * `immuneCellTypeForSlot`). With every unlocked Slot filled, repeatedly buy
- * the cheapest affordable Run Upgrade or Level. An Immune Cell differentiates
- * as soon as it can, into `choices[its Immune Cell Type]`.
+ * Each second: cast every ready Ability that makes sense now (`castUsefulAbilities`,
+ * unless `castAbilities` is false); while a Slot is empty, save ATP to place an
+ * Immune Cell there (by `placement`; by default Slots in unlock order, Immune
+ * Cell Type from `immuneCellTypeForSlot`). With every unlocked Slot filled,
+ * repeatedly buy the cheapest affordable Run Upgrade or Level. An Immune Cell
+ * differentiates as soon as it can, into `choices[its Immune Cell Type]`.
  */
-export function greedyStrategyWith(choices: DifferentiationChoices, placement: Placement = placeInUnlockOrder): Strategy {
+export function greedyStrategyWith(
+  choices: DifferentiationChoices,
+  placement: Placement = placeInUnlockOrder,
+  { castAbilities = true }: GreedyStrategyOptions = {},
+): Strategy {
   return {
     decisionIntervalSeconds: 1,
     decide: (run: Run) => {
+      if (castAbilities) castUsefulAbilities(run);
       const types = run.unlockedImmuneCellTypes;
       if (types.length > 0) {
         for (let next = placement(run, types); next; next = placement(run, types)) {
@@ -94,6 +107,18 @@ export function greedyStrategyWith(choices: DifferentiationChoices, placement: P
       }
     },
   };
+}
+
+/**
+ * Casts every ready Ability that has a use now: Fever and Inflammation with at
+ * least one Pathogen on the battlefield, Vaccination with some Resistance above 0.
+ */
+function castUsefulAbilities(run: Run): void {
+  for (const id of abilityIds) {
+    const useful = id === 'vaccination' ? Object.values(run.resistance).some((r) => r > 0) : run.pathogens.length > 0;
+    const ready = run.abilities.some((a) => a.abilityId === id && a.cooldownSecondsLeft === 0);
+    if (useful && ready) castAbility(run, id);
+  }
 }
 
 /** The greedy strategy with the default Differentiations. */

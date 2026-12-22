@@ -1,5 +1,5 @@
-import { adaptationIds, memoryTreeBranches, type AdaptationId, type GameConfig, type MemoryTreeBranch } from '../data/config';
-import { formatNumber, getLanguage, t } from '../i18n';
+import { abilityIds, adaptationIds, memoryTreeBranches, type AbilityId, type AdaptationId, type GameConfig, type MemoryTreeBranch } from '../data/config';
+import { formatNumber, formatStat, getLanguage, t } from '../i18n';
 import { adaptationEffect, isAdaptationAvailable, unlockedImmuneCellType, type AdaptationLevels } from '../sim';
 
 /** Adaptations whose effect is a fraction, shown as a percentage. */
@@ -13,12 +13,14 @@ const percentAdaptations: ReadonlySet<AdaptationId> = new Set([
 const compoundingPercentAdaptations: ReadonlySet<AdaptationId> = new Set(['strongerLymphNode', 'resilience']);
 
 /** Adaptations whose effect is a number with a unit (`memoryTree.effects`). */
-type EffectAdaptationId = Exclude<AdaptationId, 'macrophage' | 'neutrophil' | 'bCell' | 'dendriticCell' | 'lymphVessel'>;
+type EffectAdaptationId = Exclude<AdaptationId, 'macrophage' | 'neutrophil' | 'bCell' | 'dendriticCell' | 'lymphVessel' | AbilityId>;
+
+const isAbilityUnlock = (id: AdaptationId): id is AbilityId => (abilityIds as readonly AdaptationId[]).includes(id);
 
 /** The total effect of an Adaptation at `level`, as shown in the Memory Tree (e.g. "+56% max HP", "−9.75%", "2×"). */
 export function adaptationEffectText(config: GameConfig, id: AdaptationId, level: number): string {
   // Unlocking an Immune Cell Type (Macrophage's first Slot is in its description).
-  if (unlockedImmuneCellType(id)) return level > 0 ? t('memoryTree.unlocked') : t('memoryTree.locked');
+  if (unlockedImmuneCellType(id) || isAbilityUnlock(id)) return level > 0 ? t('memoryTree.unlocked') : t('memoryTree.locked');
   const effect = adaptationEffect(config, id, level);
   if (id === 'lymphVessel') return t('memoryTree.slotCount', { count: effect });
   // Acceleration's effect is extra speed steps; players see the resulting top speed.
@@ -30,6 +32,34 @@ export function adaptationEffectText(config: GameConfig, id: AdaptationId, level
         ? 1 + effect
         : effect;
   return t(`memoryTree.effects.${id as EffectAdaptationId}`, { value: formatNumber(value, getLanguage()) });
+}
+
+/** An Adaptation's description in the Memory Tree; an Ability unlock names its effect and Cooldown from the config. */
+export function adaptationDescriptionText(config: GameConfig, id: AdaptationId): string {
+  if (!isAbilityUnlock(id)) return t(`memoryTree.descriptions.${id}`);
+  const language = getLanguage();
+  const seconds = (value: number) => formatStat(value, language);
+  const percent = (fraction: number) => formatStat(fraction * 100, language);
+  const { fever, inflammation, vaccination } = config.abilities;
+  switch (id) {
+    case 'fever':
+      return t('memoryTree.descriptions.fever', {
+        strength: percent(fever.slowStrength),
+        duration: seconds(fever.durationSeconds),
+        cooldown: seconds(fever.cooldownSeconds),
+      });
+    case 'inflammation':
+      return t('memoryTree.descriptions.inflammation', {
+        bonus: percent(inflammation.damageBonus),
+        duration: seconds(inflammation.durationSeconds),
+        cooldown: seconds(inflammation.cooldownSeconds),
+      });
+    case 'vaccination':
+      return t('memoryTree.descriptions.vaccination', {
+        drop: percent(vaccination.resistanceDrop),
+        cooldown: seconds(vaccination.cooldownSeconds),
+      });
+  }
 }
 
 export interface MemoryTreeBranchView {

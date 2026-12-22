@@ -243,6 +243,24 @@ describe('GameController', () => {
     });
   });
 
+  describe('Abilities', () => {
+    it('casts an unlocked Ability, also while paused, notifying the UI', () => {
+      const progress: MetaProgress = { ...newMetaProgress(), adaptations: { ...noAdaptations, fever: 1 } };
+      const controller = createController({ progress });
+      controller.setPaused(true);
+      const listener = vi.fn();
+      controller.subscribe(listener);
+
+      expect(controller.castAbility('fever')).toEqual({ ok: true });
+      expect(controller.run.abilities[0]!.cooldownSecondsLeft).toBeGreaterThan(0);
+      expect(listener).toHaveBeenCalledTimes(1);
+
+      expect(controller.castAbility('fever')).toEqual({ ok: false, reason: 'coolingDown' });
+      expect(controller.castAbility('inflammation')).toEqual({ ok: false, reason: 'locked' });
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('Immune Cells', () => {
     const macrophageUnlocked: MetaProgress = {
       ...newMetaProgress(),

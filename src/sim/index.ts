@@ -95,6 +95,13 @@ export {
   type RunEndRecord,
   type RunModifiers,
 } from './metaProgress';
+export {
+  castAbility,
+  vaccinationTarget,
+  type AbilityCastResult,
+  type AbilityState,
+  type Vaccination,
+} from './abilities';
 export { resistedDamageTypes, type DamageType, type ResistanceValues, type ResistedDamageType } from './damage';
 export {
   bossKillSeconds,

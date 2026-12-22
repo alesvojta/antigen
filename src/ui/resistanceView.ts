@@ -1,6 +1,6 @@
 import type { GameConfig } from '../data/config';
 import { formatStat, getLanguage, t } from '../i18n';
-import { resistedDamageTypes, type Mutation, type ResistedDamageType, type Run } from '../sim';
+import { resistedDamageTypes, type Mutation, type ResistedDamageType, type Run, type Vaccination } from '../sim';
 
 /** Below this, a Resistance change counts as none (float noise). */
 const CHANGE_EPSILON = 1e-9;
@@ -85,4 +85,15 @@ export function mutationNotice(mutation: Mutation | null): MutationNoticeText | 
   });
   const slowedBy = mutation.slowdown > CHANGE_EPSILON ? t('notices.mutationSlowed', { percent: percent(mutation.slowdown) }) : null;
   return { title: t('notices.mutationTitle'), label: t('notices.mutationLabel'), items, slowedBy };
+}
+
+/** The notice after a Vaccination: its title and the drop, e.g. "−15% Chemical Resistance". */
+export function vaccinationNotice(vaccination: Vaccination): { readonly title: string; readonly detail: string } {
+  return {
+    title: t('notices.vaccinationTitle'),
+    detail: t('notices.vaccinationDetail', {
+      change: signedPercent(-vaccination.resistanceDrop),
+      resistance: t(`notices.vaccinationResistances.${vaccination.damageType}`),
+    }),
+  };
 }

@@ -15,6 +15,7 @@
 | Slot Sites | [slot-sites.md](docs/design/slot-sites.md) |
 | Zvuk (tenký řez): signály, limiter, ovládání | [audio.md](docs/design/audio.md) |
 | Offline Gain, export a import uložené hry | [offline-gain.md](docs/design/offline-gain.md) |
+| Abilities: Fever, Inflammation, Vaccination, lišta Abilities | [abilities.md](docs/design/abilities.md) |
 
 ## Vize
 
@@ -114,6 +115,7 @@ Odemykají se v Memory Tree a mají cooldown. Auto-cast je pozdější Adaptatio
 - **Fever:** globálně zpomalí Pathogeny.
 - **Inflammation:** dočasně zvýší poškození.
 - **Vaccination:** okamžitě sníží Resistance jednoho Damage Type.
+- (M4-1) Fever: −40 % rychlost Pathogenů na 8 s, nabíjení 60 s. Inflammation: +50 % poškození na 12 s, nabíjení 75 s. Vaccination: −15 procentních bodů nejvyšší Resistance, nabíjení 100 s. Odemčení 40 / 60 / 100 Memory, Vaccination vyžaduje Neutrophil. Ovládá se lištou dole na bojišti a klávesami 1–3, nabíjení běží v herním čase. Viz [abilities.md](docs/design/abilities.md).
 
 ## Immune Cell Types
 
@@ -243,3 +245,7 @@ M2 se dělí na kroky. Po každém se hraje a commituje.
 ### Stav M3
 
 Hotovo: Memory Tree, odemykání, uložená hra a migrace, headless simulace, Offline Gain, export a import uložené hry. Navíc tenký řez zvuku. Na řadě je M4.
+
+### Stav M4
+
+Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Na řadě: Immunopedia a Facts, postupné odhalování UI.

@@ -38,6 +38,8 @@ body,
 
 .battlefield {
   position: relative;
+  /* The Ability Bar moves aside on narrow battlefields (container query below). */
+  container-type: inline-size;
   flex: 1 1 auto;
   min-width: 0;
   min-height: 0;
@@ -1515,4 +1517,171 @@ button:focus-visible {
 .audio-controls input[type='range'] {
   width: 4.5rem;
   accent-color: var(--accent);
+}
+
+/* Ability Bar (GLOSSARY): bottom centre of the battlefield, small and see-through so it hides little of the field's edge. */
+.ability-bar {
+  --fever: #f08a4b;
+  --inflammation: #e0605a;
+  --vaccination: #9fd0e0;
+  position: absolute;
+  bottom: 0.75rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1;
+  display: flex;
+  gap: 0.4rem;
+  padding: 0.3rem;
+  border-radius: 10px;
+  background: rgb(21 27 38 / 55%);
+  border: 1px solid rgb(38 48 66 / 70%);
+}
+
+/* Narrow battlefield: centred, it would cover the Damage window in the bottom-left corner. */
+@container (max-width: 900px) {
+  .ability-bar {
+    left: auto;
+    right: 0.75rem;
+    transform: none;
+  }
+}
+
+.ability-button {
+  position: relative;
+  overflow: hidden;
+  width: 4.4rem;
+  height: 3.5rem;
+  padding: 0.3rem 0.2rem 0.25rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.1rem;
+  background: rgb(30 39 54 / 85%);
+  border-radius: 8px;
+}
+
+.ability-fever {
+  --ability: var(--fever);
+}
+
+.ability-inflammation {
+  --ability: var(--inflammation);
+}
+
+.ability-vaccination {
+  --ability: var(--vaccination);
+}
+
+.ability-ready {
+  border-color: color-mix(in srgb, var(--ability) 55%, var(--border));
+}
+
+.ability-active {
+  border-color: var(--ability);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--ability) 55%, transparent), inset 0 0 8px color-mix(in srgb, var(--ability) 30%, transparent);
+}
+
+.ability-coolingDown,
+.ability-unavailable {
+  cursor: default;
+}
+
+.ability-active .ability-icon,
+.ability-coolingDown .ability-icon,
+.ability-coolingDown .ability-name,
+.ability-unavailable .ability-icon,
+.ability-unavailable .ability-name {
+  opacity: 0.4;
+}
+
+.ability-icon {
+  flex: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ability-icon-line {
+  stroke: currentColor;
+  stroke-width: 1.6;
+}
+
+.ability-icon-soft {
+  fill: color-mix(in srgb, var(--ability) 25%, transparent);
+}
+
+.ability-icon-fill {
+  fill: var(--ability);
+}
+
+.ability-icon-fill-line {
+  stroke: var(--ability);
+  stroke-width: 2.2;
+}
+
+.ability-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.62rem;
+  line-height: 1.1;
+  color: var(--muted);
+}
+
+.ability-active .ability-name {
+  color: var(--ability);
+}
+
+.ability-key {
+  position: absolute;
+  top: 0.15rem;
+  left: 0.25rem;
+  font-size: 0.6rem;
+  font-weight: 600;
+  line-height: 1;
+  color: var(--muted);
+}
+
+/* The share of the Cooldown still left, darkening the button from the bottom. */
+.ability-cooldown {
+  position: absolute;
+  inset: auto 0 0;
+  background: rgb(5 7 11 / 55%);
+  border-top: 1px solid color-mix(in srgb, var(--ability) 60%, transparent);
+  pointer-events: none;
+}
+
+/* The share of the effect left, a bar along the bottom edge. */
+.ability-effect {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: var(--ability);
+  pointer-events: none;
+}
+
+.ability-seconds {
+  position: absolute;
+  top: 0.55rem;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px rgb(0 0 0 / 90%);
+  pointer-events: none;
+}
+
+.ability-active .ability-seconds {
+  color: var(--ability);
+}
+
+.vaccination-notice-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
 }

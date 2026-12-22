@@ -1,5 +1,7 @@
 import {
+  abilityIds,
   adaptationIds,
+  type AbilityId,
   combatImmuneCellTypeIds,
   immuneCellTypeIds,
   type AdaptationId,
@@ -102,6 +104,8 @@ export interface RunModifiers {
    * A Dendritic Cell deals no damage, so it never counts.
    */
   readonly mutationEnabled: boolean;
+  /** Abilities the player may cast in this Run (each unlocked by the Adaptation of the same id), in `abilityIds` order. */
+  readonly unlockedAbilities: readonly AbilityId[];
 }
 
 /** The Adaptation that unlocks each Immune Cell Type. */
@@ -147,6 +151,7 @@ export function runModifiers(config: GameConfig, adaptations: AdaptationLevels):
       combatImmuneCellTypeIds.filter(
         (id) => unlockedImmuneCellTypes.includes(id) && config.immuneCellTypes[id].damageType !== 'neutral',
       ).length >= 2,
+    unlockedAbilities: abilityIds.filter((id) => adaptations[id] > 0),
   };
 }
 

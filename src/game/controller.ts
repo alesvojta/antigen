@@ -1,7 +1,8 @@
-import type { AdaptationId, DifferentiatedTypeId, GameConfig, ImmuneCellTypeId, RunUpgradeId } from '../data/config';
+import type { AbilityId, AdaptationId, DifferentiatedTypeId, GameConfig, ImmuneCellTypeId, RunUpgradeId } from '../data/config';
 import {
   advanceRun,
   applyOfflineGain,
+  castAbility,
   createRun,
   canDifferentiate,
   differentiate,
@@ -19,6 +20,7 @@ import {
   retreat,
   slotIndicesInReach,
   triggerApoptosis,
+  type AbilityCastResult,
   type AdaptationPurchaseResult,
   type ApoptosisResult,
   type DifferentiationResult,
@@ -374,6 +376,13 @@ export class GameController {
   /** Apoptosis of the Immune Cell in a Slot: the Slot is freed and part of the ATP invested comes back. */
   triggerApoptosis(slotIndex: number): ApoptosisResult {
     const result = triggerApoptosis(this.currentRun, slotIndex);
+    if (result.ok) this.notify();
+    return result;
+  }
+
+  /** Casts an Ability; works while paused too (its effect and Cooldown run once the game goes on). */
+  castAbility(abilityId: AbilityId): AbilityCastResult {
+    const result = castAbility(this.currentRun, abilityId);
     if (result.ok) this.notify();
     return result;
   }

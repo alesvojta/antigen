@@ -138,6 +138,14 @@ _Avoid_: Adaptation, Evolution, Resistance Growth
 Aktivní efekt s cooldownem spouštěný hráčem během Runu: Fever, Inflammation nebo Vaccination (cz: Horečka, Zánět, Očkování).
 _Avoid_: Skill, Spell, Power
 
+**Cooldown** (cz: Nabíjení):
+Herní čas, po který se Ability po použití nedá znovu spustit.
+_Avoid_: Recharge, Timer, Reload
+
+**Ability Bar** (cz: Lišta schopností):
+Řada tlačítek Abilities dole na bojišti, ovládaná i klávesami 1–3.
+_Avoid_: Hotbar, Action Bar, Toolbar
+
 **Engulf** (cz: Pohlcení):
 Okamžité zničení Pathogenu, kterému zbývá nejvýš určitý podíl zdraví a kterého by běžný zásah nezabil. Je to efekt Phagocytosis.
 _Avoid_: Execute, Instakill

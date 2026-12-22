@@ -110,7 +110,10 @@ export type AdaptationId =
   | 'efficientMetabolism'
   | 'cheaperSynthesis'
   | 'immunologicalMemory'
-  | 'acceleration';
+  | 'acceleration'
+  | 'fever'
+  | 'inflammation'
+  | 'vaccination';
 
 /** Display order of Adaptations within their Memory Tree branch. */
 export const adaptationIds: readonly AdaptationId[] = [
@@ -127,8 +130,17 @@ export const adaptationIds: readonly AdaptationId[] = [
   'efficientMetabolism',
   'cheaperSynthesis',
   'acceleration',
+  'fever',
+  'inflammation',
   'immunologicalMemory',
+  'vaccination',
 ];
+
+/** GLOSSARY: Ability. Each is unlocked by the Adaptation of the same id (docs/design/abilities.md). */
+export type AbilityId = 'fever' | 'inflammation' | 'vaccination';
+
+/** Ability Bar order (keys 1, 2, 3). */
+export const abilityIds: readonly AbilityId[] = ['fever', 'inflammation', 'vaccination'];
 
 /** Memory Tree branches (GLOSSARY: Memory Tree), in display order. */
 export type MemoryTreeBranch = 'innate' | 'adaptive' | 'body';
@@ -472,7 +484,8 @@ export interface AdaptationConfig {
    * reduction for Cheaper Synthesis (cost × (1 − effect)^level), extra
    * game speed steps for Acceleration, or unlocked Slots for Macrophage
    * (which also unlocks the Macrophage Immune Cell Type) and Lymph Vessel.
-   * Unused for Neutrophil, B Cell and Dendritic Cell, which only unlock their Immune Cell Type.
+   * Unused for Neutrophil, B Cell and Dendritic Cell, which only unlock their Immune Cell Type,
+   * and for Fever, Inflammation and Vaccination, which only unlock their Ability (see `abilities`).
    */
   readonly effectPerLevel: number;
   /** Highest purchasable level (`Infinity` for no cap). */
@@ -515,6 +528,41 @@ export interface OfflineGainConfig {
   readonly minAwaySeconds: number;
 }
 
+/** GLOSSARY: Ability, Cooldown. Every Ability's Cooldown starts when it is cast. */
+export interface AbilityConfig {
+  /** Game time before the Ability can be cast again. */
+  readonly cooldownSeconds: number;
+}
+
+/** Fever: every Pathogen moves slower for a while. */
+export interface FeverConfig extends AbilityConfig {
+  readonly durationSeconds: number;
+  /**
+   * Fraction of speed taken away (0.4 = 40 % slower), weakened on a boss by
+   * its `slowFactor` like Slow; multiplies with Slow and NET.
+   */
+  readonly slowStrength: number;
+}
+
+/** Inflammation: all damage to Pathogens is higher for a while. */
+export interface InflammationConfig extends AbilityConfig {
+  readonly durationSeconds: number;
+  /** Extra damage from every source (0.5 = +50 %), after Resistance and Opsonization. */
+  readonly damageBonus: number;
+}
+
+/** Vaccination: lowers the highest Resistance at once. */
+export interface VaccinationConfig extends AbilityConfig {
+  /** Resistance taken off (0.12 = 12 percentage points), never below 0. */
+  readonly resistanceDrop: number;
+}
+
+export interface AbilitiesConfig {
+  readonly fever: FeverConfig;
+  readonly inflammation: InflammationConfig;
+  readonly vaccination: VaccinationConfig;
+}
+
 export interface GameConfig {
   /** Fixed simulation step in seconds (ADR 0001: speed-ups add steps, never lengthen them). */
   readonly simStepSeconds: number;
@@ -547,6 +595,8 @@ export interface GameConfig {
   readonly adaptations: Readonly<Record<AdaptationId, AdaptationConfig>>;
   /** Memory for time away from the game. */
   readonly offlineGain: OfflineGainConfig;
+  /** Abilities the player casts during a Run (docs/design/abilities.md). */
+  readonly abilities: AbilitiesConfig;
 }
 
 export const config: GameConfig = {
@@ -803,7 +853,18 @@ export const config: GameConfig = {
     cheaperSynthesis: { branch: 'body', baseCost: 20, costGrowth: 1.7, effectPerLevel: 0.05, maxLevel: 10 },
     acceleration: { branch: 'body', baseCost: 30, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     immunologicalMemory: { branch: 'adaptive', baseCost: 25, costGrowth: 1.6, effectPerLevel: 0.1, maxLevel: Infinity },
+    // Unlock their Ability only (effectPerLevel is unused). Vaccination needs Mutation, so Neutrophil first.
+    fever: { branch: 'body', baseCost: 40, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    inflammation: { branch: 'body', baseCost: 60, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    vaccination: { branch: 'adaptive', requires: 'neutrophil', baseCost: 100, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
   },
   // 5 %: 8 h away pays as much as 24 minutes of the best Run, about two good Runs (docs/design/offline-gain.md).
   offlineGain: { fraction: 0.05, maxAwayHours: 8, minAwaySeconds: 60 },
+  // docs/design/abilities.md (M4-1). Inflammation lasts 12 s (design 10 s) and Vaccination takes off
+  // 15 percentage points (design 12), so casting gains Run 10 a clear 0.5–2 Waves, not just the bare 0.5.
+  abilities: {
+    fever: { cooldownSeconds: 60, durationSeconds: 8, slowStrength: 0.4 },
+    inflammation: { cooldownSeconds: 75, durationSeconds: 12, damageBonus: 0.5 },
+    vaccination: { cooldownSeconds: 100, resistanceDrop: 0.15 },
+  },
 };

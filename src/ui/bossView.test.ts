@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config as realConfig } from '../data/config';
 import { setLanguage } from '../i18n';
-import { createRun, noAdaptations, type BossDefeat, type Mutation } from '../sim';
+import { createRun, noAdaptations, type BossDefeat, type Mutation, type Vaccination } from '../sim';
 import { pinBoss } from '../test/pinnedBoss';
 import { bossesDefeatedStat, runNotice } from './bossView';
 
@@ -18,11 +18,13 @@ const defeatAt = (wave: number, defeatedAtSeconds: number): BossDefeat => ({
   defeatedAtSeconds,
 });
 
+const vaccinationAt = (wave: number, atSeconds: number): Vaccination => ({ wave, atSeconds, damageType: 'chemical', resistanceDrop: 0.15 });
+
 /** A Run of the pinned config in `wave`, `seconds` into it, with the given latest events (no simulation). */
 const runWith = (
   wave: number,
   seconds: number,
-  events: { mutation?: Mutation; bossWave?: number; defeats?: BossDefeat[] },
+  events: { mutation?: Mutation; bossWave?: number; defeats?: BossDefeat[]; vaccination?: Vaccination },
 ) => {
   const run = createRun(config, 1);
   Object.assign(run, {
@@ -31,6 +33,7 @@ const runWith = (
     lastMutation: events.mutation ?? null,
     lastBossWave: events.bossWave ? { wave: events.bossWave, pathogenTypeId: 'schistosoma' } : null,
     bossDefeats: events.defeats ?? [],
+    lastVaccination: events.vaccination ?? null,
   });
   return run;
 };
@@ -84,6 +87,29 @@ describe('runNotice', () => {
     expect(new Set(ids).size).toBe(3);
   });
 
+  it('reports a Vaccination with the Resistance it lowered, until a newer event', () => {
+    const vaccination = vaccinationAt(4, waveStart(4) + 5);
+    expect(runNotice(runWith(4, 6, { mutation: mutationAt(4), vaccination }), noAdaptations)).toMatchObject({
+      kind: 'vaccination',
+      title: 'Vaccination',
+      detail: '−15% Chemical Resistance',
+      damageType: 'chemical',
+    });
+    // The next Wave's Mutation is newer.
+    expect(runNotice(runWith(5, 1, { mutation: mutationAt(5), vaccination }), noAdaptations)?.kind).toBe('mutation');
+    // A boss defeated after it is newer too.
+    const defeats = [defeatAt(10, waveStart(10) + 9)];
+    expect(runNotice(runWith(10, 10, { bossWave: 10, vaccination: vaccinationAt(10, waveStart(10) + 8), defeats }), noAdaptations)?.kind).toBe(
+      'bossDefeat',
+    );
+  });
+
+  it('gives each Vaccination its own id', () => {
+    const first = runNotice(runWith(4, 6, { vaccination: vaccinationAt(4, waveStart(4) + 5) }), noAdaptations)?.id;
+    const second = runNotice(runWith(8, 6, { vaccination: vaccinationAt(8, waveStart(8) + 5) }), noAdaptations)?.id;
+    expect(first).not.toBe(second);
+  });
+
   it('is translated', () => {
     setLanguage('cs');
     expect(runNotice(runWith(10, 1, { bossWave: 10 }), noAdaptations)).toMatchObject({
@@ -93,6 +119,10 @@ describe('runNotice', () => {
     expect(runNotice(runWith(10, 16, { bossWave: 10, defeats: [defeatAt(10, waveStart(10) + 14)] }), noAdaptations)).toMatchObject({
       title: 'Boss Schistosoma byl poražen',
       detail: '+14 paměti po konci runu',
+    });
+    expect(runNotice(runWith(4, 6, { vaccination: vaccinationAt(4, waveStart(4) + 5) }), noAdaptations)).toMatchObject({
+      title: 'Očkování',
+      detail: '−15 % rezistence vůči chemickému poškození',
     });
   });
 });

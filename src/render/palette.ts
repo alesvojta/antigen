@@ -107,6 +107,11 @@ export const palette = {
   /** Tint applied to a damaged Pathogen at zero HP (lerped by missing HP). */
   pathogenDamaged: 0xff9a8a,
 
+  /** Fever: a warm orange-red tone creeping in from the edges of the battlefield while it lasts. */
+  fever: 0xff7a3d,
+  /** Inflammation: a reddish pulsing glow around the Lymph Node and the occupied Slots. */
+  inflammation: 0xff5a4f,
+
   /** Neutral damage projectiles from the Lymph Node. */
   projectileNeutral: 0xe8f4ff,
   projectileGlow: 0x8fb8de,

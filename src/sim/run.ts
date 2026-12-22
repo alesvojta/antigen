@@ -23,6 +23,7 @@ import {
   type SlotSiteBonusConfig,
   type SlotSiteId,
 } from '../data/config';
+import { advanceAbilities, createAbilityStates, feverSlowStrength, inflammationDamageMultiplier, type AbilityState, type Vaccination } from './abilities';
 import { resistedDamageTypes, type DamageType, type ResistanceValues, type ResistedDamageType } from './damage';
 import { noAdaptations, runModifiers, type AdaptationLevels, type LymphNodeMultipliers } from './metaProgress';
 import { createRng, type Rng } from './rng';
@@ -332,7 +333,7 @@ export interface Mutation {
  * frame (the arrays may be replaced between steps); entity `id`s are stable
  * and unique within a Run, for matching sprites. Change it only through
  * `advanceRun`, the player actions (`placeImmuneCell`, `purchaseImmuneCellLevel`,
- * `differentiate`, `triggerApoptosis`, `purchaseRunUpgrade`) and `retreat`.
+ * `differentiate`, `triggerApoptosis`, `purchaseRunUpgrade`, `castAbility`) and `retreat`.
  */
 export interface Run {
   readonly config: GameConfig;
@@ -359,6 +360,10 @@ export interface Run {
   readonly resistance: ResistanceValues;
   /** The latest Mutation, or null before the first one (and always without Mutation). */
   readonly lastMutation: Mutation | null;
+  /** Unlocked Abilities in `abilityIds` order (locked ones are left out), with Cooldown and effect left. */
+  readonly abilities: readonly AbilityState[];
+  /** The latest Vaccination, or null before the first one. */
+  readonly lastVaccination: Vaccination | null;
   /** The latest Boss Wave start, or null before the first Boss Wave. */
   readonly lastBossWave: BossWaveStart | null;
   /** Bosses defeated so far, in order; the last one is the latest (for the UI notice). */
@@ -417,6 +422,7 @@ interface RunState extends Mutable<Run> {
   lymphNodeMultipliers: LymphNodeMultipliers;
   runUpgradeCostMultiplier: number;
   resistance: Record<ResistedDamageType, number>;
+  abilities: Mutable<AbilityState>[];
   damageThisRun: MutableDamageRecord;
   damageLastWave: MutableDamageRecord | null;
   /** Damage dealt in the current Wave, for the next Mutation. */
@@ -472,6 +478,8 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     mutationEnabled: modifiers.mutationEnabled,
     resistance: { phagocytosis: 0, chemical: 0, targeted: 0 },
     lastMutation: null,
+    abilities: createAbilityStates(modifiers.unlockedAbilities),
+    lastVaccination: null,
     lastBossWave: null,
     bossDefeats: [],
     damageThisRun: noDamage(),
@@ -949,6 +957,8 @@ function step(state: RunState, dt: number): void {
   immuneCellsAttack(state, dt);
   moveProjectiles(state, dt);
   spawnPathogens(state, dt);
+  // Last, so an Ability cast before this step acts for its whole duration.
+  advanceAbilities(state, dt);
 }
 
 /**
@@ -1278,12 +1288,12 @@ function damagePathogen(state: RunState, pathogen: PathogenState, amount: number
 /**
  * HP a Pathogen loses from a hit of `amount` of `damageType`, after every
  * damage modifier: Resistance to the Damage Type first (never to Neutral),
- * then Opsonization adds its share whatever the source; both multiply.
- * Engulf asks it whether a hit would destroy the Pathogen anyway.
+ * then Opsonization adds its share whatever the source, then Inflammation;
+ * all multiply. Engulf asks it whether a hit would destroy the Pathogen anyway.
  */
 function damageTaken(state: RunState, pathogen: Pathogen, amount: number, damageType: DamageType): number {
   const resistance = damageType === 'neutral' ? 0 : state.resistance[damageType];
-  return amount * (1 - resistance) * (1 + (pathogen.opsonization?.strength ?? 0));
+  return amount * (1 - resistance) * (1 + (pathogen.opsonization?.strength ?? 0)) * inflammationDamageMultiplier(state);
 }
 
 /**
@@ -1338,10 +1348,15 @@ function addPathogen(state: RunState, pathogenTypeId: PathogenTypeId, x: number,
   });
 }
 
-/** Current movement speed of a Pathogen, after slowing (Slow and NET), weakened by a boss's `slowFactor`. */
+/**
+ * Current movement speed of a Pathogen, after slowing (Slow and NET) and
+ * Fever, each weakened by a boss's `slowFactor`; they multiply.
+ */
 function pathogenSpeed(state: RunState, pathogen: Pathogen): number {
   const { speed, boss } = state.config.pathogenTypes[pathogen.pathogenTypeId];
-  return pathogen.slow ? speed * (1 - pathogen.slow.strength * (boss?.slowFactor ?? 1)) : speed;
+  const slowFactor = boss?.slowFactor ?? 1;
+  const slow = pathogen.slow ? pathogen.slow.strength * slowFactor : 0;
+  return speed * (1 - slow) * (1 - feverSlowStrength(state) * slowFactor);
 }
 
 /** The Pathogen statuses a hit applies as configured, by field. */

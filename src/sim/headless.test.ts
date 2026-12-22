@@ -275,6 +275,39 @@ describe('strategy by Slot Sites', () => {
   });
 });
 
+describe('greedy strategy and Abilities', () => {
+  const unlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, fever: 1, inflammation: 1, vaccination: 1 };
+  const cooldown = (run: ReturnType<typeof createRun>, id: string) => run.abilities.find((a) => a.abilityId === id)!.cooldownSecondsLeft;
+
+  it('casts Fever and Inflammation only with a Pathogen on the battlefield, and Vaccination only with some Resistance', () => {
+    const run = createRun(config, 1, unlocked);
+    greedy.decide(run);
+    expect(run.abilities.every((a) => a.cooldownSecondsLeft === 0)).toBe(true);
+    advanceRun(run, 0.1);
+    expect(run.pathogens.length).toBeGreaterThan(0);
+    greedy.decide(run);
+    expect(cooldown(run, 'fever')).toBeGreaterThan(0);
+    expect(cooldown(run, 'inflammation')).toBeGreaterThan(0);
+    expect(cooldown(run, 'vaccination')).toBe(0);
+  });
+
+  it('casts Vaccination once some Resistance is above 0', () => {
+    const run = createRun(config, 1, { ...unlocked, lymphVessel: 2 });
+    for (let second = 0; second < 120 && cooldown(run, 'vaccination') === 0; second++) {
+      greedy.decide(run);
+      advanceRun(run, 1);
+    }
+    expect(run.lastVaccination).not.toBeNull();
+  });
+
+  it('can leave Abilities alone, for comparison', () => {
+    const run = createRun(config, 1, unlocked);
+    advanceRun(run, 0.1);
+    greedyStrategyWith(defaultDifferentiationChoices, undefined, { castAbilities: false }).decide(run);
+    expect(run.abilities.every((a) => a.cooldownSecondsLeft === 0)).toBe(true);
+  });
+});
+
 describe('greedy strategy and Differentiation', () => {
   const unlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, lymphVessel: 3 };
   const rich: GameConfig = { ...config, startingAtp: 10_000 };
@@ -355,6 +388,12 @@ describe('meta progression (balancing)', () => {
       { strategy: 'default', 'run 10 waves (seeds 10–15)': slotSites.byDefault.join(', ') },
       { strategy: 'by Slot Sites', 'run 10 waves (seeds 10–15)': slotSites.bySlotSite.join(', '), gain: Math.round(slotSites.gain * 100) / 100 },
     ]);
+    // docs/design/abilities.md: Run 10 with all three Abilities, cast or not.
+    const abilities = abilityComparison();
+    console.table([
+      { abilities: 'not cast', 'run 10 waves (seeds 10–15)': abilities.notCasting.join(', ') },
+      { abilities: 'cast', 'run 10 waves (seeds 10–15)': abilities.casting.join(', '), gain: Math.round(abilities.gain * 100) / 100 },
+    ]);
     // docs/design/dendritic-cell.md and boss-wave.md: Run 10 with a Dendritic Cell (and, for reference, a B Cell) in the 4th Slot.
     console.table(
       fourthSlotComparison().map((row) => ({
@@ -415,6 +454,22 @@ describe('meta progression (balancing)', () => {
     ];
   }
 
+  /**
+   * docs/design/abilities.md: Run 10 (Adaptations of `runs[9]` plus all three
+   * Abilities, which the greedy meta progression buys only after Run 10) over
+   * the comparison seeds, the default strategy casting Abilities and the same
+   * strategy leaving them alone.
+   */
+  function abilityComparison() {
+    const adaptations = { ...runs[9]!.adaptationsAtStart, fever: 1, inflammation: 1, vaccination: 1 };
+    const waves = (strategy: Strategy) =>
+      comparisonSeeds.map((seed) => simulateRun(config, seed, strategy, TEN_MINUTES, adaptations).waveReached);
+    const average = (values: readonly number[]) => values.reduce((sum, wave) => sum + wave, 0) / values.length;
+    const casting = waves(greedy);
+    const notCasting = waves(greedyStrategyWith(defaultDifferentiationChoices, undefined, { castAbilities: false }));
+    return { casting, notCasting, gain: average(casting) - average(notCasting) };
+  }
+
   /** Run 10 (same Adaptations as `runs[9]`, default strategy) over the comparison seeds. */
   function run10BossDefeats() {
     return comparisonSeeds.map((seed) =>
@@ -436,6 +491,12 @@ describe('meta progression (balancing)', () => {
     const { gain } = slotSiteComparison();
     expect(gain).toBeGreaterThanOrEqual(0 - 1e-9);
     expect(gain).toBeLessThanOrEqual(1.5 + 1e-9);
+  });
+
+  it('Run 10 casting Abilities gets on average 0.5–2 Waves further than without casting: Abilities help, but do not decide', () => {
+    const { gain } = abilityComparison();
+    expect(gain).toBeGreaterThanOrEqual(0.5 - 1e-9);
+    expect(gain).toBeLessThanOrEqual(2 + 1e-9);
   });
 
   it('Run 10 defeats the Wave 10 boss in at least 4 of the 6 comparison seeds', () => {

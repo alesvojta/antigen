@@ -114,6 +114,40 @@ export const cs: Dictionary = {
       many: '+{memory} paměti po konci runu',
       other: '+{memory} paměti po konci runu',
     },
+    vaccinationTitle: 'Očkování',
+    vaccinationDetail: '{change} {resistance}',
+    vaccinationResistances: {
+      phagocytosis: 'rezistence vůči fagocytóze',
+      chemical: 'rezistence vůči chemickému poškození',
+      targeted: 'rezistence vůči cílenému poškození',
+    },
+  },
+  abilities: {
+    barLabel: 'Lišta schopností',
+    names: {
+      fever: 'Horečka',
+      inflammation: 'Zánět',
+      vaccination: 'Očkování',
+    },
+    label: '{name} (klávesa {key}): {effect}. Nabíjení {cooldown} s. {state}',
+    effects: {
+      fever: 'všechny patogeny jsou na {duration} s o {strength} % pomalejší',
+      inflammation: 'veškeré poškození patogenů je na {duration} s o {bonus} % vyšší',
+      vaccination: 'hned sníží {resistance} o {drop} %',
+      vaccinationNoTarget: 'sníží nejvyšší rezistenci o {drop} %',
+    },
+    /** 4. pád: „sníží …“. */
+    vaccinationTargets: {
+      phagocytosis: 'rezistenci vůči fagocytóze',
+      chemical: 'rezistenci vůči chemickému poškození',
+      targeted: 'rezistenci vůči cílenému poškození',
+    },
+    state: {
+      ready: 'Připraveno.',
+      active: 'Účinkuje: ještě {seconds} s.',
+      coolingDown: 'Nabíjí se: ještě {seconds} s.',
+      noResistance: 'Zatím nejde: patogeny nemají žádnou rezistenci.',
+    },
   },
   controls: {
     pause: 'Pauza',
@@ -451,7 +485,10 @@ export const cs: Dictionary = {
       efficientMetabolism: 'Účinný metabolismus',
       cheaperSynthesis: 'Levnější syntéza',
       acceleration: 'Zrychlení',
+      fever: 'Horečka',
+      inflammation: 'Zánět',
       immunologicalMemory: 'Imunologická paměť',
+      vaccination: 'Očkování',
     },
     descriptions: {
       macrophage: 'Odemyká imunitní buňku makrofág a první pozici',
@@ -467,7 +504,10 @@ export const cs: Dictionary = {
       efficientMetabolism: 'Zisk ATP ze zničených patogenů',
       cheaperSynthesis: 'Cena vylepšení a úrovní',
       acceleration: 'Odemyká rychlejší chod hry',
+      fever: 'Odemyká schopnost horečka: všechny patogeny jsou na {duration} s o {strength} % pomalejší. Nabíjení {cooldown} s',
+      inflammation: 'Odemyká schopnost zánět: veškeré poškození patogenů je na {duration} s o {bonus} % vyšší. Nabíjení {cooldown} s',
       immunologicalMemory: 'Výplata paměti na konci runu',
+      vaccination: 'Odemyká schopnost očkování: hned sníží nejvyšší rezistenci o {drop} %. Nabíjení {cooldown} s',
     },
     effects: {
       strongerLymphNode: '+{value} % poškození',

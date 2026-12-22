@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config, type GameConfig } from '../data/config';
 import { setLanguage } from '../i18n';
 import { noAdaptations } from '../sim';
-import { adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
+import { pinAbilities } from '../test/pinnedAbilities';
+import { adaptationDescriptionText, adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -68,6 +69,33 @@ describe('adaptationEffectText for unlocks', () => {
   });
 });
 
+describe('Ability unlocks', () => {
+  const pinned = pinAbilities(config);
+
+  it('shows Fever, Inflammation and Vaccination as locked or unlocked', () => {
+    for (const id of ['fever', 'inflammation', 'vaccination'] as const) {
+      expect(adaptationEffectText(pinned, id, 0)).toBe('Locked');
+      expect(adaptationEffectText(pinned, id, 1)).toBe('Unlocked');
+    }
+  });
+
+  it('describes each Ability with its effect and Cooldown from the config', () => {
+    expect(adaptationDescriptionText(pinned, 'fever')).toBe('Unlocks the Fever Ability: all Pathogens move 40% slower for 8 s. Cooldown 60 s');
+    expect(adaptationDescriptionText(pinned, 'inflammation')).toBe(
+      'Unlocks the Inflammation Ability: all damage to Pathogens is 50% higher for 10 s. Cooldown 75 s',
+    );
+    expect(adaptationDescriptionText(pinned, 'vaccination')).toBe(
+      'Unlocks the Vaccination Ability: at once lowers the highest Resistance by 12%. Cooldown 100 s',
+    );
+    setLanguage('cs');
+    expect(adaptationDescriptionText(pinned, 'fever')).toBe('Odemyká schopnost horečka: všechny patogeny jsou na 8 s o 40 % pomalejší. Nabíjení 60 s');
+  });
+
+  it('describes other Adaptations without numbers', () => {
+    expect(adaptationDescriptionText(pinned, 'healing')).toBe('Lymph Node regeneration at the start of a Run');
+  });
+});
+
 describe('memoryTreeBranchesShown', () => {
   it('lists the Innate branch first, and hides Lymph Vessel until Macrophage is bought', () => {
     const before = memoryTreeBranchesShown(config, noAdaptations);
@@ -89,5 +117,13 @@ describe('memoryTreeBranchesShown', () => {
     expect(before.find((b) => b.branch === 'adaptive')!.adaptationIds).toEqual(['immunologicalMemory']);
     const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
     expect(after.find((b) => b.branch === 'adaptive')!.adaptationIds).toEqual(['bCell', 'immunologicalMemory']);
+  });
+
+  it('shows Fever and Inflammation in the Body branch, and reveals Vaccination in the Adaptive branch once Neutrophil is bought', () => {
+    const before = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1 });
+    expect(before.find((b) => b.branch === 'body')!.adaptationIds).toEqual(expect.arrayContaining(['fever', 'inflammation']));
+    expect(before.flatMap((b) => b.adaptationIds)).not.toContain('vaccination');
+    const after = memoryTreeBranchesShown(config, { ...noAdaptations, macrophage: 1, neutrophil: 1 });
+    expect(after.find((b) => b.branch === 'adaptive')!.adaptationIds).toEqual(['bCell', 'immunologicalMemory', 'vaccination']);
   });
 });

@@ -300,6 +300,13 @@ describe('SaveStore', () => {
     expect(reloaded.data.progress).toEqual(bought);
   });
 
+  it('loads a save from before the Abilities with Fever, Inflammation and Vaccination locked, without a migration', () => {
+    const before = { version: 4, bestMemoryPerMinute: 3, runsCompleted: 12, bossesDefeated: 2, memory: 150, adaptations: { macrophage: 1, neutrophil: 1, acceleration: 1 }, bestWave: 18, language: null, lastSeenAt: null };
+    const store = new SaveStore(memoryStorage({ [SAVE_KEY]: JSON.stringify(before) }));
+    expect(store.load()).toEqual({ status: 'loaded' });
+    expect(store.data.progress.adaptations).toMatchObject({ neutrophil: 1, acceleration: 1, fever: 0, inflammation: 0, vaccination: 0 });
+  });
+
   it('survives storage that throws (e.g. disabled localStorage) by playing without saving', () => {
     const broken: KeyValueStorage = {
       getItem: () => {

@@ -111,6 +111,42 @@ export const en = {
       one: '+{memory} Memory after Run End',
       other: '+{memory} Memory after Run End',
     },
+    vaccinationTitle: 'Vaccination',
+    /** "−15% Chemical Resistance". */
+    vaccinationDetail: '{change} {resistance}',
+    vaccinationResistances: {
+      phagocytosis: 'Phagocytosis Resistance',
+      chemical: 'Chemical Resistance',
+      targeted: 'Targeted Resistance',
+    },
+  },
+  abilities: {
+    barLabel: 'Ability Bar',
+    names: {
+      fever: 'Fever',
+      inflammation: 'Inflammation',
+      vaccination: 'Vaccination',
+    },
+    /** Hover hint and accessible label of an Ability Bar button. */
+    label: '{name} (key {key}): {effect}. Cooldown {cooldown} s. {state}',
+    effects: {
+      fever: 'all Pathogens move {strength}% slower for {duration} s',
+      inflammation: 'all damage to Pathogens is {bonus}% higher for {duration} s',
+      vaccination: 'lowers {resistance} by {drop}% now',
+      vaccinationNoTarget: 'lowers the highest Resistance by {drop}%',
+    },
+    /** The Resistance Vaccination would lower (object of "lowers … by"). */
+    vaccinationTargets: {
+      phagocytosis: 'Phagocytosis Resistance',
+      chemical: 'Chemical Resistance',
+      targeted: 'Targeted Resistance',
+    },
+    state: {
+      ready: 'Ready.',
+      active: 'Active: {seconds} s left.',
+      coolingDown: 'Cooldown: {seconds} s left.',
+      noResistance: 'Not yet: Pathogens have no Resistance to lower.',
+    },
   },
   controls: {
     pause: 'Pause',
@@ -450,7 +486,10 @@ export const en = {
       efficientMetabolism: 'Efficient Metabolism',
       cheaperSynthesis: 'Cheaper Synthesis',
       acceleration: 'Acceleration',
+      fever: 'Fever',
+      inflammation: 'Inflammation',
       immunologicalMemory: 'Immunological Memory',
+      vaccination: 'Vaccination',
     },
     descriptions: {
       macrophage: 'Unlocks the Macrophage Immune Cell and the first Slot',
@@ -466,7 +505,10 @@ export const en = {
       efficientMetabolism: 'ATP gained from destroyed Pathogens',
       cheaperSynthesis: 'Cost of Run Upgrades and Levels',
       acceleration: 'Unlocks faster game speed',
+      fever: 'Unlocks the Fever Ability: all Pathogens move {strength}% slower for {duration} s. Cooldown {cooldown} s',
+      inflammation: 'Unlocks the Inflammation Ability: all damage to Pathogens is {bonus}% higher for {duration} s. Cooldown {cooldown} s',
       immunologicalMemory: 'Memory Payout at Run End',
+      vaccination: 'Unlocks the Vaccination Ability: at once lowers the highest Resistance by {drop}%. Cooldown {cooldown} s',
     },
     effects: {
       strongerLymphNode: '+{value}% damage',
