@@ -18,6 +18,7 @@
 | Abilities: Fever, Inflammation, Vaccination, lišta Abilities | [abilities.md](docs/design/abilities.md) |
 | Immunopedia, Entries, Facts, zdroje | [immunopedia.md](docs/design/immunopedia.md) |
 | Postupné odhalování UI, Reveal Wave, Nudges | [progressive-reveal.md](docs/design/progressive-reveal.md) |
+| Pozdní hra: sonda, strop kolem Wave 33, připravené páky balancu | [late-game.md](docs/design/late-game.md) |
 | Přístupnost a nastavení: písmo 12 px, zápis čísel, klávesnice, nápovědy bez myši | [accessibility.md](docs/design/accessibility.md) |
 
 ## Vize
@@ -265,8 +266,9 @@ M5 se dělí na kroky (pořadí rozhodnuto 2026-12-22). Playtest s dalšími hr�
 - **M5-1 Bojiště pro nové hráče** (hotovo, viz [progressive-reveal.md](docs/design/progressive-reveal.md) a [pathogens.md](docs/design/pathogens.md))**:** Wave a ATP přímo na bojišti (pravý panel hráči přehlížejí), lišta Abilities se na úzkém displeji nepřekrývá s oknem Poškození, čitelné značky Opsonized a Slow v hustém roji.
 - **M5-2 Přístupnost a nastavení** (hotovo, viz [accessibility.md](docs/design/accessibility.md))**:** minimální velikost písma 12 px, paleta ověřená simulací deuteranopie, přepínač zápisu čísel (suffixy / vědecký zápis, formátovač ho už umí, v nastavení chybí), klávesnice do vypnutého tlačítka typu ve Slotu, nápovědy dostupné i bez najetí myší, drobnosti ze sekce UI v [known-issues.md](docs/known-issues.md).
 - **M5-3 Playtest build** (repozitář a Pages venku 2026-12-22, ikona: Lymph Node se zeleným kroužkem HP kreslená kódem hry, `public/`)**:** ikona a favicon, ověření názvu, příprava repozitáře ke zveřejnění (licence, README, kontrola historie), nasazení na GitHub Pages, sonda pozdních Runů (riziko z M4-1: aktivní hráč s Abilities to má moc snadné). Pak hrají další hráči, dál se pracuje souběžně.
+- **Sonda pozdní hry (M5-3):** Abilities hru nezlehčují, skok na Wave ~31 dělá milník Levelu 30, strop kolem Wave 33. Čísla se před playtestem nemění, páky jsou připravené. Viz [late-game.md](docs/design/late-game.md).
 - **M5-4 Zvuk:** signály Abilities, ambientní „mikroskopický“ loop, doladění mixu ([audio.md](docs/design/audio.md)).
-- **M5-5 Vizuál a efekty:** ilustrace Apoptosis jako rozpadající se buňka, drobnosti ze sekce Vizuál v known-issues, efekty podle dojmů z playtestu. Ilustrace Imunopedie zůstávají kreslené kódem bojiště (rozhodnutí M4-2), samostatné „skutečné ilustrace“ se nedělají.
+- **M5-5 Vizuál a efekty:** ilustrace Apoptosis jako rozpadající se buňka, výkon při 500–1000 Pathogenech, drobnosti ze sekce Vizuál v known-issues, efekty podle dojmů z playtestu. Ilustrace Imunopedie zůstávají kreslené kódem bojiště (rozhodnutí M4-2), samostatné „skutečné ilustrace“ se nedělají.
 - **M5-6 Vydání:** README jako stránka hry (EN, s odkazem na hru a screenshoty), zmínka o kontrole odborníkem až po jejím skutečném proběhnutí, opravy podle playtestu a odborníka.
 
 
