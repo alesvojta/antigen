@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { config } from '../data/config';
-import { advanceRun, createRun, noAdaptations } from '../sim';
-import { audioCues, takeAudioSnapshot, type AudioSnapshot } from './cues';
+import { advanceRun, castAbility, createRun, noAdaptations } from '../sim';
+import { audioCues, takeAudioSnapshot, type AudioAbility, type AudioSnapshot } from './cues';
 
 const runA = {};
 const runB = {};
@@ -17,7 +17,13 @@ const snapshot = (overrides: Partial<AudioSnapshot> = {}): AudioSnapshot => ({
   runUpgradeLevels: [0, 0, 0],
   pathogensOnBattlefield: 0,
   bossOnBattlefield: false,
+  abilities: [],
   ...overrides,
+});
+
+const ability = (abilityId: AudioAbility['abilityId'], cooldownSecondsLeft = 0): AudioAbility => ({
+  abilityId,
+  cooldownSecondsLeft,
 });
 
 const cell = (overrides: Partial<NonNullable<AudioSnapshot['immuneCells'][number]>> = {}) => ({
@@ -93,6 +99,37 @@ describe('audioCues', () => {
     expect(audioCues(snapshot(), next)).toEqual(['collapse']);
     expect(audioCues(next, next)).toEqual([]);
   });
+
+  it('cues each Ability cast when its Cooldown starts', () => {
+    const ready = snapshot({ abilities: [ability('fever'), ability('inflammation'), ability('vaccination')] });
+    expect(audioCues(ready, snapshot({ abilities: [ability('fever', 60), ability('inflammation'), ability('vaccination')] }))).toEqual([
+      'feverCast',
+    ]);
+    expect(audioCues(ready, snapshot({ abilities: [ability('fever'), ability('inflammation', 75), ability('vaccination')] }))).toEqual([
+      'inflammationCast',
+    ]);
+    expect(audioCues(ready, snapshot({ abilities: [ability('fever'), ability('inflammation'), ability('vaccination', 100)] }))).toEqual([
+      'vaccinationCast',
+    ]);
+  });
+
+  it('stays silent while Cooldowns count down', () => {
+    const before = snapshot({ abilities: [ability('fever', 50), ability('vaccination', 30)] });
+    expect(audioCues(before, snapshot({ abilities: [ability('fever', 49.9), ability('vaccination', 29.9)] }))).toEqual([]);
+    expect(audioCues(snapshot({ abilities: [ability('vaccination', 0.05)] }), snapshot({ abilities: [ability('vaccination')] }))).toEqual([]);
+  });
+
+  it('plays only the Collapse when the Run collapses during a cast', () => {
+    const previous = snapshot({ abilities: [ability('fever', 52.05), ability('inflammation')] });
+    const next = snapshot({ collapsed: true, abilities: [ability('fever', 52), ability('inflammation', 75)] });
+    expect(audioCues(previous, next)).toEqual(['collapse']);
+  });
+
+  it('stays silent for the Abilities of a new Run', () => {
+    const previous = snapshot({ abilities: [ability('fever', 52)] });
+    expect(audioCues(previous, snapshot({ run: runB, abilities: [ability('fever'), ability('vaccination')] }))).toEqual([]);
+  });
+
 });
 
 describe('takeAudioSnapshot', () => {
@@ -137,4 +174,13 @@ describe('takeAudioSnapshot', () => {
     expect(withPathogens(['influenza', 'influenza'])).toMatchObject({ pathogensOnBattlefield: 2, bossOnBattlefield: false });
     expect(withPathogens(['influenza', 'schistosoma'])).toMatchObject({ pathogensOnBattlefield: 2, bossOnBattlefield: true });
   });
+
+  it('copies the Abilities, so a cast in place cues on the next snapshot', () => {
+    const run = createRun(config, 7, { ...noAdaptations, fever: 1, inflammation: 1 });
+    const before = takeAudioSnapshot(run);
+    expect(before.abilities).toEqual([ability('fever'), ability('inflammation')]);
+    expect(castAbility(run, 'inflammation')).toEqual({ ok: true });
+    expect(audioCues(before, takeAudioSnapshot(run))).toEqual(['inflammationCast']);
+  });
+
 });

@@ -1,3 +1,4 @@
+import type { AbilityId } from '../data/config';
 import type { Run } from '../sim';
 
 /** Sounds the audio layer plays (docs/design/audio.md: Rozsah). */
@@ -12,6 +13,9 @@ export const audioCueIds = [
   'bossWave',
   'bossDefeated',
   'collapse',
+  'feverCast',
+  'inflammationCast',
+  'vaccinationCast',
 ] as const;
 export type AudioCue = (typeof audioCueIds)[number];
 
@@ -24,6 +28,18 @@ export interface AudioImmuneCell {
   /** Milestone Levels reached so far. */
   readonly milestones: number;
 }
+
+/** What the audio layer remembers of an unlocked Ability between frames. */
+export interface AudioAbility {
+  readonly abilityId: AbilityId;
+  readonly cooldownSecondsLeft: number;
+}
+
+const castCues: Readonly<Record<AbilityId, AudioCue>> = {
+  fever: 'feverCast',
+  inflammation: 'inflammationCast',
+  vaccination: 'vaccinationCast',
+};
 
 /**
  * The few values of a Run the audio layer diffs between frames. The Run is
@@ -43,6 +59,8 @@ export interface AudioSnapshot {
   /** For the ambient loop's intensity (docs/design/audio.md: M5-4). */
   readonly pathogensOnBattlefield: number;
   readonly bossOnBattlefield: boolean;
+  /** The unlocked Abilities (docs/design/audio.md: M5-4 signály Abilities). */
+  readonly abilities: readonly AudioAbility[];
 }
 
 export function takeAudioSnapshot(run: Run): AudioSnapshot {
@@ -67,13 +85,19 @@ export function takeAudioSnapshot(run: Run): AudioSnapshot {
     runUpgradeLevels: Object.values(run.runUpgrades).map((upgrade) => upgrade.level),
     pathogensOnBattlefield: run.pathogens.length,
     bossOnBattlefield: run.pathogens.some((pathogen) => run.config.pathogenTypes[pathogen.pathogenTypeId].boss !== undefined),
+    abilities: run.abilities.map(({ abilityId, cooldownSecondsLeft }) => ({
+      abilityId,
+      cooldownSecondsLeft,
+    })),
   };
 }
 
 /**
  * The cues to play for what changed between two frames, each at most once and
  * in `audioCueIds` order. Silent for the first frame and a new Run; a Boss
- * Wave swallows its Mutation, a Collapse everything else.
+ * Wave swallows its Mutation, a Collapse everything else. An Ability cast
+ * shows as its Cooldown starting (Vaccination has no effect to watch); an
+ * ended Fever or Inflammation as its effect running out.
  */
 export function audioCues(previous: AudioSnapshot | null, next: AudioSnapshot): AudioCue[] {
   if (!previous || previous.run !== next.run) return [];
@@ -99,6 +123,12 @@ export function audioCues(previous: AudioSnapshot | null, next: AudioSnapshot): 
   if (next.bossWave !== null && next.bossWave !== previous.bossWave) cues.add('bossWave');
   else if (next.mutationWave !== null && next.mutationWave !== previous.mutationWave) cues.add('mutation');
   if (next.bossDefeats > previous.bossDefeats) cues.add('bossDefeated');
+
+  for (const ability of next.abilities) {
+    const before = previous.abilities.find((a) => a.abilityId === ability.abilityId);
+    if (!before) continue;
+    if (ability.cooldownSecondsLeft > before.cooldownSecondsLeft) cues.add(castCues[ability.abilityId]);
+  }
 
   return audioCueIds.filter((cue) => cues.has(cue));
 }

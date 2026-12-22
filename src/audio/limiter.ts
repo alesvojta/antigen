@@ -34,3 +34,18 @@ export class AudioLimiter {
     return true;
   }
 }
+
+/**
+ * The game's limits (docs/design/audio.md: Limiter). Rare, important cues and
+ * the player's Ability casts take priority, so they are never lost in a swarm.
+ */
+export const cueLimiterOptions: AudioLimiterOptions = {
+  maxVoices: 6,
+  minIntervalSeconds: {
+    pathogenDestroyed: 0.07,
+    levelPurchased: 0.06,
+    immuneCellPlaced: 0.1,
+    apoptosis: 0.1,
+  },
+  priority: ['bossWave', 'bossDefeated', 'collapse', 'feverCast', 'inflammationCast', 'vaccinationCast'],
+};

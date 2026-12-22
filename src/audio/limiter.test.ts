@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AudioLimiter } from './limiter';
+import { AudioLimiter, cueLimiterOptions } from './limiter';
 
 const limiter = () =>
   new AudioLimiter({
@@ -42,5 +42,13 @@ describe('AudioLimiter', () => {
     const l = new AudioLimiter({ maxVoices: 10, minIntervalSeconds: {}, priority: [] });
     expect(l.tryPlay('levelPurchased', 0, 0.1)).toBe(true);
     expect(l.tryPlay('levelPurchased', 0, 0.1)).toBe(true);
+  });
+
+  it('in the game, lets Ability casts past a full voice cap ', () => {
+    const l = new AudioLimiter(cueLimiterOptions);
+    for (let i = 0; i < cueLimiterOptions.maxVoices; i++) l.tryPlay('mutation', 0, 2);
+    expect(l.tryPlay('feverCast', 0.1, 1.5)).toBe(true);
+    expect(l.tryPlay('inflammationCast', 0.1, 1.8)).toBe(true);
+    expect(l.tryPlay('vaccinationCast', 0.1, 1.2)).toBe(true);
   });
 });

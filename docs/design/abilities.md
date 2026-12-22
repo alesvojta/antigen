@@ -40,7 +40,7 @@ Podrobnosti o Abilities (Fever, Inflammation, Vaccination), jejich odemčení, o
 ## Mimo rozsah M4-1
 
 - Úrovně Abilities (kratší nabíjení, silnější účinek) a auto-cast.
-- Zvukové signály spuštění Abilities. Doplní se se zvukovým polishem v M5.
+- Zvukové signály spuštění Abilities. Hotové v M5-4, viz [audio.md](audio.md), sekce „M5-4: signály Abilities“.
 - Entries v Immunopedii pro Fever, Inflammation a Vaccination (přijdou s Immunopedií).
 
 ## Dojmy z hraní (po M4-1)

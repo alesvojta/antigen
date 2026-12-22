@@ -48,7 +48,7 @@ Lymph Node má souvislý srdeční tep („lub-dub“) místo signálu pro jedno
   - Nový Run (jiný objekt `Run`) snímek jen přenastaví, nic nezazní.
 - **Limiter** (`AudioLimiter`, čistá logika s reálným časem v sekundách):
   - každý signál má minimální rozestup (např. `pathogenDestroyed` 70 ms),
-  - globálně nejvýš 6 současně znějících hlasů; nad limit se nový zvuk nepřehraje (důležité signály jako `bossWave` a `collapse` mají přednost a limit obcházejí),
+  - globálně nejvýš 6 současně znějících hlasů; nad limit se nový zvuk nepřehraje (důležité signály jako `bossWave` a `collapse` a seslání Abilities mají přednost a limit obcházejí),
   - limiter běží na reálném čase, takže rychlost hry 2× neznamená dvojnásobek zvuků.
 - **Dozvuk:** malý vlhký prostor (podíl 15 %, 1,1 s), přidává uvěřitelnost. Dostávají ho vzácnější zvuky (`wet` v receptu). Časté zvuky (`pathogenDestroyed`, `levelPurchased`) a srdeční tep s flatline jdou bez dozvuku, jinak se roj slije v „jeskyni“.
 - **Autoplay policy:** `AudioContext` vznikne až při první interakci (pointerdown, keydown). Do té doby se signály zahazují.
@@ -126,3 +126,34 @@ Uživatel: hluboké hučení se líbí. Hnědý šum připomíná vítr. Bublán
 - **Šum ustupuje:** základní vrstva šumu se hodně ztlumí a ztmavne, aby z ní zůstala jen „hmota“ pod hučením, ne vítr. Zhoustnutí při roji Pathogenů už nestojí na pásmovém šumu (také zněl jako vítr). Nese ho druhá tónová vrstva v hučení, rychlejší dýchání a častější bublání.
 - **Bublání slyšitelné:** hlasitější a méně tlumené. Pořád vzdálené, ale rozeznatelné, aby dávalo pocit živé tkáně.
 - **Melodie:** řídká, pomalá, generativní (náhodná procházka po tónech temné modální stupnice, kterou nastaví seedovaný generátor mimo simulaci). Měkký tón s pomalým náběhem a delším dozvukem, nízko až středně (zhruba 110–440 Hz). Mezi tóny jsou dlouhé pauzy a fráze s tichem mezi nimi. Je to podkres, ne písnička. V Boss Wave přejde do tísnivějšího modu, na Memory Tree a Run End hraje klidně.
+
+## M5-4: signály Abilities
+
+### Rozhodnutí
+
+Abilities jsou nejsilnější akce hráče, takže dostávají výraznější signál než běžná zpětná vazba. Hrají v jazyce dosavadních zvuků: organické, mokré, tělesné, bez arkádových pípnutí a vysokých klouzavých tónů.
+
+| Signál | Kdy | Charakter |
+|---|---|---|
+| `feverCast` | seslání Fever | tělo se rozpálí: hluboký vzdouvající se nádech a příval krve (šum a nízký tón stoupající ~1 s), na vrcholu tlumený horký výdech |
+| `inflammationCast` | seslání Inflammation | otok: 2–3 tlakové pulzy, každý silnější, tkáň se napíná (mokré natažení), dozní tupým tepáním |
+| `vaccinationCast` | seslání Vaccination | vpich: krátké ostré píchnutí (jediný „čistší“ zvuk, připomíná jehlu), pak mokré vstříknutí a pomalé vstřebání |
+
+- **Konec účinku Fever a Inflammation zvuk nemá** (rozhodnutí uživatele po poslechu, 2026-12-22): konec je vidět na liště Abilities i na bojišti, signál by byl jen další zvuk navíc.
+- Signály seslání obcházejí limiter (stejně jako `bossWave`): seslání je vzácná akce hráče a nesmí se ztratit v roji.
+- Zdroj je stejný jako u ostatních signálů: diff snímku stavu (Ability začala působit, účinek skončil). Simulace o zvuku neví.
+- Během Fever a Inflammation se loop nemění. Na bojišti je účinek vidět a další změna zvuku by se tloukla s reakcí na bosse a roj.
+
+### Technika
+
+- **Soubory:** `src/audio/cues.ts` (detekce, testy v `cues.test.ts`), `src/audio/limiter.ts` (`cueLimiterOptions`, nastavení limiteru hry přesunuté sem z `engine.ts`, test v `limiter.test.ts`), `src/audio/sounds.ts` (recepty). Poslechová stránka je ukáže sama (tlačítka podle `audioCueIds`).
+- **Detekce:** `AudioSnapshot` nese navíc `abilities` (pro každou odemčenou Ability zbývající nabíjení, kopie). Seslání = nabíjení vzrostlo oproti minulému snímku. Platí pro všechny tři Abilities, i pro Vaccination, která účinek nemá. Nabíjení jinak jen klesá, takže jiný důvod růstu není. Nový Run (jiný objekt `Run`) nic nespustí a ve snímku s Collapse zazní jen `collapse`.
+- **Limiter:** `feverCast`, `inflammationCast` a `vaccinationCast` jsou v `priority` (jako `bossWave`).
+- **Recepty:**
+  - `feverCast` (1,5 s, dozvuk): lowpass šum otevírající se 180 → 1300 Hz a trojúhelník 48 → 82 Hz, oba nabíhají ~0,9 s (nádech, příval krve), pod tím nízká mokrá zrna. Na vrcholu (0,92 s) dechový `growl` 58 → 46 Hz s formanty „á → ó“ a tmavnoucí šum: tlumený horký výdech.
+  - `inflammationCast` (1,8 s, dozvuk): tři tlakové pulzy po 0,32 s (sinus 72 → 44 Hz a lowpass šum, sílící 0,24 / 0,32 / 0,42), pod nimi pomalý `growl` 44 → 60 Hz s otevírajícími se formanty a mokrá zrna (napínání tkáně). Dozní dvěma tupými údery (1,12 a 1,45 s).
+  - `vaccinationCast` (1,2 s, dozvuk): píchnutí 20 ms (highpass šum nad 4,5 kHz a sinus 2,3 kHz na 35 ms), pak mokré vstříknutí (pásmový šum 450 → 1300 Hz a zrna) a pomalé vstřebání (sinus 130 → 75 Hz a tmavnoucí šum).
+- **Úrovně** (OfflineAudioContext, průměr 8 renderů, bez dozvuku a masteru; nejhlasitější 100 ms okno nad 150 Hz / bez filtru):
+  - `feverCast` 0,043 / 0,116, `inflammationCast` 0,034 / 0,107, `vaccinationCast` 0,046 / 0,055 (špička píchnutí 0,19).
+  - Pro srovnání: `milestoneReached` 0,043 / 0,065, `differentiation` 0,023 / 0,026, `levelPurchased` 0,041 / 0,048, `pathogenDestroyed` 0,031 / 0,033, `bossWave` 0,033 / 0,182.
+  - Seslání tedy nad 150 Hz leží mezi `differentiation` a `milestoneReached`. Fever a Inflammation mají navíc silný spodek pod 150 Hz (jako `bossWave`), takže na sluchátkách jsou cítit víc.

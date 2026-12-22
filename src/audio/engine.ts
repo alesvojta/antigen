@@ -3,21 +3,9 @@ import type { AmbienceParams } from './ambience';
 import { AmbienceSynth, type AmbienceMix } from './ambienceSynth';
 import type { AudioCue } from './cues';
 import { HeartbeatScheduler, type Heartbeat } from './heartbeat';
-import { AudioLimiter } from './limiter';
+import { AudioLimiter, cueLimiterOptions } from './limiter';
 import type { MelodyMood } from './melody';
 import { playHeartbeat, soundRecipes } from './sounds';
-
-/** Docs/design/audio.md: Limiter. */
-const limiterOptions = {
-  maxVoices: 6,
-  minIntervalSeconds: {
-    pathogenDestroyed: 0.07,
-    levelPurchased: 0.06,
-    immuneCellPlaced: 0.1,
-    apoptosis: 0.1,
-  },
-  priority: ['bossWave', 'bossDefeated', 'collapse'],
-} as const;
 
 /** Share of the signal sent to the reverb: only a little damp space, not a cave. */
 const REVERB_SEND = 0.15;
@@ -40,7 +28,7 @@ export class AudioEngine {
   /** The ambient loop; straight into the master, past the limiter and the reverb. */
   private ambience: AmbienceSynth | null = null;
   private readonly heartbeatScheduler = new HeartbeatScheduler(HEARTBEAT_LOOKAHEAD_SECONDS);
-  private readonly limiter = new AudioLimiter(limiterOptions);
+  private readonly limiter = new AudioLimiter(cueLimiterOptions);
 
   constructor(private settings: AudioSettings) {}
 

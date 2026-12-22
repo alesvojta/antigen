@@ -314,6 +314,48 @@ export const soundRecipes: Readonly<Record<AudioCue, SoundRecipe>> = {
       flatline.stop(begin + 2.9);
     },
   },
+  // The body heats up: a deep swelling breath and a rush of blood rising for ~1 s, then a muffled hot exhale.
+  feverCast: {
+    duration: 1.5,
+    wet: true,
+    play(ctx, out, t) {
+      noise(ctx, out, t, { filter: 'lowpass', frequency: 180, sweepTo: 1300, q: 1.5, attack: 0.95, decay: 0.3, peak: 0.2 });
+      tone(ctx, out, t, { type: 'triangle', frequency: 48, glideTo: 82, glide: 1, attack: 0.9, decay: 0.45, peak: 0.26 });
+      squelch(ctx, out, t, { grains: 7, spread: 0.9, low: 180, high: 520, peak: 0.12, q: 4, grainSeconds: [0.04, 0.09], delay: 0.15 });
+      growl(ctx, out, t, { frequency: 58, glideTo: 46, roughness: 14, formants: [[520, 300], [900, 650]], breath: 0.9, attack: 0.04, decay: 0.5, peak: 0.2, delay: 0.92 });
+      noise(ctx, out, t, { filter: 'lowpass', frequency: 1400, sweepTo: 300, attack: 0.04, decay: 0.5, peak: 0.12, delay: 0.92 });
+    },
+  },
+  // Swelling: three pressure pulses, each stronger, tissue stretching wetly, fading into a dull throb.
+  inflammationCast: {
+    duration: 1.8,
+    wet: true,
+    play(ctx, out, t) {
+      [0.24, 0.32, 0.42].forEach((peak, index) => {
+        const delay = index * 0.32;
+        tone(ctx, out, t, { frequency: 72, glideTo: 44, attack: 0.012, decay: 0.22, peak, delay });
+        noise(ctx, out, t, { filter: 'lowpass', frequency: 500, sweepTo: 120, attack: 0.01, decay: 0.16, peak: peak * 0.5, delay });
+      });
+      growl(ctx, out, t, { frequency: 44, glideTo: 60, roughness: 12, formants: [[250, 520], [600, 950]], breath: 0.35, attack: 0.5, decay: 0.55, peak: 0.16, delay: 0.05 });
+      squelch(ctx, out, t, { grains: 12, spread: 0.95, low: 220, high: 900, peak: 0.13, q: 5, grainSeconds: [0.03, 0.08], delay: 0.05 });
+      for (const [delay, peak] of [[1.12, 0.2], [1.45, 0.11]] as const) {
+        tone(ctx, out, t, { frequency: 60, glideTo: 42, attack: 0.02, decay: 0.25, peak, delay });
+      }
+    },
+  },
+  // A jab: a short, sharp prick (the one "cleaner" sound, like a needle), then a wet injection and slow absorption.
+  vaccinationCast: {
+    duration: 1.2,
+    wet: true,
+    play(ctx, out, t) {
+      noise(ctx, out, t, { filter: 'highpass', frequency: 4500, q: 0.8, attack: 0.001, decay: 0.02, peak: 0.16 });
+      tone(ctx, out, t, { frequency: 2300, attack: 0.001, decay: 0.035, peak: 0.05 });
+      noise(ctx, out, t, { filter: 'bandpass', frequency: 450, sweepTo: 1300, q: 4, attack: 0.03, decay: 0.24, peak: 0.15, delay: 0.07 });
+      squelch(ctx, out, t, { grains: 6, spread: 0.25, low: 350, high: 1200, peak: 0.1, q: 5, delay: 0.08 });
+      tone(ctx, out, t, { frequency: 130, glideTo: 75, attack: 0.04, decay: 0.55, peak: 0.13, delay: 0.32 });
+      noise(ctx, out, t, { filter: 'lowpass', frequency: 650, sweepTo: 140, attack: 0.06, decay: 0.6, peak: 0.08, delay: 0.38 });
+    },
+  },
 };
 
 /**
