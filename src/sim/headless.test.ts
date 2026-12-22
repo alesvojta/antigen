@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptationIds, config, immuneCellTypeIds, runUpgradeIds, type AdaptationConfig, type GameConfig } from '../data/config';
+import { adaptationIds, combatImmuneCellTypeIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig } from '../data/config';
 import { advanceRun, createRun, differentiatedTypesOf } from './run';
 import {
   greedyStrategy as greedy,
@@ -8,6 +8,7 @@ import {
   simulateMetaProgression,
   simulateRun,
   spendMemoryGreedily,
+  type DifferentiationChoices,
   type Strategy,
 } from './headless';
 import { resistedDamageTypes, type ResistedDamageType } from './damage';
@@ -119,6 +120,13 @@ describe('spending Memory greedily on Immune Cell Type unlocks', () => {
     expect(bought.length).toBeGreaterThan(0); // the Memory goes to other Adaptations instead
   });
 
+  it('buys Dendritic Cell only once a Slot would hold it: not while the 4th Slot goes to B Cell', () => {
+    const fourSlots = { ...noAdaptations, macrophage: 1, lymphVessel: 3, neutrophil: 1, bCell: 1 };
+    expect(spendMemoryGreedily(config, { ...newMetaProgress(), memory: 125, adaptations: fourSlots }).bought).not.toContain('dendriticCell');
+    const fiveSlots = { ...fourSlots, lymphVessel: 4 };
+    expect(spendMemoryGreedily(config, { ...newMetaProgress(), memory: 125, adaptations: fiveSlots }).bought[0]).toBe('dendriticCell');
+  });
+
   it('buys Macrophage, the unlock that brings its own first Slot, with no Slots unlocked', () => {
     const { bought } = spendMemoryGreedily(config, { ...newMetaProgress(), memory: config.adaptations.macrophage.baseCost });
     expect(bought).toEqual(['macrophage']);
@@ -167,6 +175,18 @@ describe('greedy strategy with Immune Cells', () => {
     ]);
   });
 
+  it('from the 4th Slot on cycles B Cell, Dendritic Cell, Macrophage, Neutrophil', () => {
+    expect(placedTypes({ ...eightSlots, neutrophil: 1, bCell: 1, dendriticCell: 1 })).toEqual([
+      'macrophage', 'neutrophil', 'neutrophil', 'bCell', 'dendriticCell', 'macrophage', 'neutrophil', 'bCell',
+    ]);
+  });
+
+  it('puts a Dendritic Cell in the 4th Slot when B Cell is locked', () => {
+    expect(placedTypes({ ...noAdaptations, macrophage: 1, lymphVessel: 3, neutrophil: 1, dendriticCell: 1 })).toEqual([
+      'macrophage', 'neutrophil', 'neutrophil', 'dendriticCell',
+    ]);
+  });
+
   it('in a 4-Slot setup with every type unlocked, keeps both Neutrophils', () => {
     expect(placedTypes({ ...noAdaptations, macrophage: 1, lymphVessel: 3, neutrophil: 1, bCell: 1 })).toEqual([
       'macrophage', 'neutrophil', 'neutrophil', 'bCell',
@@ -201,15 +221,29 @@ describe('greedy strategy and Differentiation', () => {
     expect(run.slots.every((s) => !s.immuneCell || s.immuneCell.level > config.differentiationLevel)).toBe(true);
   });
 
+  it('differentiates a Dendritic Cell into a Conventional Dendritic Cell by default, or not at all when its choice is null', () => {
+    const withDendriticCell = { ...noAdaptations, macrophage: 1, neutrophil: 1, dendriticCell: 1, lymphVessel: 3 };
+    const run = createRun(rich, 1, withDendriticCell);
+    greedy.decide(run);
+    expect(kinds(run)[3]).toBe('conventionalDendriticCell');
+    const undifferentiated = createRun(rich, 1, withDendriticCell);
+    greedyStrategyWith({ ...defaultDifferentiationChoices, dendriticCell: null }).decide(undifferentiated);
+    expect(undifferentiated.slots[3]!.immuneCell).toMatchObject({ immuneCellTypeId: 'dendriticCell', differentiatedTypeId: null });
+    expect(undifferentiated.slots[3]!.immuneCell!.level).toBeGreaterThan(config.differentiationLevel);
+  });
+
   it('takes the Differentiated Type chosen per Immune Cell Type', () => {
     const run = createRun(rich, 1, unlocked);
-    greedyStrategyWith({ macrophage: 'm2Macrophage', neutrophil: 'netoticNeutrophil', bCell: 'memoryBCell' }).decide(run);
+    greedyStrategyWith({ macrophage: 'm2Macrophage', neutrophil: 'netoticNeutrophil', bCell: 'memoryBCell', dendriticCell: 'plasmacytoidDendriticCell' }).decide(run);
     expect(kinds(run)).toEqual(['m2Macrophage', 'netoticNeutrophil', 'netoticNeutrophil', 'memoryBCell']);
   });
 });
 
 describe('meta progression (balancing)', () => {
   const runs = simulateMetaProgression(config, { runCount: 10, firstSeed: 1, strategy: greedy, maxSeconds: TEN_MINUTES });
+
+  /** Seeds the 4th Slot comparison averages over: one seed alone swings by 2–3 Waves. */
+  const comparisonSeeds = [10, 11, 12, 13, 14, 15];
 
   if (process.env['META_TABLE']) {
     console.table(
@@ -230,7 +264,7 @@ describe('meta progression (balancing)', () => {
       resistanceColumns({ phagocytosis: average('phagocytosis'), chemical: average('chemical'), targeted: average('targeted') }),
     );
     // DESIGN.md "Rozhodnutí M2c-2": Run 10 with the other Differentiated Type of each pair.
-    const variants = immuneCellTypeIds.flatMap((immuneCellTypeId) =>
+    const variants = combatImmuneCellTypeIds.flatMap((immuneCellTypeId) =>
       differentiatedTypesOf(config, immuneCellTypeId).map((differentiatedTypeId) => {
         const choices = { ...defaultDifferentiationChoices, [immuneCellTypeId]: differentiatedTypeId };
         const isDefault = defaultDifferentiationChoices[immuneCellTypeId] === differentiatedTypeId;
@@ -246,7 +280,55 @@ describe('meta progression (balancing)', () => {
       }),
     );
     console.table(variants);
+    // DESIGN.md "Rozhodnutí M2c-3": Run 10 with a Dendritic Cell (and, for reference, a B Cell) in the 4th Slot.
+    console.table(
+      fourthSlotComparison().map((row) => ({
+        '4th Slot': row.label,
+        'run 10 waves (seeds 10–15)': row.waves.join(', '),
+        'average wave': Math.round(row.average * 100) / 100,
+      })),
+    );
   }
+
+  /**
+   * Run 10 again (same Adaptations, seeds 10–15) with the default 4th Slot
+   * (Macrophage), and with one more Immune Cell Type unlocked, so the greedy
+   * strategy puts it in the 4th Slot (W, presenting to the Macrophage on N and
+   * the Neutrophil on S): a Dendritic Cell kept undifferentiated or
+   * differentiated into either Differentiated Type, and a B Cell.
+   */
+  function fourthSlotComparison() {
+    const adaptations = runs[9]!.adaptationsAtStart;
+    const variant = (label: string, unlock: 'dendriticCell' | 'bCell' | null, choices: Partial<DifferentiationChoices> = {}) => {
+      const waves = comparisonSeeds.map(
+        (seed) =>
+          simulateRun(
+            config,
+            seed,
+            greedyStrategyWith({ ...defaultDifferentiationChoices, ...choices }),
+            TEN_MINUTES,
+            unlock ? { ...adaptations, [unlock]: 1 } : adaptations,
+          ).waveReached,
+      );
+      return { label, waves, average: waves.reduce((sum, wave) => sum + wave, 0) / waves.length };
+    };
+    return [
+      variant('default (Macrophage)', null),
+      variant('Dendritic Cell', 'dendriticCell', { dendriticCell: null }),
+      variant('Conventional Dendritic Cell', 'dendriticCell', { dendriticCell: 'conventionalDendriticCell' }),
+      variant('Plasmacytoid Dendritic Cell', 'dendriticCell', { dendriticCell: 'plasmacytoidDendriticCell' }),
+      variant('B Cell (Plasma Cell)', 'bCell'),
+    ];
+  }
+
+  it('Run 10 with a Dendritic Cell in the 4th Slot gets on average at most 1 Wave less than the default, and its two Differentiated Types within 1.5 Waves', () => {
+    expect(runs[9]!.adaptationsAtStart.bCell).toBe(0); // so the 4th Slot of the default Run 10 holds a Macrophage
+    const averages = Object.fromEntries(fourthSlotComparison().map((row) => [row.label, row.average]));
+    for (const label of ['Dendritic Cell', 'Conventional Dendritic Cell', 'Plasmacytoid Dendritic Cell']) {
+      expect(averages[label]).toBeGreaterThanOrEqual(averages['default (Macrophage)']! - 1 - 1e-9);
+    }
+    expect(Math.abs(averages['Conventional Dendritic Cell']! - averages['Plasmacytoid Dendritic Cell']!)).toBeLessThanOrEqual(1.5);
+  });
 
   it('is deterministic', () => {
     expect(simulateMetaProgression(config, { runCount: 3, firstSeed: 1, strategy: greedy, maxSeconds: TEN_MINUTES })).toEqual(

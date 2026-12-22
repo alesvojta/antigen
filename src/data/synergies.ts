@@ -1,22 +1,36 @@
 /**
- * Synergies between Immune Cells (DESIGN.md "Rozhodnutí M2c-2", Synergie):
+ * Synergies between Immune Cells (DESIGN.md "Rozhodnutí M2c-2", Synergie, and "M2c-3"):
  * which kinds show a synergy, what mechanics it ties together and what makes it
  * active. Content only; the UI and later the Immunopedia read it from here.
  */
 
-import type { DifferentiatedTypeId, ImmuneCellTypeId, RunUpgradeId } from './config';
+import type {
+  CombatDifferentiatedTypeId,
+  CombatImmuneCellTypeId,
+  DifferentiatedTypeId,
+  ImmuneCellTypeId,
+  RunUpgradeId,
+} from './config';
 
 /** An Immune Cell Type or a Differentiated Type. */
 type ImmuneCellKind = ImmuneCellTypeId | DifferentiatedTypeId;
 
-export type SynergyId = 'm1EngulfOpsonized' | 'opsonizationAmplifies' | 'slowHoldsInRange' | 'tissueRepairRegeneration';
+/** A kind that fights (every kind but the Dendritic Cell kinds). */
+type CombatImmuneCellKind = CombatImmuneCellTypeId | CombatDifferentiatedTypeId;
+
+export type SynergyId =
+  | 'm1EngulfOpsonized'
+  | 'opsonizationAmplifies'
+  | 'slowHoldsInRange'
+  | 'tissueRepairRegeneration'
+  | 'antigenPresentation';
 
 /** A mechanic a synergy ties together (GLOSSARY terms). */
-export type SynergyMechanic = 'engulf' | 'opsonization' | 'slow' | 'net' | 'tissueRepair' | 'regeneration';
+export type SynergyMechanic = 'engulf' | 'opsonization' | 'slow' | 'net' | 'tissueRepair' | 'regeneration' | 'antigenPresentation';
 
-/** What makes a synergy active: a partner kind placed in the Run, or a Run Upgrade bought. */
+/** What makes a synergy active: a partner kind (one that fights) placed in the Run, or a Run Upgrade bought. */
 export type SynergyPartner =
-  | { readonly kinds: readonly ImmuneCellKind[] }
+  | { readonly kinds: readonly CombatImmuneCellKind[] }
   | { readonly runUpgrade: RunUpgradeId };
 
 export interface SynergyConfig {
@@ -29,9 +43,10 @@ export interface SynergyConfig {
   readonly i18nKey: `synergies.${SynergyId}`;
 }
 
-const macrophageKinds: readonly ImmuneCellKind[] = ['macrophage', 'm1Macrophage', 'm2Macrophage'];
-const neutrophilKinds: readonly ImmuneCellKind[] = ['neutrophil', 'netoticNeutrophil', 'degranulatingNeutrophil'];
-const bCellKinds: readonly ImmuneCellKind[] = ['bCell', 'plasmaCell', 'memoryBCell'];
+const macrophageKinds: readonly CombatImmuneCellKind[] = ['macrophage', 'm1Macrophage', 'm2Macrophage'];
+const neutrophilKinds: readonly CombatImmuneCellKind[] = ['neutrophil', 'netoticNeutrophil', 'degranulatingNeutrophil'];
+const bCellKinds: readonly CombatImmuneCellKind[] = ['bCell', 'plasmaCell', 'memoryBCell'];
+const dendriticCellKinds: readonly ImmuneCellKind[] = ['dendriticCell', 'conventionalDendriticCell', 'plasmacytoidDendriticCell'];
 
 export const synergies: readonly SynergyConfig[] = [
   {
@@ -63,5 +78,13 @@ export const synergies: readonly SynergyConfig[] = [
     mechanics: ['tissueRepair', 'regeneration'],
     partner: { runUpgrade: 'regeneration' },
     i18nKey: 'synergies.tissueRepairRegeneration',
+  },
+  {
+    // Every Immune Cell that fights gains from a neighbouring Dendritic Cell.
+    id: 'antigenPresentation',
+    shownOn: dendriticCellKinds,
+    mechanics: ['antigenPresentation'],
+    partner: { kinds: [...macrophageKinds, ...neutrophilKinds, ...bCellKinds] },
+    i18nKey: 'synergies.antigenPresentation',
   },
 ];

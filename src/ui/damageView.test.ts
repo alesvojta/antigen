@@ -54,6 +54,11 @@ describe('damageOverview', () => {
     expect(overview.total).toBe('0');
   });
 
+  it('has no row for a placed Dendritic Cell, which deals no damage', () => {
+    const rows = damageOverview(input(['macrophage', 'dendriticCell'], record({ macrophage: 30 })), 'run')!.rows;
+    expect(rows.map((row) => row.name)).toEqual(['Macrophage ×1', 'Lymph Node']);
+  });
+
   it('has nothing for the last Wave before the first Wave is completed', () => {
     expect(damageOverview(input(['macrophage'], record({ macrophage: 10 })), 'lastWave')).toBeNull();
   });

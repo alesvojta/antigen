@@ -93,6 +93,7 @@ export const en = {
       chemical: 'Chemical',
       targeted: 'Targeted',
     },
+    mutationSlowed: 'Antigen Presentation slowed the Mutation by {percent}.',
   },
   controls: {
     pause: 'Pause',
@@ -138,6 +139,9 @@ export const en = {
     levelUp: 'Level up',
     milestoneProgress: 'Level {level} — {count} to ×{multiplier}',
     milestoneBadge: '×{multiplier}',
+    /** Dendritic Cell kinds: a milestone raises the damage bonus, it does not multiply damage. */
+    milestoneProgressBonus: 'Level {level} — {count} to milestone',
+    milestoneBadgeBonus: 'milestone',
     slotMenu: 'Slot {number} actions',
     closeMenu: 'Close',
     cost: '{cost} ATP',
@@ -163,6 +167,13 @@ export const en = {
       slow: 'Slow: every Pathogen hit moves this much slower for a while. Slows do not stack: a repeat hit only refreshes the duration.',
       opsonization:
         'Opsonization: antibodies stick to the Pathogen they hit and mark it for the immune system. While Opsonized (small Y shapes on its edge), it takes this much more damage from everything, the Lymph Node included. A repeat hit only refreshes the duration.',
+      damageBonus:
+        'Antigen Presentation: Immune Cells in Slots within reach deal this much more damage, Degranulation and Tissue Repair included. Dendritic Cells do not stack: the strongest applies.',
+      mutationSlowdown:
+        'While a Dendritic Cell is on the battlefield, every Resistance increase at a Mutation is this much smaller. Drops stay as they are. Dendritic Cells do not stack: the strongest applies.',
+      presentationBadge:
+        'Antigen Presentation: a Dendritic Cell nearby boosts this Immune Cell. The damage shown already includes it (Degranulation and Tissue Repair too).',
+      presentationRange: 'Antigen Presentation reaches every Slot whose centre is this close to its own.',
     },
     stats: {
       damage: 'Damage',
@@ -180,6 +191,9 @@ export const en = {
       antibodiesPerAttack: 'Antibodies',
       targetPriority: 'Target',
       tissueRepair: 'Tissue Repair',
+      damageBonus: 'Damage bonus',
+      mutationSlowdown: 'Mutation slowdown',
+      presentationRange: 'Reach',
     },
     values: {
       damage: '{value} ({damageType})',
@@ -199,6 +213,14 @@ export const en = {
       damageMultiplier: '×{value} damage',
       nextLevelDamage: '{current} → {next} damage',
       nextLevelMilestone: '{current} → {next} damage (milestone ×{multiplier})',
+      damageBonus: '+{value}% to neighbours',
+      mutationSlowdown: '−{value}% Resistance gain',
+      mutationSlowdownNone: 'None',
+      presentationRange: '{value}',
+      presentationBadge: '+{value}% presentation',
+      bonusPercent: '+{value}%',
+      nextLevelDamageBonus: '{current} → {next} damage bonus',
+      nextLevelDamageBonusMilestone: '{current} → {next} damage bonus (milestone)',
     },
     names: {
       macrophage: 'Macrophage',
@@ -210,6 +232,9 @@ export const en = {
       degranulatingNeutrophil: 'Degranulating Neutrophil',
       plasmaCell: 'Plasma Cell',
       memoryBCell: 'Memory B Cell',
+      dendriticCell: 'Dendritic Cell',
+      conventionalDendriticCell: 'Conventional Dendritic Cell',
+      plasmacytoidDendriticCell: 'Plasmacytoid Dendritic Cell',
     },
     differentiation: {
       title: 'Differentiation',
@@ -238,6 +263,8 @@ export const en = {
         net: '−{value}%',
         degranulation: '{value}/s',
         tissueRepair: '+{value} HP/s',
+        damageBonus: '+{value}%',
+        mutationSlowdown: '−{value}%',
       },
       /** Fuller values in the hover text, where the short one leaves out a duration or size. */
       details: {
@@ -264,6 +291,8 @@ export const en = {
         net: 'Each attack lays a NET that strongly slows Pathogens inside.',
         degranulation: 'Pathogens hit keep taking Chemical damage for a while.',
         tissueRepair: 'Heals the Lymph Node every second.',
+        damageBonus: 'Extra damage of the Immune Cells in neighbouring Slots. More is better.',
+        mutationSlowdown: 'How much smaller each Resistance increase at a Mutation is. More is better.',
       },
       roles: {
         m1Macrophage: 'Killer: Engulfs sooner',
@@ -272,6 +301,8 @@ export const en = {
         degranulatingNeutrophil: 'Damage over time',
         plasmaCell: 'Antibody factory',
         memoryBCell: 'Hunts the toughest Pathogen',
+        conventionalDendriticCell: 'Presents: stronger neighbours',
+        plasmacytoidDendriticCell: 'Interferon: slows Mutation',
       },
       descriptions: {
         m1Macrophage:
@@ -286,6 +317,10 @@ export const en = {
           'Each attack fires several weak antibodies at different Pathogens, so many more of them get Opsonized.',
         memoryBCell:
           'Slow, strong antibodies at the Pathogen with the most HP, with stronger and longer Opsonization. Strong against tough Pathogens.',
+        conventionalDendriticCell:
+          'Presents antigens more strongly: neighbouring Immune Cells deal much more damage, but Mutation is no longer slowed.',
+        plasmacytoidDendriticCell:
+          'Makes interferon, which slows Mutation strongly, but neighbouring Immune Cells gain only a little damage.',
       },
     },
     synergy: 'Synergy',
@@ -306,6 +341,7 @@ export const en = {
     opsonizationAmplifies: 'Boosts all damage, the Lymph Node too',
     slowHoldsInRange: 'Holds Pathogens in a Macrophage’s short range',
     tissueRepairRegeneration: 'Adds to the Regeneration Run Upgrade',
+    antigenPresentation: 'Boosts the damage of neighbouring Immune Cells',
   },
   runEnd: {
     title: {
@@ -355,6 +391,7 @@ export const en = {
       macrophage: 'Macrophage',
       neutrophil: 'Neutrophil',
       bCell: 'B Cell',
+      dendriticCell: 'Dendritic Cell',
       lymphVessel: 'Lymph Vessel',
       strongerLymphNode: 'Stronger Lymph Node',
       resilience: 'Resilience',
@@ -369,6 +406,8 @@ export const en = {
       macrophage: 'Unlocks the Macrophage Immune Cell and the first Slot',
       neutrophil: 'Unlocks the Neutrophil Immune Cell: an oxidative burst that hits and slows Pathogens around its target',
       bCell: 'Unlocks the B Cell Immune Cell: long-range antibodies Opsonize Pathogens, so they take more damage from everything',
+      dendriticCell:
+        'Unlocks the Dendritic Cell Immune Cell: it does not attack, but its Antigen Presentation boosts the damage of neighbouring Immune Cells and slows Mutation',
       lymphVessel: 'One more Slot for Immune Cells per level',
       strongerLymphNode: 'Multiplies Lymph Node damage, Run Upgrades included',
       resilience: 'Multiplies Lymph Node max HP, Run Upgrades included',

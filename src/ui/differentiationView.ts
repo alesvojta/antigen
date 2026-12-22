@@ -2,13 +2,16 @@ import type { DifferentiatedTypeId, GameConfig, ImmuneCellStatsConfig } from '..
 import { synergies, type SynergyConfig, type SynergyId } from '../data/synergies';
 import { formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import {
+  antigenPresentationAtLevel,
   differentiatedTypesOf,
   canDifferentiate,
   immuneCellKind,
   immuneCellKindConfig,
   immuneCellLevelStats,
   immuneCellTypeOf,
+  isSupportKind,
   tissueRepairAtLevel,
+  type AntigenPresentation,
   type DamageType,
   type ImmuneCell,
   type ImmuneCellKindId,
@@ -18,6 +21,8 @@ import {
 export type DifferentiationStat =
   | 'damage'
   | 'attackSpeed'
+  | 'damageBonus'
+  | 'mutationSlowdown'
   | 'range'
   | 'engulf'
   | 'opsonizedEngulf'
@@ -46,13 +51,18 @@ export interface StatChange {
   readonly hint: string;
 }
 
-/** What a stat reads from an Immune Cell kind at a Level. */
+/**
+ * What a stat reads from an Immune Cell kind at a Level. A Dendritic Cell kind
+ * has no fighting stats (empty `kind`, undefined damage and attack speed) but
+ * an Antigen Presentation; the others have none.
+ */
 interface StatSource {
-  readonly kind: ImmuneCellStatsConfig;
-  readonly damage: number;
-  readonly attacksPerSecond: number;
+  readonly kind: Partial<ImmuneCellStatsConfig>;
+  readonly damage: number | undefined;
+  readonly attacksPerSecond: number | undefined;
   readonly range: number;
   readonly tissueRepairPerSecond: number;
+  readonly antigenPresentation: AntigenPresentation | null;
 }
 
 interface StatDescriptor {
@@ -77,23 +87,38 @@ interface StatDescriptor {
 const attackSpeedFormat: FormatStatOptions = { smallValueDecimals: 2 };
 const stat = (value: number) => formatStat(value, getLanguage());
 const percent = (fraction: number) => stat(fraction * 100);
-const engulfThreshold = (kind: ImmuneCellStatsConfig) => kind.engulfThreshold ?? 0;
+const engulfThreshold = (kind: Partial<ImmuneCellStatsConfig>) => kind.engulfThreshold ?? 0;
 
 const descriptors: readonly StatDescriptor[] = [
   {
     stat: 'damage',
-    read: (s) => [s.damage],
+    read: (s) => (s.damage === undefined ? undefined : [s.damage]),
     higherIsBetter: true,
     label: () => t('immuneCells.stats.damage'),
     short: ([v]) => t('immuneCells.differentiation.values.damage', { value: stat(v!) }),
   },
   {
     stat: 'attackSpeed',
-    read: (s) => [s.attacksPerSecond],
+    read: (s) => (s.attacksPerSecond === undefined ? undefined : [s.attacksPerSecond]),
     higherIsBetter: true,
     label: () => t('immuneCells.stats.attackSpeed'),
     short: ([v]) =>
       t('immuneCells.differentiation.values.attackSpeed', { value: formatStat(v!, getLanguage(), attackSpeedFormat) }),
+  },
+  {
+    stat: 'damageBonus',
+    read: (s) => (s.antigenPresentation ? [s.antigenPresentation.damageBonus] : undefined),
+    higherIsBetter: true,
+    label: () => t('immuneCells.stats.damageBonus'),
+    short: ([v]) => t('immuneCells.differentiation.values.damageBonus', { value: percent(v!) }),
+  },
+  {
+    // No slowdown (Conventional Dendritic Cell) counts as a lost ability.
+    stat: 'mutationSlowdown',
+    read: (s) => ((s.antigenPresentation?.mutationSlowdown ?? 0) > 0 ? [s.antigenPresentation!.mutationSlowdown] : undefined),
+    higherIsBetter: true,
+    label: () => t('immuneCells.stats.mutationSlowdown'),
+    short: ([v]) => t('immuneCells.differentiation.values.mutationSlowdown', { value: percent(v!) }),
   },
   {
     stat: 'range',
@@ -183,7 +208,7 @@ const descriptors: readonly StatDescriptor[] = [
     stat: 'degranulation',
     read: (s) =>
       s.kind.degranulation
-        ? [s.damage * s.kind.degranulation.damageFractionPerSecond, s.kind.degranulation.durationSeconds]
+        ? [(s.damage ?? 0) * s.kind.degranulation.damageFractionPerSecond, s.kind.degranulation.durationSeconds]
         : undefined,
     higherIsBetter: true,
     label: () => t('immuneCells.stats.degranulation'),
@@ -202,12 +227,14 @@ const descriptors: readonly StatDescriptor[] = [
 
 function statSource(config: GameConfig, kind: ImmuneCellKindId, level: number): StatSource {
   const levelStats = immuneCellLevelStats(config, kind, level);
+  const support = isSupportKind(kind);
   return {
-    kind: immuneCellKindConfig(config, kind),
-    damage: levelStats.damage,
-    attacksPerSecond: levelStats.attacksPerSecond,
+    kind: support ? {} : immuneCellKindConfig(config, kind),
+    damage: support ? undefined : levelStats.damage,
+    attacksPerSecond: support ? undefined : levelStats.attacksPerSecond,
     range: levelStats.range,
     tissueRepairPerSecond: tissueRepairAtLevel(config, kind, level),
+    antigenPresentation: antigenPresentationAtLevel(config, kind, level),
   };
 }
 
@@ -318,7 +345,7 @@ export function synergyLines(config: GameConfig, kind: ImmuneCellKindId, context
           hint: t(active ? 'immuneCells.synergyUpgradeBought' : 'immuneCells.synergyUpgradeMissing'),
         };
       }
-      const active = context.placedKinds.some((placed) => partner.kinds.includes(placed));
+      const active = context.placedKinds.some((placed) => !isSupportKind(placed) && partner.kinds.includes(placed));
       const partnerIcons = [
         ...new Set(partner.kinds.map((partnerKind) => config.immuneCellTypes[immuneCellTypeOf(config, partnerKind)].damageType)),
       ];

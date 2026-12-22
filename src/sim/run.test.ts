@@ -1466,7 +1466,7 @@ describe('Resistance and Mutation', () => {
     advanceRun(run, 0.105); // Wave 2 starts at t = 2
     expect(run.wave).toBe(2);
     expect(run.resistance).toEqual({ phagocytosis: 0.06, chemical: 0, targeted: 0 });
-    expect(run.lastMutation).toEqual({ wave: 2, changes: { phagocytosis: 0.06, chemical: 0, targeted: 0 } });
+    expect(run.lastMutation).toEqual({ wave: 2, changes: { phagocytosis: 0.06, chemical: 0, targeted: 0 }, slowdown: 0 });
   });
 
   it('counts only HP actually removed, without overkill', () => {
@@ -1500,7 +1500,7 @@ describe('Resistance and Mutation', () => {
     advanceRun(run, 2);
     expect(run.wave).toBe(3);
     expect(run.resistance.phagocytosis).toBeCloseTo(0.06, 12);
-    expect(run.lastMutation).toEqual({ wave: 3, changes: { phagocytosis: 0, chemical: 0, targeted: 0 } });
+    expect(run.lastMutation).toEqual({ wave: 3, changes: { phagocytosis: 0, chemical: 0, targeted: 0 }, slowdown: 0 });
   });
 
   it('a Damage Type with a share below a third loses 2 percentage points instead, never below 0', () => {

@@ -45,14 +45,15 @@ interface Purchase {
   readonly buy: () => boolean;
 }
 
-/** The Differentiated Type the greedy strategy chooses for each Immune Cell Type. */
-export type DifferentiationChoices = Readonly<Record<ImmuneCellTypeId, DifferentiatedTypeId>>;
+/** The Differentiated Type the greedy strategy chooses for each Immune Cell Type; null = never differentiates. */
+export type DifferentiationChoices = Readonly<Record<ImmuneCellTypeId, DifferentiatedTypeId | null>>;
 
-/** DESIGN.md "Rozhodnutí M2c-2": the bot's default Differentiations. */
+/** DESIGN.md "Rozhodnutí M2c-2" and "M2c-3": the bot's default Differentiations. */
 export const defaultDifferentiationChoices: DifferentiationChoices = {
   macrophage: 'm1Macrophage',
   neutrophil: 'degranulatingNeutrophil',
   bCell: 'plasmaCell',
+  dendriticCell: 'conventionalDendriticCell',
 };
 
 /**
@@ -88,25 +89,26 @@ export function greedyStrategyWith(choices: DifferentiationChoices): Strategy {
 /** The greedy strategy with the default Differentiations. */
 export const greedyStrategy: Strategy = greedyStrategyWith(defaultDifferentiationChoices);
 
-/** Differentiates every Immune Cell whose Differentiation choice is open, as soon as it opens. */
+/** Differentiates every Immune Cell whose Differentiation choice is open, as soon as it opens (unless its choice is null). */
 function differentiateReady(run: Run, choices: DifferentiationChoices): void {
   for (const { index, immuneCell } of run.slots) {
-    if (immuneCell && canDifferentiate(immuneCell, run.config)) differentiate(run, index, choices[immuneCell.immuneCellTypeId]);
+    const choice = immuneCell && choices[immuneCell.immuneCellTypeId];
+    if (immuneCell && choice && canDifferentiate(immuneCell, run.config)) differentiate(run, index, choice);
   }
 }
 
-/** Placement order of the first Slots; B Cell is left out so both Neutrophils keep their splash. */
+/** Placement order of the first Slots; B Cell and Dendritic Cell are left out so both Neutrophils keep their splash. */
 const openingSlotOrder: readonly ImmuneCellTypeId[] = ['macrophage', 'neutrophil', 'neutrophil'];
-/** Placement order from the 4th Slot on, repeated. */
-const laterSlotOrder: readonly ImmuneCellTypeId[] = ['bCell', 'macrophage', 'neutrophil'];
+/** Placement order from the 4th Slot on, repeated (DESIGN.md "Rozhodnutí M2c-3"). */
+const laterSlotOrder: readonly ImmuneCellTypeId[] = ['bCell', 'dendriticCell', 'macrophage', 'neutrophil'];
 
 /**
  * Greedy strategy's Immune Cell Type for Slot `slotIndex` (0-based). The first
  * three Slots cycle Macrophage, Neutrophil, Neutrophil; from the 4th Slot on
- * they cycle B Cell, Macrophage, Neutrophil. Locked types are left out of both
- * cycles, so Macrophage alone fills every Slot, Macrophage + Neutrophil gives
- * Macrophage, Neutrophil, Neutrophil and then alternates, and B Cell never
- * comes before the 4th Slot.
+ * they cycle B Cell, Dendritic Cell, Macrophage, Neutrophil. Locked types are
+ * left out of both cycles, so Macrophage alone fills every Slot, Macrophage +
+ * Neutrophil gives Macrophage, Neutrophil, Neutrophil and then alternates, and
+ * neither B Cell nor Dendritic Cell comes before the 4th Slot.
  */
 export function immuneCellTypeForSlot(slotIndex: number, unlocked: readonly ImmuneCellTypeId[]): ImmuneCellTypeId {
   const opening = slotIndex < openingSlotOrder.length;
@@ -168,7 +170,7 @@ function wouldPlaceUnlockedType(config: GameConfig, adaptations: AdaptationLevel
  * otherwise the cheapest (ties: Memory Tree order). Adaptations whose
  * requirement is unmet are skipped, and so are Immune Cell Type unlocks the
  * greedy strategy would not place in any unlocked Slot yet (B Cell before the
- * 4th Slot).
+ * 4th Slot, Dendritic Cell while the 4th Slot goes to B Cell).
  */
 export function spendMemoryGreedily(
   config: GameConfig,

@@ -5,7 +5,8 @@ import { DamageTypeIcon } from './ResistanceIndicators';
 /**
  * Small stat icons for the Differentiation choice, in the style of the Damage
  * Type icons: 16×16, one colour (currentColor), mostly filled shapes. Engulf
- * reuses the Phagocytosis notch, Opsonization the antibody Y.
+ * reuses the Phagocytosis notch, Opsonization the antibody Y, the damage bonus
+ * the damage sword.
  */
 const ANTIBODY_Y = 'M3 1.5 8 7l5-5.5 1.6 1.4L9.1 8.6V15H6.9V8.6L1.4 2.9Z';
 const ENGULF = 'M8 1.5a6.5 6.5 0 1 0 5.6 9.8L8 8l5.6-3.3A6.5 6.5 0 0 0 8 1.5Z';
@@ -13,9 +14,25 @@ const DROPLET = 'M4 1c1.4 1.9 2.4 3.2 2.4 4.4a2.4 2.4 0 0 1-4.8 0C1.6 4.2 2.6 2.
 
 const stroke = { fill: 'none', stroke: 'currentColor', 'stroke-width': 1.6, 'stroke-linecap': 'round' } as const;
 
+const SWORD = 'M14.5 1.5 14 4.6 6.8 11.8 4.2 9.2 11.4 2ZM2.7 9.7l3.6 3.6-1 1-1-1L2.4 15 1 13.6l1.7-1.9-1-1Z';
+
 const icons: Record<DifferentiationStat, JSX.Element> = {
-  damage: (
-    <path d="M14.5 1.5 14 4.6 6.8 11.8 4.2 9.2 11.4 2ZM2.7 9.7l3.6 3.6-1 1-1-1L2.4 15 1 13.6l1.7-1.9-1-1Z" />
+  damage: <path d={SWORD} />,
+  // Antigen Presentation: the damage sword with a small "+" (extra damage for neighbours).
+  damageBonus: (
+    <>
+      <path d={SWORD} />
+      <path d="M1 4.2h5.4M3.7 1.5v5.4" {...stroke} />
+    </>
+  ),
+  // Slower Mutation: a DNA double helix with an arrow pointing down.
+  mutationSlowdown: (
+    <>
+      <path d="M1.5 1c4.5 2.5 4.5 4.5 0 7s-4.5 4.5 0 7M8.5 1c-4.5 2.5-4.5 4.5 0 7s4.5 4.5 0 7" {...stroke} stroke-width={1.3} />
+      <path d="M2.8 3.2h4.4M2.8 12.8h4.4" {...stroke} stroke-width={1} />
+      <path d="M13 2v9" {...stroke} />
+      <path d="M10.3 10.2 13 14.5l2.7-4.3Z" />
+    </>
   ),
   attackSpeed: <path d="M1.5 3h3l5 5-5 5h-3l5-5ZM7.5 3h3l5 5-5 5h-3l5-5Z" />,
   range: <path d="M1 8a2.2 2.2 0 1 0 4.4 0A2.2 2.2 0 0 0 1 8ZM6.5 7H11V4l4.5 4-4.5 4V9H6.5Z" />,

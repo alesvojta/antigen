@@ -2,25 +2,42 @@ import type { GameConfig } from '../data/config';
 import { differentiatedTypeRole } from './differentiationView';
 import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import {
-  governingConfig,
+  antigenPresentationAtLevel,
   immuneCellKind,
+  immuneCellKindConfig,
   immuneCellLevelStats,
   immuneCellTypeOf,
+  isSupportKind,
   nextMilestoneLevel,
   type ImmuneCell,
   type ImmuneCellKindId,
+  type SupportImmuneCellKindId,
 } from '../sim';
 
 /** Attack speed shows two decimals, so its small per-Level gains stay visible. */
 const attackSpeedFormat: FormatStatOptions = { smallValueDecimals: 2 };
 
-/** Progress toward the next milestone Level, e.g. "Level 7 — 3 to ×2". */
-export function milestoneProgressText(config: GameConfig, level: number): string {
-  return t('immuneCells.milestoneProgress', {
-    level,
-    count: nextMilestoneLevel(config, level) - level,
-    multiplier: config.immuneCellLevels.milestoneDamageMultiplier,
-  });
+/**
+ * Progress toward the next milestone Level, e.g. "Level 7 — 3 to ×2"; for a
+ * Dendritic Cell kind, whose milestones raise the damage bonus instead of
+ * multiplying damage, "Level 7 — 3 to milestone".
+ */
+export function milestoneProgressText(config: GameConfig, level: number, kind?: ImmuneCellKindId): string {
+  const count = nextMilestoneLevel(config, level) - level;
+  if (kind !== undefined && isSupportKind(kind)) return t('immuneCells.milestoneProgressBonus', { level, count });
+  return t('immuneCells.milestoneProgress', { level, count, multiplier: config.immuneCellLevels.milestoneDamageMultiplier });
+}
+
+/** The badge on the Level up button when the next Level is a milestone, e.g. "×2" (or "milestone" for a Dendritic Cell kind). */
+export function milestoneBadgeText(config: GameConfig, kind: ImmuneCellKindId): string {
+  return isSupportKind(kind)
+    ? t('immuneCells.milestoneBadgeBonus')
+    : t('immuneCells.milestoneBadge', { multiplier: config.immuneCellLevels.milestoneDamageMultiplier });
+}
+
+/** A damage bonus as shown, e.g. 0.25 → "+25%". */
+function bonusText(bonus: number): string {
+  return t('immuneCells.values.bonusPercent', { value: formatStat(bonus * 100, getLanguage()) });
 }
 
 export interface NextLevelPreview {
@@ -30,12 +47,25 @@ export interface NextLevelPreview {
   readonly milestone: boolean;
 }
 
-/** Damage now and after buying the next Level, calling out a milestone. */
-export function nextLevelPreview(config: GameConfig, kind: ImmuneCellKindId, level: number): NextLevelPreview {
+/**
+ * Damage (for a Dendritic Cell kind, the damage bonus) now and after buying
+ * the next Level, calling out a milestone. `presentationBonus` is the
+ * Antigen Presentation bonus the Immune Cell gets now (included in the damage shown).
+ */
+export function nextLevelPreview(config: GameConfig, kind: ImmuneCellKindId, level: number, presentationBonus = 0): NextLevelPreview {
   const language = getLanguage();
-  const current = formatStat(immuneCellLevelStats(config, kind, level).damage, language);
-  const next = formatStat(immuneCellLevelStats(config, kind, level + 1).damage, language);
   const milestone = nextMilestoneLevel(config, level) === level + 1;
+  if (isSupportKind(kind)) {
+    const bonus = (at: number) => bonusText(antigenPresentationAtLevel(config, kind, at)!.damageBonus);
+    const params = { current: bonus(level), next: bonus(level + 1) };
+    const text = milestone
+      ? t('immuneCells.values.nextLevelDamageBonusMilestone', params)
+      : t('immuneCells.values.nextLevelDamageBonus', params);
+    return { text, milestone };
+  }
+  const boost = 1 + presentationBonus;
+  const current = formatStat(immuneCellLevelStats(config, kind, level).damage * boost, language);
+  const next = formatStat(immuneCellLevelStats(config, kind, level + 1).damage * boost, language);
   const text = milestone
     ? t('immuneCells.values.nextLevelMilestone', { current, next, multiplier: config.immuneCellLevels.milestoneDamageMultiplier })
     : t('immuneCells.values.nextLevelDamage', { current, next });
@@ -51,6 +81,28 @@ export interface ImmuneCellStatRow {
   readonly hint?: string;
   /** True for the Next Level row when the next Level is a milestone Level. */
   readonly milestone?: boolean;
+  /** A small tag beside the value (the damage boosted by Antigen Presentation, e.g. "+30% presentation"). */
+  readonly badge?: string;
+  /** Explains the tag, shown on hover. */
+  readonly badgeHint?: string;
+}
+
+export interface PresentationBadge {
+  /** e.g. "+30% presentation". */
+  readonly label: string;
+  readonly hint: string;
+}
+
+/**
+ * The tag on a fighting Immune Cell boosted by Antigen Presentation
+ * (`bonus` 0.3 = +30 %), for its damage in the panel and the Slot menu; null without a bonus.
+ */
+export function presentationBadge(bonus: number): PresentationBadge | null {
+  if (bonus <= 0) return null;
+  return {
+    label: t('immuneCells.values.presentationBadge', { value: formatStat(bonus * 100, getLanguage()) }),
+    hint: t('immuneCells.hints.presentationBadge'),
+  };
 }
 
 /** What the stat rows read from an Immune Cell. */
@@ -67,25 +119,66 @@ export type ImmuneCellStatsInput = Pick<
 >;
 
 /**
+ * A Dendritic Cell kind's rows: its damage bonus, the next Level's, its
+ * Mutation slowdown ("None" for the Conventional Dendritic Cell) and reach.
+ */
+function antigenPresentationRows(config: GameConfig, kind: SupportImmuneCellKindId, level: number): ImmuneCellStatRow[] {
+  const presentation = antigenPresentationAtLevel(config, kind, level)!;
+  const preview = nextLevelPreview(config, kind, level);
+  const stat = (value: number) => formatStat(value, getLanguage());
+  return [
+    {
+      key: 'damageBonus',
+      label: t('immuneCells.stats.damageBonus'),
+      value: t('immuneCells.values.damageBonus', { value: stat(presentation.damageBonus * 100) }),
+      hint: t('immuneCells.hints.damageBonus'),
+    },
+    { key: 'nextLevel', label: t('immuneCells.stats.nextLevel'), value: preview.text, milestone: preview.milestone },
+    {
+      key: 'mutationSlowdown',
+      label: t('immuneCells.stats.mutationSlowdown'),
+      value:
+        presentation.mutationSlowdown > 0
+          ? t('immuneCells.values.mutationSlowdown', { value: stat(presentation.mutationSlowdown * 100) })
+          : t('immuneCells.values.mutationSlowdownNone'),
+      hint: t('immuneCells.hints.mutationSlowdown'),
+    },
+    {
+      key: 'presentationRange',
+      label: t('immuneCells.stats.presentationRange'),
+      value: t('immuneCells.values.presentationRange', { value: stat(presentation.range) }),
+      hint: t('immuneCells.hints.presentationRange'),
+    },
+  ];
+}
+
+/**
  * The stats the Immune Cell panel lists for an Immune Cell: the shared ones
  * (damage, Level, attack speed, range), then one row per mechanic its kind
- * (Immune Cell Type, or Differentiated Type once differentiated) has, each with a hint.
+ * (Immune Cell Type, or Differentiated Type once differentiated) has, each
+ * with a hint. A Dendritic Cell kind lists its Antigen Presentation instead.
+ * `presentationBonus` (GLOSSARY: Antigen Presentation, 0.3 = +30 %) is
+ * included in the damage, Degranulation and Tissue Repair shown, and tags the damage.
  */
-export function immuneCellStatRows(config: GameConfig, immuneCell: ImmuneCellStatsInput): ImmuneCellStatRow[] {
+export function immuneCellStatRows(config: GameConfig, immuneCell: ImmuneCellStatsInput, presentationBonus = 0): ImmuneCellStatRow[] {
   const language = getLanguage();
   const stat = (value: number) => formatStat(value, language);
   const kind = immuneCellKind(immuneCell);
-  const typeConfig = governingConfig(config, immuneCell);
+  if (isSupportKind(kind)) return antigenPresentationRows(config, kind, immuneCell.level);
+  const typeConfig = immuneCellKindConfig(config, kind);
   const damageType = config.immuneCellTypes[immuneCellTypeOf(config, kind)].damageType;
-  const preview = nextLevelPreview(config, kind, immuneCell.level);
+  const preview = nextLevelPreview(config, kind, immuneCell.level, presentationBonus);
+  const boost = 1 + presentationBonus;
+  const badge = presentationBadge(presentationBonus);
   const rows: ImmuneCellStatRow[] = [
     {
       key: 'damage',
       label: t('immuneCells.stats.damage'),
       value: t('immuneCells.values.damage', {
-        value: stat(immuneCell.damage),
+        value: stat(immuneCell.damage * boost),
         damageType: t(`immuneCells.damageTypes.${damageType}`),
       }),
+      ...(badge && { badge: badge.label, badgeHint: badge.hint }),
     },
   ];
   if (immuneCell.damageMultiplier > 1) {
@@ -171,7 +264,7 @@ export function immuneCellStatRows(config: GameConfig, immuneCell: ImmuneCellSta
       key: 'degranulation',
       label: t('immuneCells.stats.degranulation'),
       value: t('immuneCells.values.degranulation', {
-        value: stat(immuneCell.damage * typeConfig.degranulation.damageFractionPerSecond),
+        value: stat(immuneCell.damage * boost * typeConfig.degranulation.damageFractionPerSecond),
         seconds: stat(typeConfig.degranulation.durationSeconds),
       }),
       hint: t('immuneCells.hints.degranulation'),
@@ -197,7 +290,7 @@ export function immuneCellStatRows(config: GameConfig, immuneCell: ImmuneCellSta
     rows.push({
       key: 'tissueRepair',
       label: t('immuneCells.stats.tissueRepair'),
-      value: t('immuneCells.values.tissueRepair', { value: stat(immuneCell.tissueRepairPerSecond) }),
+      value: t('immuneCells.values.tissueRepair', { value: stat(immuneCell.tissueRepairPerSecond * boost) }),
       hint: t('immuneCells.hints.tissueRepair'),
     });
   }

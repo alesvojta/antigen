@@ -13,7 +13,7 @@ const percentAdaptations: ReadonlySet<AdaptationId> = new Set([
 const compoundingPercentAdaptations: ReadonlySet<AdaptationId> = new Set(['strongerLymphNode', 'resilience']);
 
 /** Adaptations whose effect is a number with a unit (`memoryTree.effects`). */
-type EffectAdaptationId = Exclude<AdaptationId, 'macrophage' | 'neutrophil' | 'bCell' | 'lymphVessel'>;
+type EffectAdaptationId = Exclude<AdaptationId, 'macrophage' | 'neutrophil' | 'bCell' | 'dendriticCell' | 'lymphVessel'>;
 
 /** The total effect of an Adaptation at `level`, as shown in the Memory Tree (e.g. "+56% max HP", "−9.75%", "2×"). */
 export function adaptationEffectText(config: GameConfig, id: AdaptationId, level: number): string {

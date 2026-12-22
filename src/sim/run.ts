@@ -1,11 +1,19 @@
 import {
+  combatDifferentiatedTypeIds,
+  combatImmuneCellTypeIds,
   differentiatedTypeIds,
-  immuneCellTypeIds,
+  supportDifferentiatedTypeIds,
+  supportImmuneCellTypeIds,
   runUpgradeIds,
+  type AntigenPresentationConfig,
+  type CombatDifferentiatedTypeId,
+  type CombatImmuneCellTypeId,
   type DifferentiatedTypeId,
   type GameConfig,
   type ImmuneCellStatsConfig,
   type ImmuneCellTypeId,
+  type SupportDifferentiatedTypeId,
+  type SupportImmuneCellTypeId,
   type LymphNodeConfig,
   type NetConfig,
   type PathogenTypeId,
@@ -50,7 +58,7 @@ export interface Projectile {
   readonly damageType: DamageType;
   readonly speed: number;
   /** Immune Cell Type that fired it, or null for the Lymph Node. */
-  readonly immuneCellTypeId: ImmuneCellTypeId | null;
+  readonly immuneCellTypeId: CombatImmuneCellTypeId | null;
   /**
    * Who fired it: the Immune Cell's kind at the time (its Differentiated Type
    * once differentiated) or the Lymph Node. Its damage is recorded under it
@@ -155,12 +163,15 @@ export interface ImmuneCell {
   readonly x: number;
   readonly y: number;
   readonly level: number;
-  /** Current stats at this Level. */
+  /** Current stats at this Level (0 damage and attack speed for a Dendritic Cell, which never attacks). */
   readonly damage: number;
   /** Product of the milestone Levels reached so far (1 below the first milestone); already part of `damage`. */
   readonly damageMultiplier: number;
   readonly attacksPerSecond: number;
+  /** Attack range; for a Dendritic Cell, the reach of its Antigen Presentation (Slot centre to Slot centre). */
   readonly range: number;
+  /** Its Antigen Presentation at this Level (Dendritic Cell kinds), else null. */
+  readonly antigenPresentation: AntigenPresentation | null;
   /** Tissue Repair it adds to the Lymph Node's regeneration, in HP per second at this Level (0 for all but the M2 Macrophage). */
   readonly tissueRepairPerSecond: number;
   /** ATP price of the next Level. */
@@ -172,6 +183,12 @@ export interface ImmuneCell {
   /** The latest attack, for rendering (where it struck, whether it was an Engulf, and when). */
   readonly lastStrike: Strike | null;
 }
+
+/**
+ * GLOSSARY: Antigen Presentation of one Dendritic Cell at its Level. See
+ * `antigenPresentationBonus` and `mutationSlowdown` for how it applies.
+ */
+export type AntigenPresentation = AntigenPresentationConfig;
 
 export interface Strike {
   readonly x: number;
@@ -237,14 +254,28 @@ export interface RunEndSummary {
 /** What an Immune Cell currently is: its Immune Cell Type, or its Differentiated Type once differentiated. */
 export type ImmuneCellKindId = ImmuneCellTypeId | DifferentiatedTypeId;
 
-/**
- * Who dealt damage: an Immune Cell kind (all Immune Cells of that kind,
- * antibodies included; a differentiated Immune Cell counts under its
- * Differentiated Type) or the Lymph Node.
- */
-export type DamageSource = ImmuneCellKindId | 'lymphNode';
+/** A kind that fights: a combat Immune Cell Type or one of its Differentiated Types. */
+export type CombatImmuneCellKindId = CombatImmuneCellTypeId | CombatDifferentiatedTypeId;
 
-export const damageSources: readonly DamageSource[] = [...immuneCellTypeIds, ...differentiatedTypeIds, 'lymphNode'];
+/** A kind that only supports (GLOSSARY: Dendritic Cell and its Differentiated Types). */
+export type SupportImmuneCellKindId = SupportImmuneCellTypeId | SupportDifferentiatedTypeId;
+
+const supportImmuneCellKindIds: readonly string[] = [...supportImmuneCellTypeIds, ...supportDifferentiatedTypeIds];
+
+/** True for a Dendritic Cell kind: it never attacks and acts through Antigen Presentation. */
+export function isSupportKind(kind: ImmuneCellKindId): kind is SupportImmuneCellKindId {
+  return supportImmuneCellKindIds.includes(kind);
+}
+
+/**
+ * Who dealt damage: a combat Immune Cell kind (all Immune Cells of that kind,
+ * antibodies included; a differentiated Immune Cell counts under its
+ * Differentiated Type) or the Lymph Node. Dendritic Cells deal none: damage
+ * they add through Antigen Presentation counts under the Immune Cell they boost.
+ */
+export type DamageSource = CombatImmuneCellKindId | 'lymphNode';
+
+export const damageSources: readonly DamageSource[] = [...combatImmuneCellTypeIds, ...combatDifferentiatedTypeIds, 'lymphNode'];
 
 /**
  * Damage dealt over a stretch of the Run (the whole Run or one Wave): HP
@@ -262,6 +293,11 @@ export interface Mutation {
   readonly wave: number;
   /** How much each Resistance changed (0.04 = +4 percentage points; negative for a drop). */
   readonly changes: ResistanceValues;
+  /**
+   * The fraction by which Antigen Presentation shrank the Resistance increases
+   * (0.3 = 30 % smaller); 0 when no increase was slowed (no Dendritic Cell, or nothing grew).
+   */
+  readonly slowdown: number;
 }
 
 /**
@@ -426,6 +462,8 @@ function noDamage(): MutableDamageRecord {
 }
 
 /** The Immune Cell Type of an Immune Cell kind (a Differentiated Type's is the one it came from). */
+export function immuneCellTypeOf(config: GameConfig, kind: CombatImmuneCellKindId): CombatImmuneCellTypeId;
+export function immuneCellTypeOf(config: GameConfig, kind: ImmuneCellKindId): ImmuneCellTypeId;
 export function immuneCellTypeOf(config: GameConfig, kind: ImmuneCellKindId): ImmuneCellTypeId {
   return isDifferentiatedTypeId(kind) ? config.differentiatedTypes[kind].from : kind;
 }
@@ -447,20 +485,29 @@ export function immuneCellKind(immuneCell: Pick<ImmuneCell, 'immuneCellTypeId' |
   return immuneCell.differentiatedTypeId ?? immuneCell.immuneCellTypeId;
 }
 
-/** Level 1 stats and effects of an Immune Cell kind. */
-export function immuneCellKindConfig(config: GameConfig, kind: ImmuneCellKindId): ImmuneCellStatsConfig {
+/** Level 1 stats and effects of a combat Immune Cell kind. */
+export function immuneCellKindConfig(config: GameConfig, kind: CombatImmuneCellKindId): ImmuneCellStatsConfig {
   return isDifferentiatedTypeId(kind) ? config.differentiatedTypes[kind] : config.immuneCellTypes[kind];
 }
 
+/** Level 1 Antigen Presentation of a Dendritic Cell kind. */
+export function antigenPresentationConfig(config: GameConfig, kind: SupportImmuneCellKindId): AntigenPresentationConfig {
+  return isDifferentiatedTypeId(kind)
+    ? config.differentiatedTypes[kind].antigenPresentation
+    : config.immuneCellTypes[kind].antigenPresentation;
+}
+
 /**
- * The config that governs an Immune Cell now: its Differentiated Type's once
- * differentiated, else its Immune Cell Type's.
+ * The config that governs how an Immune Cell fights now: its Differentiated
+ * Type's once differentiated, else its Immune Cell Type's; null for a
+ * Dendritic Cell, which never attacks.
  */
 export function governingConfig(
   config: GameConfig,
   immuneCell: Pick<ImmuneCell, 'immuneCellTypeId' | 'differentiatedTypeId'>,
-): ImmuneCellStatsConfig {
-  return immuneCellKindConfig(config, immuneCellKind(immuneCell));
+): ImmuneCellStatsConfig | null {
+  const kind = immuneCellKind(immuneCell);
+  return isSupportKind(kind) ? null : immuneCellKindConfig(config, kind);
 }
 
 /** The Differentiated Types an Immune Cell Type can differentiate into, in config order. */
@@ -519,7 +566,7 @@ export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: I
   if (!slot?.unlocked) return { ok: false, reason: 'slotLocked' };
   if (slot.immuneCell) return { ok: false, reason: 'slotOccupied' };
   if (!state.unlockedImmuneCellTypes.includes(immuneCellTypeId)) return { ok: false, reason: 'immuneCellTypeLocked' };
-  const { placementCost } = state.config.immuneCellTypes[immuneCellTypeId];
+  const placementCost = state.config.immuneCellTypes[immuneCellTypeId].placementCost;
   if (state.atp < placementCost) return { ok: false, reason: 'insufficientAtp' };
 
   state.atp -= placementCost;
@@ -535,6 +582,7 @@ export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: I
     damageMultiplier: 1,
     attacksPerSecond: 0,
     range: 0,
+    antigenPresentation: null,
     tissueRepairPerSecond: 0,
     levelCost: 0,
     investedAtp: placementCost,
@@ -635,9 +683,13 @@ export interface ImmuneCellLevelStats {
  * Stats at `level` of an Immune Cell Type or a Differentiated Type: each
  * Level above 1 adds a share of the Level 1 damage and attack speed; each
  * milestone Level reached then multiplies the damage. The UI uses it to
- * preview the next Level.
+ * preview the next Level. A Dendritic Cell kind has no damage or attack
+ * speed; its range is the reach of its Antigen Presentation.
  */
 export function immuneCellLevelStats(config: GameConfig, kind: ImmuneCellKindId, level: number): ImmuneCellLevelStats {
+  if (isSupportKind(kind)) {
+    return { damage: 0, damageMultiplier: 1, attacksPerSecond: 0, range: antigenPresentationConfig(config, kind).range };
+  }
   const kindConfig = immuneCellKindConfig(config, kind);
   const levels = config.immuneCellLevels;
   const damageMultiplier = milestoneMultiplier(config, level);
@@ -655,7 +707,22 @@ export function immuneCellLevelStats(config: GameConfig, kind: ImmuneCellKindId,
  * 0 for kinds without Tissue Repair.
  */
 export function tissueRepairAtLevel(config: GameConfig, kind: ImmuneCellKindId, level: number): number {
+  if (isSupportKind(kind)) return 0;
   return (immuneCellKindConfig(config, kind).tissueRepairPerSecond ?? 0) * damageLevelFactor(config, level);
+}
+
+/**
+ * Antigen Presentation of a Dendritic Cell kind at `level`: the damage bonus
+ * grows by `growthPerLevel` of its Level 1 value per Level and
+ * `growthPerMilestone` per milestone Level reached (added, not multiplied);
+ * reach and Mutation slowdown stay. Null for a combat kind.
+ */
+export function antigenPresentationAtLevel(config: GameConfig, kind: ImmuneCellKindId, level: number): AntigenPresentation | null {
+  if (!isSupportKind(kind)) return null;
+  const levelOne = antigenPresentationConfig(config, kind);
+  const { growthPerLevel, growthPerMilestone } = config.antigenPresentationLevels;
+  const milestones = Math.floor(level / config.immuneCellLevels.milestoneInterval);
+  return { ...levelOne, damageBonus: levelOne.damageBonus * (1 + growthPerLevel * (level - 1) + growthPerMilestone * milestones) };
 }
 
 function milestoneMultiplier(config: GameConfig, level: number): number {
@@ -680,6 +747,7 @@ function applyLevel(state: RunState, immuneCell: ImmuneCellState): void {
   const kind = immuneCellKind(immuneCell);
   Object.assign(immuneCell, immuneCellLevelStats(state.config, kind, immuneCell.level));
   immuneCell.tissueRepairPerSecond = tissueRepairAtLevel(state.config, kind, immuneCell.level);
+  immuneCell.antigenPresentation = antigenPresentationAtLevel(state.config, kind, immuneCell.level);
   immuneCell.levelCost = wholeAtpCost(levels.baseCost * levels.costGrowth ** (immuneCell.level - 1) * state.runUpgradeCostMultiplier);
 }
 
@@ -773,7 +841,9 @@ function step(state: RunState, dt: number): void {
 function mutate(state: RunState, lastWave: DamageRecord): void {
   const { resistancePerShare, decay, maxResistance } = state.config.mutation;
   const shares = mutationShares(state.config, lastWave);
+  const slowdown = mutationSlowdown(state);
   const changes = {} as Record<ResistedDamageType, number>;
+  let slowed = false;
   for (const damageType of resistedDamageTypes) {
     if (!shares) {
       changes[damageType] = 0;
@@ -781,11 +851,13 @@ function mutate(state: RunState, lastWave: DamageRecord): void {
     }
     const share = shares[damageType];
     const previous = state.resistance[damageType];
-    const next = resistanceGrows(state.config, share) ? previous + resistancePerShare * share : previous - decay;
+    const grows = resistanceGrows(state.config, share);
+    const next = grows ? previous + resistancePerShare * share * (1 - slowdown) : previous - decay;
     state.resistance[damageType] = Math.min(maxResistance, Math.max(0, next));
     changes[damageType] = state.resistance[damageType] - previous;
+    if (grows && changes[damageType] > 0) slowed = true;
   }
-  state.lastMutation = { wave: state.wave, changes };
+  state.lastMutation = { wave: state.wave, changes, slowdown: slowed ? slowdown : 0 };
 }
 
 /**
@@ -863,13 +935,16 @@ function immuneCellsAttack(state: RunState, dt: number): void {
     }
     if (immuneCell.secondsUntilAttack > TIME_EPSILON) continue;
 
-    const typeConfig = governingConfig(state.config, immuneCell);
     const source = immuneCellKind(immuneCell);
+    if (isSupportKind(source)) continue;
+    const typeConfig = immuneCellKindConfig(state.config, source);
     const damageType = damageSourceDamageType(state.config, source);
     const targets = chooseTargets(state, immuneCell, typeConfig);
     const target = targets[0];
     if (!target) continue;
     immuneCell.secondsUntilAttack += 1 / immuneCell.attacksPerSecond;
+    // Antigen Presentation raises every bit of damage of this attack, Degranulation included.
+    const damage = immuneCell.damage * (1 + antigenPresentationBonus(state, slot.index));
     if (typeConfig.projectileSpeed !== undefined) {
       for (const projectileTarget of targets) {
         state.projectiles.push({
@@ -877,10 +952,10 @@ function immuneCellsAttack(state: RunState, dt: number): void {
           x: immuneCell.x,
           y: immuneCell.y,
           targetId: projectileTarget.id,
-          damage: immuneCell.damage,
+          damage,
           damageType,
           speed: typeConfig.projectileSpeed,
-          immuneCellTypeId: immuneCell.immuneCellTypeId,
+          immuneCellTypeId: immuneCellTypeOf(state.config, source),
           source,
         });
       }
@@ -889,7 +964,7 @@ function immuneCellsAttack(state: RunState, dt: number): void {
     }
     const { x, y } = target;
     const splash = typeConfig.splashRadius === undefined ? [] : pathogensWithin(state, target, typeConfig.splashRadius);
-    const hitDestroys = damageTaken(state, target, immuneCell.damage, damageType) >= target.hp;
+    const hitDestroys = damageTaken(state, target, damage, damageType) >= target.hp;
     const engulfThreshold = (target.opsonization ? typeConfig.opsonizedEngulfThreshold : undefined) ?? typeConfig.engulfThreshold ?? 0;
     const engulf = !hitDestroys && target.hp <= target.maxHp * engulfThreshold;
     if (engulf) {
@@ -897,12 +972,12 @@ function immuneCellsAttack(state: RunState, dt: number): void {
       destroyPathogen(state, target);
       immuneCell.digestionSeconds = typeConfig.digestionSeconds ?? 0;
     } else {
-      damagePathogen(state, target, immuneCell.damage, source);
+      damagePathogen(state, target, damage, source);
     }
-    for (const pathogen of splash) damagePathogen(state, pathogen, immuneCell.damage, source);
+    for (const pathogen of splash) damagePathogen(state, pathogen, damage, source);
     for (const pathogen of [target, ...splash]) {
       applyHitStatuses(pathogen, typeConfig);
-      applyDegranulation(pathogen, typeConfig, immuneCell.damage, source);
+      applyDegranulation(pathogen, typeConfig, damage, source);
     }
     if (typeConfig.net) layNet(state, immuneCell, typeConfig.net, x, y);
     immuneCell.lastStrike = { x, y, engulf, atSeconds: state.elapsedSeconds };
@@ -1223,7 +1298,66 @@ function regenerate(state: RunState, dt: number): void {
  * Macrophages) add to the Lymph Node's regeneration now.
  */
 export function tissueRepair(run: Pick<Run, 'slots'>): number {
-  return run.slots.reduce((sum, slot) => sum + (slot.immuneCell?.tissueRepairPerSecond ?? 0), 0);
+  return run.slots.reduce(
+    (sum, slot) => sum + (slot.immuneCell?.tissueRepairPerSecond ?? 0) * (1 + antigenPresentationBonus(run, slot.index)),
+    0,
+  );
+}
+
+/** Whether the centres of two Slots are within `range` of each other. */
+function slotsWithin(a: Slot, b: Slot, range: number): boolean {
+  return Math.hypot(a.x - b.x, a.y - b.y) <= range + DISTANCE_EPSILON;
+}
+
+/**
+ * GLOSSARY: Antigen Presentation. The damage bonus (0.25 = +25 %) of an
+ * Immune Cell in Slot `slotIndex`: the strongest of the Dendritic Cells in
+ * other Slots whose centres are within their reach of it (they never stack);
+ * 0 without any. It raises all its damage and Tissue Repair, not its Engulf
+ * threshold, Slow or Opsonization.
+ */
+export function antigenPresentationBonus(run: Pick<Run, 'slots'>, slotIndex: number): number {
+  const slot = run.slots[slotIndex];
+  if (!slot) return 0;
+  let bonus = 0;
+  for (const other of run.slots) {
+    const presentation = other.immuneCell?.antigenPresentation;
+    if (!presentation || other === slot || !slotsWithin(other, slot, presentation.range)) continue;
+    bonus = Math.max(bonus, presentation.damageBonus);
+  }
+  return bonus;
+}
+
+/**
+ * The Slots whose Immune Cells the Dendritic Cell in Slot `slotIndex` boosts
+ * (or would boost, once one is placed): every other unlocked Slot whose centre
+ * is within its reach, in Slot order; empty when there is no Dendritic Cell there.
+ */
+export function presentedSlotIndices(run: Pick<Run, 'slots'>, slotIndex: number): number[] {
+  const presentation = run.slots[slotIndex]?.immuneCell?.antigenPresentation;
+  return presentation ? slotIndicesInReach(run, slotIndex, presentation.range) : [];
+}
+
+/**
+ * The other unlocked Slots whose centres are within `range` of Slot
+ * `slotIndex`, in Slot order: those a Dendritic Cell with that reach would
+ * boost from there (for previewing a placement); empty for an unknown Slot.
+ */
+export function slotIndicesInReach(run: Pick<Run, 'slots'>, slotIndex: number, range: number): number[] {
+  const slot = run.slots[slotIndex];
+  if (!slot) return [];
+  return run.slots
+    .filter((other) => other !== slot && other.unlocked && slotsWithin(other, slot, range))
+    .map((other) => other.index);
+}
+
+/**
+ * How much smaller Antigen Presentation makes each Resistance increase at a
+ * Mutation now (0.3 = 30 %): the strongest slowdown of the placed Dendritic
+ * Cells (they never stack); 0 without any.
+ */
+export function mutationSlowdown(run: Pick<Run, 'slots'>): number {
+  return run.slots.reduce((strongest, slot) => Math.max(strongest, slot.immuneCell?.antigenPresentation?.mutationSlowdown ?? 0), 0);
 }
 
 function movePathogens(state: RunState, dt: number): void {

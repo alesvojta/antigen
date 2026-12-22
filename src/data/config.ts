@@ -17,13 +17,26 @@ export type PathogenTypeId = 'streptococcus' | 'influenza' | 'candida' | 'candid
 
 export const pathogenTypeIds: readonly PathogenTypeId[] = ['streptococcus', 'influenza', 'candida', 'candidaSpore'];
 
+/** Immune Cell Types that fight: each attacks with its own Damage Type. */
+export type CombatImmuneCellTypeId = 'macrophage' | 'neutrophil' | 'bCell';
+
+/**
+ * Support Immune Cell Types (GLOSSARY: Dendritic Cell): no attack and no
+ * Damage Type; they act through Antigen Presentation.
+ */
+export type SupportImmuneCellTypeId = 'dendriticCell';
+
 /** Immune Cell Types (GLOSSARY: Immune Cell Type). */
-export type ImmuneCellTypeId = 'macrophage' | 'neutrophil' | 'bCell';
+export type ImmuneCellTypeId = CombatImmuneCellTypeId | SupportImmuneCellTypeId;
 
-export const immuneCellTypeIds: readonly ImmuneCellTypeId[] = ['macrophage', 'neutrophil', 'bCell'];
+export const combatImmuneCellTypeIds: readonly CombatImmuneCellTypeId[] = ['macrophage', 'neutrophil', 'bCell'];
 
-/** Differentiated Types (GLOSSARY: Differentiated Type), two per Immune Cell Type. */
-export type DifferentiatedTypeId =
+export const supportImmuneCellTypeIds: readonly SupportImmuneCellTypeId[] = ['dendriticCell'];
+
+export const immuneCellTypeIds: readonly ImmuneCellTypeId[] = [...combatImmuneCellTypeIds, ...supportImmuneCellTypeIds];
+
+/** Differentiated Types of the combat Immune Cell Types; they keep its Damage Type. */
+export type CombatDifferentiatedTypeId =
   | 'm1Macrophage'
   | 'm2Macrophage'
   | 'netoticNeutrophil'
@@ -31,14 +44,31 @@ export type DifferentiatedTypeId =
   | 'plasmaCell'
   | 'memoryBCell';
 
+/** Differentiated Types of the Dendritic Cell. */
+export type SupportDifferentiatedTypeId = 'conventionalDendriticCell' | 'plasmacytoidDendriticCell';
+
+/** Differentiated Types (GLOSSARY: Differentiated Type), two per Immune Cell Type. */
+export type DifferentiatedTypeId = CombatDifferentiatedTypeId | SupportDifferentiatedTypeId;
+
 /** In pairs, in the order of their Immune Cell Types. */
-export const differentiatedTypeIds: readonly DifferentiatedTypeId[] = [
+export const combatDifferentiatedTypeIds: readonly CombatDifferentiatedTypeId[] = [
   'm1Macrophage',
   'm2Macrophage',
   'netoticNeutrophil',
   'degranulatingNeutrophil',
   'plasmaCell',
   'memoryBCell',
+];
+
+export const supportDifferentiatedTypeIds: readonly SupportDifferentiatedTypeId[] = [
+  'conventionalDendriticCell',
+  'plasmacytoidDendriticCell',
+];
+
+/** In pairs, in the order of their Immune Cell Types. */
+export const differentiatedTypeIds: readonly DifferentiatedTypeId[] = [
+  ...combatDifferentiatedTypeIds,
+  ...supportDifferentiatedTypeIds,
 ];
 
 export type RunUpgradeId =
@@ -63,6 +93,7 @@ export type AdaptationId =
   | 'macrophage'
   | 'neutrophil'
   | 'bCell'
+  | 'dendriticCell'
   | 'lymphVessel'
   | 'strongerLymphNode'
   | 'resilience'
@@ -78,6 +109,8 @@ export const adaptationIds: readonly AdaptationId[] = [
   'macrophage',
   'neutrophil',
   'bCell',
+  // After B Cell: the greedy headless strategy buys the first affordable unlock in this order.
+  'dendriticCell',
   'lymphVessel',
   'strongerLymphNode',
   'resilience',
@@ -180,8 +213,8 @@ export interface ImmuneCellStatsConfig {
   readonly tissueRepairPerSecond?: number;
 }
 
-/** GLOSSARY: Immune Cell Type. */
-export interface ImmuneCellTypeConfig extends ImmuneCellStatsConfig {
+/** GLOSSARY: Immune Cell Type, one that fights. */
+export interface CombatImmuneCellTypeConfig extends ImmuneCellStatsConfig {
   /** Its Differentiated Types keep it too. */
   readonly damageType: DamageType;
   /** ATP to place this Immune Cell Type into an empty Slot during a Run. */
@@ -189,12 +222,61 @@ export interface ImmuneCellTypeConfig extends ImmuneCellStatsConfig {
 }
 
 /**
+ * GLOSSARY: Antigen Presentation, at Level 1 of a Dendritic Cell kind. Levels
+ * grow only the damage bonus (`antigenPresentationLevels`); several Dendritic
+ * Cells never stack: the strongest bonus and the strongest slowdown apply.
+ */
+export interface AntigenPresentationConfig {
+  /**
+   * Extra damage of every Immune Cell in a Slot whose centre is at most `range`
+   * from the Dendritic Cell's Slot (0.25 = +25 %): all its damage, Degranulation
+   * and Tissue Repair included.
+   */
+  readonly damageBonus: number;
+  /** Slot centre to Slot centre. Does not grow with Level. */
+  readonly range: number;
+  /**
+   * Every Resistance increase at a Mutation shrinks by this fraction while a
+   * Dendritic Cell is placed (0.3 = 30 % smaller); drops are unchanged. Does not grow with Level.
+   */
+  readonly mutationSlowdown: number;
+}
+
+/** GLOSSARY: Dendritic Cell. A support Immune Cell Type: no attack, no Damage Type. */
+export interface SupportImmuneCellTypeConfig {
+  readonly placementCost: number;
+  readonly antigenPresentation: AntigenPresentationConfig;
+}
+
+/** Any Immune Cell Type's config; `placementCost` is shared, the rest depends on the role. */
+export type ImmuneCellTypeConfig = CombatImmuneCellTypeConfig | SupportImmuneCellTypeConfig;
+
+/**
  * GLOSSARY: Differentiated Type. Its own Level 1 stats replace those of its
  * Immune Cell Type; the Damage Type stays that of the Immune Cell Type.
  */
-export interface DifferentiatedTypeConfig extends ImmuneCellStatsConfig {
+export interface CombatDifferentiatedTypeConfig extends ImmuneCellStatsConfig {
   /** The Immune Cell Type that can differentiate into it. */
-  readonly from: ImmuneCellTypeId;
+  readonly from: CombatImmuneCellTypeId;
+}
+
+/** A Differentiated Type of the Dendritic Cell: its own Antigen Presentation replaces the Dendritic Cell's. */
+export interface SupportDifferentiatedTypeConfig {
+  readonly from: SupportImmuneCellTypeId;
+  readonly antigenPresentation: AntigenPresentationConfig;
+}
+
+export type DifferentiatedTypeConfig = CombatDifferentiatedTypeConfig | SupportDifferentiatedTypeConfig;
+
+/**
+ * How the Antigen Presentation damage bonus grows with Level (shared by all
+ * Dendritic Cell kinds): bonus(L) = Level 1 bonus × (1 + growthPerLevel × (L − 1)
+ * + growthPerMilestone × ⌊L / milestoneInterval⌋). Added, not multiplied like
+ * damage: the bonus acts on Immune Cells that grow themselves.
+ */
+export interface AntigenPresentationLevelConfig {
+  readonly growthPerLevel: number;
+  readonly growthPerMilestone: number;
 }
 
 /** GLOSSARY: NET. A temporary area that strongly slows the Pathogens inside; it deals no damage. */
@@ -333,7 +415,7 @@ export interface AdaptationConfig {
    * reduction for Cheaper Synthesis (cost × (1 − effect)^level), extra
    * game speed steps for Acceleration, or unlocked Slots for Macrophage
    * (which also unlocks the Macrophage Immune Cell Type) and Lymph Vessel.
-   * Unused for Neutrophil and B Cell, which only unlock their Immune Cell Type.
+   * Unused for Neutrophil, B Cell and Dendritic Cell, which only unlock their Immune Cell Type.
    */
   readonly effectPerLevel: number;
   /** Highest purchasable level (`Infinity` for no cap). */
@@ -369,11 +451,14 @@ export interface GameConfig {
   readonly battlefield: BattlefieldConfig;
   readonly lymphNode: LymphNodeConfig;
   readonly slots: SlotConfig;
-  readonly immuneCellTypes: Readonly<Record<ImmuneCellTypeId, ImmuneCellTypeConfig>>;
+  readonly immuneCellTypes: Readonly<Record<CombatImmuneCellTypeId, CombatImmuneCellTypeConfig>> &
+    Readonly<Record<SupportImmuneCellTypeId, SupportImmuneCellTypeConfig>>;
   readonly immuneCellLevels: ImmuneCellLevelConfig;
-  /** Level at which an Immune Cell chooses its Differentiated Type; no further Level until it has. */
+  /** Level from which an Immune Cell may choose its Differentiated Type (optional, stays open). */
   readonly differentiationLevel: number;
-  readonly differentiatedTypes: Readonly<Record<DifferentiatedTypeId, DifferentiatedTypeConfig>>;
+  readonly differentiatedTypes: Readonly<Record<CombatDifferentiatedTypeId, CombatDifferentiatedTypeConfig>> &
+    Readonly<Record<SupportDifferentiatedTypeId, SupportDifferentiatedTypeConfig>>;
+  readonly antigenPresentationLevels: AntigenPresentationLevelConfig;
   readonly apoptosis: ApoptosisConfig;
   readonly pathogenTypes: Readonly<Record<PathogenTypeId, PathogenTypeConfig>>;
   readonly waves: WaveConfig;
@@ -439,6 +524,11 @@ export const config: GameConfig = {
       projectileSpeed: 400,
       // Balanced up from +30 % (DESIGN.md "Rozhodnutí M2b").
       opsonization: { strength: 0.75, durationSeconds: 4 },
+    },
+    // M2c-3 (DESIGN.md "Rozhodnutí M2c-3"): support only; 130 reaches the Slots 45° and 90° away.
+    dendriticCell: {
+      placementCost: 40,
+      antigenPresentation: { damageBonus: 0.3, range: 130, mutationSlowdown: 0.3 },
     },
   },
   immuneCellLevels: {
@@ -510,7 +600,19 @@ export const config: GameConfig = {
       opsonization: { strength: 1, durationSeconds: 8 },
       targetPriority: 'mostHp',
     },
+    // Presents: a stronger bonus for its neighbours, but Mutation is not slowed.
+    conventionalDendriticCell: {
+      from: 'dendriticCell',
+      antigenPresentation: { damageBonus: 0.46, range: 130, mutationSlowdown: 0 },
+    },
+    // Interferon: slows Mutation strongly, its neighbours gain only a little.
+    plasmacytoidDendriticCell: {
+      from: 'dendriticCell',
+      antigenPresentation: { damageBonus: 0.13, range: 130, mutationSlowdown: 0.7 },
+    },
   },
+  // The Dendritic Cell (+25 % at Level 1) presents +67 % at Level 10 and +112 % at Level 20.
+  antigenPresentationLevels: { growthPerLevel: 0.12, growthPerMilestone: 0.6 },
   // DESIGN.md "Rozhodnutí M2c-1": losing half the investment keeps a lineup change a decision.
   apoptosis: { refundFraction: 0.5 },
   pathogenTypes: {
@@ -586,6 +688,8 @@ export const config: GameConfig = {
     neutrophil: { branch: 'innate', requires: 'macrophage', baseCost: 60, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     // Unlocks the B Cell Immune Cell Type only, no Slot (effectPerLevel is unused).
     bCell: { branch: 'adaptive', requires: 'macrophage', baseCost: 90, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
+    // Unlocks the Dendritic Cell Immune Cell Type only, no Slot (effectPerLevel is unused).
+    dendriticCell: { branch: 'innate', requires: 'neutrophil', baseCost: 120, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },
     // Up to 7 more Slots: with the Macrophage's first Slot, all 8.
     lymphVessel: { branch: 'body', requires: 'macrophage', baseCost: 15, costGrowth: 1.5, effectPerLevel: 1, maxLevel: 7 },
     // Percentage Adaptations: × 1.25 per level, compounding, on (base + Run Upgrades).

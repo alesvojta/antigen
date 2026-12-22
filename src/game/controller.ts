@@ -5,7 +5,10 @@ import {
   canDifferentiate,
   differentiate,
   differentiatedTypesOf,
+  antigenPresentationAtLevel,
+  immuneCellKind,
   immuneCellLevelStats,
+  isSupportKind,
   maxGameSpeed,
   newMetaProgress,
   placeImmuneCell,
@@ -14,6 +17,7 @@ import {
   purchaseRunUpgrade,
   recordRunEnd,
   retreat,
+  slotIndicesInReach,
   triggerApoptosis,
   type AdaptationPurchaseResult,
   type ApoptosisResult,
@@ -153,15 +157,46 @@ export class GameController {
    * Cell's range; for an empty Slot, the range of the Immune Cell Type previewed
    * in its open Slot menu, else of the only unlocked Immune Cell Type. With
    * several unlocked and none previewed nothing is shown, as any single range would be a guess.
+   * A Dendritic Cell never attacks: its reach is `presentationRangePreview`.
    */
   slotRangePreview(slotIndex: number): number {
     const slot = this.currentRun.slots[slotIndex];
     if (!slot) return 0;
-    if (slot.immuneCell) return slot.immuneCell.range;
-    const previewed = slotIndex === this.currentSlotMenuSlotIndex ? this.currentPreviewedImmuneCellTypeId : null;
-    const types = this.currentRun.unlockedImmuneCellTypes;
-    const immuneCellTypeId = previewed ?? (types.length === 1 ? types[0]! : null);
-    return immuneCellTypeId ? this.config.immuneCellTypes[immuneCellTypeId].range : 0;
+    if (slot.immuneCell) return isSupportKind(immuneCellKind(slot.immuneCell)) ? 0 : slot.immuneCell.range;
+    const immuneCellTypeId = this.previewedOrOnlyImmuneCellTypeId(slotIndex);
+    if (!immuneCellTypeId || isSupportKind(immuneCellTypeId)) return 0;
+    return immuneCellLevelStats(this.config, immuneCellTypeId, 1).range;
+  }
+
+  /**
+   * Reach of Antigen Presentation to show around a Slot (0 = none), apart from
+   * the attack range (a Dendritic Cell never attacks): its Dendritic Cell's
+   * reach; for an empty Slot, the reach of a Dendritic Cell previewed in its
+   * open Slot menu.
+   */
+  presentationRangePreview(slotIndex: number): number {
+    const slot = this.currentRun.slots[slotIndex];
+    if (!slot) return 0;
+    if (slot.immuneCell) return slot.immuneCell.antigenPresentation?.range ?? 0;
+    const immuneCellTypeId = this.previewedOrOnlyImmuneCellTypeId(slotIndex);
+    if (!immuneCellTypeId || !isSupportKind(immuneCellTypeId)) return 0;
+    return antigenPresentationAtLevel(this.config, immuneCellTypeId, 1)?.range ?? 0;
+  }
+
+  /**
+   * While a Dendritic Cell is previewed in the open Slot menu of an empty Slot:
+   * the Slots whose (fighting) Immune Cells it would boost there, to highlight
+   * on the battlefield. Empty otherwise.
+   */
+  presentationPreviewSlotIndices(): number[] {
+    const slotIndex = this.currentSlotMenuSlotIndex;
+    if (slotIndex === null || this.currentRun.slots[slotIndex]?.immuneCell) return [];
+    const range = this.presentationRangePreview(slotIndex);
+    if (range <= 0) return [];
+    return slotIndicesInReach(this.currentRun, slotIndex, range).filter((index) => {
+      const immuneCell = this.currentRun.slots[index]?.immuneCell;
+      return immuneCell !== null && immuneCell !== undefined && !isSupportKind(immuneCellKind(immuneCell));
+    });
   }
 
   /**
@@ -362,6 +397,13 @@ export class GameController {
   onFrame(listener: FrameListener): () => void {
     this.frameListeners.add(listener);
     return () => this.frameListeners.delete(listener);
+  }
+
+  /** For an empty Slot: the Immune Cell Type previewed in its open Slot menu, else the only unlocked one, else null. */
+  private previewedOrOnlyImmuneCellTypeId(slotIndex: number): ImmuneCellTypeId | null {
+    const previewed = slotIndex === this.currentSlotMenuSlotIndex ? this.currentPreviewedImmuneCellTypeId : null;
+    const types = this.currentRun.unlockedImmuneCellTypes;
+    return previewed ?? (types.length === 1 ? types[0]! : null);
   }
 
   private createRun(): Run {

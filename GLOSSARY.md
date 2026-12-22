@@ -70,12 +70,24 @@ _Avoid_: Plasmocyte, Antibody Factory
 Differentiated Type B Cell s protilátkami vysoké afinity: silná a dlouhá Opsonization Pathogenu s nejvíc HP v dosahu.
 _Avoid_: Memory Cell (samostatně, koliduje s Memory)
 
+**Dendritic Cell** (cz: Dendritická buňka):
+Podpůrný Immune Cell Type bez útoku a bez Damage Type. Jejím efektem je Antigen Presentation.
+_Avoid_: Support Cell, Buffer, Presenter
+
+**Conventional Dendritic Cell** (cz: Konvenční dendritická buňka):
+Differentiated Type Dendritic Cell se silnějším posílením sousedů, ale bez zpomalení Mutation.
+_Avoid_: cDC (jen v kódu a poznámkách, ne v herních textech), Classical DC
+
+**Plasmacytoid Dendritic Cell** (cz: Plazmacytoidní dendritická buňka):
+Differentiated Type Dendritic Cell, která tvoří interferon: silně zpomaluje Mutation a sousedy posiluje jen slabě.
+_Avoid_: pDC (jen v kódu a poznámkách), Interferon Cell, Plasma Dendritic Cell (koliduje s Plasma Cell)
+
 **Tissue Repair** (cz: Oprava tkáně):
 Regenerace Lymph Node, kterou přidává M2 Macrophage.
 _Avoid_: Heal, Healing (to je Adaptation)
 
 **Antigen Presentation** (cz: Prezentace antigenu):
-Podpůrný efekt Dendritic Cell, který posiluje Immune Cells v sousedních Slotech a zpomaluje Mutation.
+Podpůrný efekt Dendritic Cell: zvyšuje poškození Immune Cells v sousedních Slotech (do pevné vzdálenosti od jejího Slotu) a zmenšuje nárůst Resistance při Mutation. Víc Dendritic Cells se nesčítá, platí nejsilnější.
 _Avoid_: Buff, Aura, Support
 
 ## Patogeny

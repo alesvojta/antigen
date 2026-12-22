@@ -75,6 +75,7 @@ export function MutationNoticeDetail({ text }: { text: MutationNoticeText }) {
           </li>
         ))}
       </ul>
+      {text.slowedBy && <div class="mutation-slowed">{text.slowedBy}</div>}
     </>
   );
 }

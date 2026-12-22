@@ -14,6 +14,8 @@
   --memory: #c9a8f0;
   --highlight: #f0d27a;
   --immune-cell: #e3b77f;
+  /* Antigen Presentation: the Dendritic Cell's warm amber (palette.dendriticCell). */
+  --antigen-presentation: #e8a23a;
 }
 
 * {
@@ -998,6 +1000,12 @@ button:focus-visible {
   text-underline-offset: 3px;
 }
 
+/* Antigen Presentation slowed the Mutation: one quieter line under the changes. */
+.mutation-slowed {
+  margin-top: 0.25rem;
+  opacity: 0.85;
+}
+
 @keyframes notice-in {
   from {
     opacity: 0;
@@ -1216,4 +1224,20 @@ button:focus-visible {
   padding: 0 0.35rem;
   font-size: 0.85rem;
   color: var(--immune-cell);
+}
+
+/* An Immune Cell boosted by Antigen Presentation: a small amber tag by its damage (panel card, Slot menu). */
+.presentation-badge {
+  display: inline-block;
+  margin-left: 0.4rem;
+  padding: 0 0.35rem;
+  border: 1px solid rgb(232 162 58 / 45%);
+  border-radius: 999px;
+  background: rgb(232 162 58 / 12%);
+  color: var(--antigen-presentation);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.35;
+  white-space: nowrap;
+  cursor: help;
 }

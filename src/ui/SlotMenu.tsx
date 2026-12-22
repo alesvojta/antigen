@@ -3,8 +3,8 @@ import type { ImmuneCellTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { battlefieldToScreen, SLOT_HIT_RADIUS, type BattlefieldTransform } from '../render/geometry';
-import { immuneCellKind } from '../sim';
-import { milestoneProgressText } from './immuneCellView';
+import { antigenPresentationBonus, immuneCellKind, isSupportKind } from '../sim';
+import { milestoneProgressText, presentationBadge } from './immuneCellView';
 import { DifferentiationChoice } from './DifferentiationChoice';
 import { ApoptosisButton } from './ApoptosisButton';
 import { LevelUpButton } from './LevelUpButton';
@@ -106,6 +106,9 @@ export function SlotMenu({
       }
     : { left: '0px', top: '0px', visibility: 'hidden' };
   const { immuneCell } = slot;
+  // A fighting Immune Cell boosted by a Dendritic Cell nearby says so (the panel card shows the boosted damage).
+  const badge =
+    immuneCell && !isSupportKind(immuneCellKind(immuneCell)) ? presentationBadge(antigenPresentationBonus(run, slot.index)) : null;
   const title = t('immuneCells.slot', { number: slot.index + 1 });
   // Leaving one option may follow entering the next; only end the preview this option started.
   const endPreview = (immuneCellTypeId: ImmuneCellTypeId) => {
@@ -160,7 +163,14 @@ export function SlotMenu({
 
       {immuneCell && (
         <>
-          <p class="milestone-progress">{milestoneProgressText(run.config, immuneCell.level)}</p>
+          <p class="milestone-progress">
+            {milestoneProgressText(run.config, immuneCell.level, immuneCellKind(immuneCell))}
+            {badge && (
+              <span class="presentation-badge" title={badge.hint}>
+                {badge.label}
+              </span>
+            )}
+          </p>
           <LevelUpButton controller={controller} immuneCell={immuneCell} disabled={false} />
           <DifferentiationChoice controller={controller} immuneCell={immuneCell} disabled={false} />
           <ApoptosisButton controller={controller} immuneCell={immuneCell} disabled={false} />

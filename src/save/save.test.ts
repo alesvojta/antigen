@@ -230,6 +230,20 @@ describe('SaveStore', () => {
     expect(reloaded.data.progress).toEqual(bought);
   });
 
+  it('loads a save from before the Dendritic Cell with it locked, without a migration, and keeps it once bought', () => {
+    const before = { version: 2, runsCompleted: 11, memory: 130, adaptations: { macrophage: 1, neutrophil: 1, bCell: 1 }, bestWave: 16, language: null };
+    const storage = memoryStorage({ [SAVE_KEY]: JSON.stringify(before) });
+    const store = new SaveStore(storage);
+    expect(store.load()).toEqual({ status: 'loaded' });
+    expect(store.data.progress.adaptations).toMatchObject({ neutrophil: 1, dendriticCell: 0 });
+
+    const bought: MetaProgress = { ...store.data.progress, memory: 10, adaptations: { ...store.data.progress.adaptations, dendriticCell: 1 } };
+    store.update({ progress: bought });
+    const reloaded = new SaveStore(storage);
+    reloaded.load();
+    expect(reloaded.data.progress).toEqual(bought);
+  });
+
   it('survives storage that throws (e.g. disabled localStorage) by playing without saving', () => {
     const broken: KeyValueStorage = {
       getItem: () => {

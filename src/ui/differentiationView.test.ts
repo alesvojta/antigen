@@ -1,7 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { config, type ImmuneCellTypeId } from '../data/config';
+import { config as balanceConfig, type ImmuneCellTypeId } from '../data/config';
+import { pinAntigenPresentation } from '../test/pinnedAntigenPresentation';
 import { setLanguage } from '../i18n';
 import { differentiationChoices, immuneCellSynergies, synergyLines } from './differentiationView';
+
+/** Antigen Presentation at its design defaults, independent of balancing. */
+const config = pinAntigenPresentation(balanceConfig);
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -66,6 +70,26 @@ describe('differentiationChoices: every stat that differs, with its direction', 
         ['targetPriority', 'gained', 'most HP'],
       ],
     ]);
+  });
+
+  it('Dendritic Cell → Conventional presents more but loses the Mutation slowdown; Plasmacytoid presents less but slows Mutation more', () => {
+    // Level 5: bonus × (1 + 4 × 12 %) = × 1.48: Conventional 40 % → 59.2 %, Plasmacytoid 10 % → 14.8 %.
+    expect(changesOf('dendriticCell')).toEqual([
+      [
+        ['damageBonus', 'better', '+59%'],
+        ['mutationSlowdown', 'lost', '−30%'],
+      ],
+      [
+        ['damageBonus', 'worse', '+15%'],
+        ['mutationSlowdown', 'better', '−60%'],
+      ],
+    ]);
+    const [conventional] = differentiationChoices(config, availableAt('dendriticCell'));
+    expect(conventional!.changes[0]!.hint.split('\n')[0]).toBe('Damage bonus: +37% → +59%');
+    expect(conventional!.changes[1]!.hint.split('\n')[0]).toBe('Mutation slowdown: −30% → —');
+    expect(conventional!.role).toBe('Presents: stronger neighbours');
+    setLanguage('cs');
+    expect(differentiationChoices(config, availableAt('dendriticCell'))[1]!.name).toBe('Plazmacytoidní dendritická buňka');
   });
 
   it('explains each change on hover: the stat, now → after with full values, and which way is better', () => {
@@ -152,6 +176,15 @@ describe('synergyLines', () => {
       },
     ]);
     expect(synergyLines(config, 'm2Macrophage', { ...none, runUpgradeLevels: { regeneration: 2 } })[0]!.active).toBe(true);
+  });
+
+  it('shows Antigen Presentation on every Dendritic Cell kind, active with a Macrophage, Neutrophil or B Cell kind placed', () => {
+    for (const kind of ['dendriticCell', 'conventionalDendriticCell', 'plasmacytoidDendriticCell'] as const) {
+      const [line] = synergyLines(config, kind, { placedKinds: ['memoryBCell'], runUpgradeLevels: {} });
+      expect(line).toMatchObject({ id: 'antigenPresentation', active: true, partnerIcons: ['phagocytosis', 'chemical', 'targeted'] });
+      expect(line!.text).toBe('Boosts the damage of neighbouring Immune Cells');
+    }
+    expect(synergyLines(config, 'dendriticCell', { placedKinds: ['dendriticCell'], runUpgradeLevels: {} })[0]!.active).toBe(false);
   });
 
   it('puts the synergies of each Differentiated Type on its choice', () => {

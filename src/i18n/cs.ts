@@ -94,6 +94,7 @@ export const cs: Dictionary = {
       chemical: 'chemické poškození',
       targeted: 'cílené poškození',
     },
+    mutationSlowed: 'Prezentace antigenu zpomalila mutaci o {percent}.',
   },
   controls: {
     pause: 'Pauza',
@@ -139,6 +140,8 @@ export const cs: Dictionary = {
     levelUp: 'Zvýšit úroveň',
     milestoneProgress: 'Úroveň {level} — ještě {count} do ×{multiplier}',
     milestoneBadge: '×{multiplier}',
+    milestoneProgressBonus: 'Úroveň {level} — ještě {count} do milníku',
+    milestoneBadgeBonus: 'milník',
     slotMenu: 'Akce pro pozici {number}',
     closeMenu: 'Zavřít',
     cost: '{cost} ATP',
@@ -166,6 +169,13 @@ export const cs: Dictionary = {
       slow: 'Zpomalení: každý zasažený patogen se na chvíli pohybuje o tolik pomaleji. Zpomalení se nesčítají, opakovaný zásah jen obnoví trvání.',
       opsonization:
         'Opsonizace: protilátky ulpí na zasaženém patogenu a označí ho pro imunitní systém. Dokud je opsonizovaný (malá Y na jeho okraji), dostává o tolik víc poškození ze všech zdrojů včetně uzliny. Opakovaný zásah jen obnoví trvání.',
+      damageBonus:
+        'Prezentace antigenu: imunitní buňky na pozicích v dosahu dávají o tolik víc poškození, včetně degranulace a opravy tkáně. Dendritické buňky se nesčítají: platí nejsilnější.',
+      mutationSlowdown:
+        'Dokud je na bojišti dendritická buňka, každý nárůst rezistence při mutaci je o tolik menší. Pokles rezistence se nemění. Dendritické buňky se nesčítají: platí nejsilnější.',
+      presentationBadge:
+        'Prezentace antigenu: dendritická buňka poblíž posiluje tuto imunitní buňku. Zobrazené poškození ji už zahrnuje (i degranulace a oprava tkáně).',
+      presentationRange: 'Prezentace antigenu dosáhne na každou pozici, jejíž střed je takhle blízko.',
     },
     stats: {
       damage: 'Poškození',
@@ -183,6 +193,9 @@ export const cs: Dictionary = {
       antibodiesPerAttack: 'Protilátky',
       targetPriority: 'Cíl',
       tissueRepair: 'Oprava tkáně',
+      damageBonus: 'Bonus poškození',
+      mutationSlowdown: 'Zpomalení mutace',
+      presentationRange: 'Dosah',
     },
     values: {
       damage: '{value} ({damageType})',
@@ -202,6 +215,14 @@ export const cs: Dictionary = {
       damageMultiplier: '×{value} poškození',
       nextLevelDamage: '{current} → {next} poškození',
       nextLevelMilestone: '{current} → {next} poškození (milník ×{multiplier})',
+      damageBonus: '+{value} % sousedům',
+      mutationSlowdown: '−{value} % nárůstu rezistence',
+      mutationSlowdownNone: 'Žádné',
+      presentationRange: '{value}',
+      presentationBadge: '+{value} % prezentace',
+      bonusPercent: '+{value} %',
+      nextLevelDamageBonus: '{current} → {next} bonus poškození',
+      nextLevelDamageBonusMilestone: '{current} → {next} bonus poškození (milník)',
     },
     names: {
       macrophage: 'Makrofág',
@@ -213,6 +234,9 @@ export const cs: Dictionary = {
       degranulatingNeutrophil: 'Degranulující neutrofil',
       plasmaCell: 'Plazmatická buňka',
       memoryBCell: 'Paměťový B-lymfocyt',
+      dendriticCell: 'Dendritická buňka',
+      conventionalDendriticCell: 'Konvenční dendritická buňka',
+      plasmacytoidDendriticCell: 'Plazmacytoidní dendritická buňka',
     },
     differentiation: {
       title: 'Diferenciace',
@@ -240,6 +264,8 @@ export const cs: Dictionary = {
         net: '−{value} %',
         degranulation: '{value}/s',
         tissueRepair: '+{value} HP/s',
+        damageBonus: '+{value} %',
+        mutationSlowdown: '−{value} %',
       },
       details: {
         slow: '−{value} % na {seconds} s',
@@ -264,6 +290,8 @@ export const cs: Dictionary = {
         net: 'Každý útok rozprostře síť NET, která silně zpomalí patogeny uvnitř.',
         degranulation: 'Zasažené patogeny ještě chvíli dostávají chemické poškození.',
         tissueRepair: 'Každou sekundu léčí uzlinu.',
+        damageBonus: 'Poškození navíc pro imunitní buňky na sousedních pozicích. Víc je lepší.',
+        mutationSlowdown: 'O kolik je menší každý nárůst rezistence při mutaci. Víc je lepší.',
       },
       roles: {
         m1Macrophage: 'Zabiják: pohlcuje dřív',
@@ -272,6 +300,8 @@ export const cs: Dictionary = {
         degranulatingNeutrophil: 'Poškození v čase',
         plasmaCell: 'Továrna na protilátky',
         memoryBCell: 'Loví nejodolnější patogen',
+        conventionalDendriticCell: 'Prezentuje: silnější sousedé',
+        plasmacytoidDendriticCell: 'Interferon: brzdí mutaci',
       },
       descriptions: {
         m1Macrophage:
@@ -286,6 +316,10 @@ export const cs: Dictionary = {
           'Každý útok vystřelí několik slabých protilátek na různé patogeny, takže jich opsonizuje mnohem víc.',
         memoryBCell:
           'Pomalé, silné protilátky na patogen s nejvíc HP a silnější, delší opsonizace. Silný proti odolným patogenům.',
+        conventionalDendriticCell:
+          'Prezentuje antigen silněji: sousední imunitní buňky dávají mnohem víc poškození, ale mutace už se nezpomaluje.',
+        plasmacytoidDendriticCell:
+          'Tvoří interferon, který silně zpomalí mutaci, ale sousední imunitní buňky posílí jen trochu.',
       },
     },
     synergy: 'Synergie',
@@ -305,6 +339,7 @@ export const cs: Dictionary = {
     opsonizationAmplifies: 'Zesílí všechno poškození, i od uzliny',
     slowHoldsInRange: 'Drží patogeny v krátkém dosahu makrofágu',
     tissueRepairRegeneration: 'Sčítá se s vylepšením Regenerace',
+    antigenPresentation: 'Zvýší poškození sousedních imunitních buněk',
   },
   runEnd: {
     title: {
@@ -358,6 +393,7 @@ export const cs: Dictionary = {
       macrophage: 'Makrofág',
       neutrophil: 'Neutrofil',
       bCell: 'B-lymfocyt',
+      dendriticCell: 'Dendritická buňka',
       lymphVessel: 'Lymfatická céva',
       strongerLymphNode: 'Silnější uzlina',
       resilience: 'Odolnost',
@@ -372,6 +408,8 @@ export const cs: Dictionary = {
       macrophage: 'Odemyká imunitní buňku makrofág a první pozici',
       neutrophil: 'Odemyká imunitní buňku neutrofil: oxidační výbuch zasáhne a zpomalí patogeny kolem cíle',
       bCell: 'Odemyká imunitní buňku B-lymfocyt: protilátky na dlouhý dosah opsonizují patogeny, takže dostávají víc poškození ze všech zdrojů',
+      dendriticCell:
+        'Odemyká imunitní buňku dendritická buňka: neútočí, ale její prezentace antigenu zvýší poškození sousedních imunitních buněk a zpomalí mutaci',
       lymphVessel: 'Každá úroveň přidá jednu pozici pro imunitní buňky',
       strongerLymphNode: 'Násobí poškození uzliny včetně vylepšení',
       resilience: 'Násobí maximální HP uzliny včetně vylepšení',

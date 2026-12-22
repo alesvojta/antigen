@@ -456,6 +456,59 @@ describe('GameController', () => {
       });
     });
 
+    describe('Antigen Presentation preview', () => {
+      const dendriticCellUnlocked: MetaProgress = {
+        ...newMetaProgress(),
+        adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 7, neutrophil: 1, dendriticCell: 1, atpReserve: 10 },
+      };
+      // Slots: 0 N, 1 S, 2 E, 3 W, 4 NE, 5 SW, 6 NW, 7 SE; a reach of 130 covers the Slots 45° and 90° away.
+      const withFighters = () => {
+        const controller = createController({ progress: dendriticCellUnlocked, config: richConfig });
+        controller.placeImmuneCell(2, 'macrophage'); // E: 90° from N
+        controller.placeImmuneCell(4, 'neutrophil'); // NE: 45° from N
+        controller.placeImmuneCell(1, 'macrophage'); // S: opposite N, out of reach
+        return controller;
+      };
+      const reach = config.immuneCellTypes.dendriticCell.antigenPresentation.range;
+
+      it('hovering the Dendritic Cell in an empty Slot\'s menu shows its reach and the Immune Cells it would boost', () => {
+        const controller = withFighters();
+        controller.placeImmuneCell(6, 'dendriticCell'); // NW: a Dendritic Cell nearby is not boosted
+        controller.tapSlot(0);
+        expect(controller.presentationRangePreview(0)).toBe(0);
+        expect(controller.presentationPreviewSlotIndices()).toEqual([]);
+        controller.previewImmuneCellType('dendriticCell');
+        expect(controller.presentationRangePreview(0)).toBe(reach);
+        expect(controller.presentationPreviewSlotIndices()).toEqual([2, 4]);
+        // Its reach is not an attack range.
+        expect(controller.slotRangePreview(0)).toBe(0);
+        controller.previewImmuneCellType('macrophage');
+        expect(controller.presentationRangePreview(0)).toBe(0);
+        expect(controller.presentationPreviewSlotIndices()).toEqual([]);
+      });
+
+      it('the preview ends when the hover ends or the Slot menu closes', () => {
+        const controller = withFighters();
+        controller.tapSlot(0);
+        controller.previewImmuneCellType('dendriticCell');
+        controller.previewImmuneCellType(null);
+        expect(controller.presentationPreviewSlotIndices()).toEqual([]);
+        controller.previewImmuneCellType('dendriticCell');
+        controller.closeSlotMenu();
+        expect(controller.presentationRangePreview(0)).toBe(0);
+        expect(controller.presentationPreviewSlotIndices()).toEqual([]);
+      });
+
+      it('a placed Dendritic Cell shows its reach instead of an attack range', () => {
+        const controller = withFighters();
+        controller.placeImmuneCell(0, 'dendriticCell');
+        expect(controller.presentationRangePreview(0)).toBe(reach);
+        expect(controller.slotRangePreview(0)).toBe(0);
+        expect(controller.presentationRangePreview(2)).toBe(0);
+        expect(controller.presentationPreviewSlotIndices()).toEqual([]);
+      });
+    });
+
     it('refuses buying Lymph Vessel before Macrophage', () => {
       const controller = createController({ progress: { ...newMetaProgress(), memory: 1000 } });
       expect(controller.purchaseAdaptation('lymphVessel')).toEqual({ ok: false, reason: 'requiresAdaptation' });

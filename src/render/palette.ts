@@ -65,6 +65,15 @@ export const palette = {
   /** Memory B Cell: small and dense. */
   memoryBCell: 0x7fb4cc,
   memoryBCellChromatin: 0x2c2160,
+  /**
+   * Dendritic Cell: warm amber, apart from the Damage Type colours; also its
+   * Antigen Presentation (links to boosted Immune Cells, reach, placement preview).
+   */
+  dendriticCell: 0xe8a23a,
+  dendriticCellMembrane: 0xf7d79a,
+  dendriticCellNucleus: 0x8a5a1c,
+  /** Interferon: fine pale dots drifting off a Plasmacytoid Dendritic Cell. */
+  interferon: 0xfbe9c0,
   /** Antibodies: Y-shaped projectiles, and the small Ys stuck on the rim of an Opsonized Pathogen. */
   antibody: 0xf2c46b,
 

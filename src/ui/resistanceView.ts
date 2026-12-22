@@ -63,6 +63,8 @@ export interface MutationNoticeText {
   readonly label: string;
   /** Every Resistance increase, largest first. */
   readonly items: readonly MutationNoticeItem[];
+  /** "Antigen Presentation slowed the Mutation by 30%." when a Dendritic Cell shrank the increases, else null. */
+  readonly slowedBy: string | null;
 }
 
 /**
@@ -81,5 +83,6 @@ export function mutationNotice(mutation: Mutation | null): MutationNoticeText | 
     const change = signedPercent(mutation.changes[damageType]);
     return { damageType, change, name, label: t('notices.mutationChange', { damageType: name, change }) };
   });
-  return { title: t('notices.mutationTitle'), label: t('notices.mutationLabel'), items };
+  const slowedBy = mutation.slowdown > CHANGE_EPSILON ? t('notices.mutationSlowed', { percent: percent(mutation.slowdown) }) : null;
+  return { title: t('notices.mutationTitle'), label: t('notices.mutationLabel'), items, slowedBy };
 }

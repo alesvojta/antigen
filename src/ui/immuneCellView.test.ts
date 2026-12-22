@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { config, type DifferentiatedTypeId, type GameConfig } from '../data/config';
+import { config as balanceConfig, type DifferentiatedTypeId, type GameConfig } from '../data/config';
+import { pinAntigenPresentation } from '../test/pinnedAntigenPresentation';
 import { setLanguage } from '../i18n';
 import { immuneCellLevelStats, immuneCellTypeOf, tissueRepairAtLevel, type ImmuneCellKindId } from '../sim';
 import {
@@ -8,7 +9,11 @@ import {
   immuneCellStatRows,
   milestoneProgressText,
   nextLevelPreview,
+  presentationBadge,
 } from './immuneCellView';
+
+/** Antigen Presentation at its design defaults, independent of balancing. */
+const config = pinAntigenPresentation(balanceConfig);
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -25,6 +30,21 @@ describe('milestoneProgressText', () => {
     expect(milestoneProgressText(cfg, 10)).toBe('Level 10 — 10 to ×2');
     setLanguage('cs');
     expect(milestoneProgressText(cfg, 9)).toBe('Úroveň 9 — ještě 1 do ×2');
+  });
+});
+
+describe('Dendritic Cell Levels', () => {
+  it('previews the damage bonus now and at the next Level, calling out a milestone', () => {
+    // Level 7: 25 % × (1 + 6 × 12 %) = 43 %; Level 8: 46 %. Level 10: 25 % × (1 + 9 × 12 % + 60 %) = 67 %.
+    expect(nextLevelPreview(config, 'dendriticCell', 7)).toEqual({ text: '+43% → +46% damage bonus', milestone: false });
+    expect(nextLevelPreview(config, 'dendriticCell', 9)).toEqual({ text: '+49% → +67% damage bonus (milestone)', milestone: true });
+    setLanguage('cs');
+    expect(nextLevelPreview(config, 'dendriticCell', 7).text).toBe('+43 % → +46 % bonus poškození');
+  });
+
+  it('counts the Levels to the next milestone without a damage multiplier', () => {
+    expect(milestoneProgressText(config, 7, 'conventionalDendriticCell')).toBe('Level 7 — 3 to milestone');
+    expect(milestoneProgressText(config, 7, 'macrophage')).toBe('Level 7 — 3 to ×2');
   });
 });
 
@@ -98,6 +118,18 @@ describe('immuneCellStatRows', () => {
     ]);
   });
 
+  it('shows a Dendritic Cell\'s damage bonus, Mutation slowdown and reach instead of damage and attack speed', () => {
+    expect(labelsAndValues(immuneCellStatRows(config, at('dendriticCell', 1)))).toEqual([
+      ['Damage bonus', '+25% to neighbours'],
+      ['Next Level', '+25% → +28% damage bonus'],
+      ['Mutation slowdown', '−30% Resistance gain'],
+      ['Reach', '130'],
+    ]);
+    const conventional = immuneCellStatRows(config, at('conventionalDendriticCell', 5));
+    expect(labelsAndValues(conventional).find(([label]) => label === 'Mutation slowdown')).toEqual(['Mutation slowdown', 'None']);
+    expect(conventional.find((row) => row.key === 'damageBonus')!.hint).toMatch(/strongest/);
+  });
+
   it('explains every mechanic row with a hint', () => {
     const rows = (['macrophage', 'neutrophil', 'bCell'] as const).flatMap((id) => immuneCellStatRows(config, at(id, 1)));
     const hinted = rows.filter((row) => row.hint).map((row) => row.label);
@@ -108,6 +140,47 @@ describe('immuneCellStatRows', () => {
     const rows = immuneCellStatRows(config, at('neutrophil', 10));
     expect(rows.find((row) => row.label === 'Milestone bonus')?.value).toBe('×2 damage');
     expect(immuneCellStatRows(config, at('degranulatingNeutrophil', 9)).find((row) => row.label === 'Next Level')?.milestone).toBe(true);
+  });
+});
+
+describe('an Immune Cell boosted by Antigen Presentation', () => {
+  const at = (kind: ImmuneCellKindId, level: number, from: GameConfig = config) => ({
+    immuneCellTypeId: immuneCellTypeOf(from, kind),
+    differentiatedTypeId: kind === immuneCellTypeOf(from, kind) ? null : (kind as DifferentiatedTypeId),
+    level,
+    ...immuneCellLevelStats(from, kind, level),
+    tissueRepairPerSecond: tissueRepairAtLevel(from, kind, level),
+  });
+  const row = (rows: ReturnType<typeof immuneCellStatRows>, key: string) => rows.find((r) => r.key === key);
+
+  it('shows its damage with the bonus included, tagged with the bonus and a hint', () => {
+    // Macrophage Level 1: 20 damage (cfg), +30 % → 26.
+    const rows = immuneCellStatRows(cfg, at('macrophage', 1, cfg), 0.3);
+    expect(row(rows, 'damage')).toMatchObject({ value: '26 (Phagocytosis)', badge: '+30% presentation' });
+    expect(row(rows, 'damage')!.badgeHint).toMatch(/Dendritic Cell/);
+    expect(row(rows, 'nextLevel')!.value).toBe('26 → 33 damage');
+    setLanguage('cs');
+    expect(row(immuneCellStatRows(cfg, at('macrophage', 1, cfg), 0.3), 'damage')!.badge).toBe('+30 % prezentace');
+  });
+
+  it('includes the bonus in Degranulation and Tissue Repair too', () => {
+    const plain = immuneCellStatRows(config, at('degranulatingNeutrophil', 6));
+    const boosted = immuneCellStatRows(config, at('degranulatingNeutrophil', 6), 0.5);
+    // 13.5 damage/s → 20.25
+    expect(row(plain, 'degranulation')!.value).toBe('14 damage/s for 3 s');
+    expect(row(boosted, 'degranulation')!.value).toBe('20 damage/s for 3 s');
+    const repair = (bonus: number) => row(immuneCellStatRows(config, at('m2Macrophage', 6), bonus), 'tissueRepair')!.value;
+    expect(repair(1)).not.toBe(repair(0));
+  });
+
+  it('shows no tag without a bonus', () => {
+    expect(row(immuneCellStatRows(cfg, at('macrophage', 1, cfg)), 'damage')!.badge).toBeUndefined();
+  });
+
+  it('gives the Slot menu a short tag with the same hint, or nothing', () => {
+    expect(presentationBadge(0.46)).toMatchObject({ label: '+46% presentation' });
+    expect(presentationBadge(0.46)!.hint).toMatch(/Dendritic Cell/);
+    expect(presentationBadge(0)).toBeNull();
   });
 });
 

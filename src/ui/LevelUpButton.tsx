@@ -1,7 +1,7 @@
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { immuneCellKind, type ImmuneCell } from '../sim';
-import { nextLevelPreview } from './immuneCellView';
+import { milestoneBadgeText, nextLevelPreview } from './immuneCellView';
 
 /** Buys the next Level; a badge calls out a milestone Level. Shared with the Slot menu on the battlefield. */
 export function LevelUpButton({
@@ -14,7 +14,8 @@ export function LevelUpButton({
   disabled: boolean;
 }) {
   const run = controller.run;
-  const { milestone } = nextLevelPreview(run.config, immuneCellKind(immuneCell), immuneCell.level);
+  const kind = immuneCellKind(immuneCell);
+  const { milestone } = nextLevelPreview(run.config, kind, immuneCell.level);
   return (
     <button
       type="button"
@@ -27,7 +28,7 @@ export function LevelUpButton({
         {milestone && (
           <span class="milestone-badge">
             {' '}
-            {t('immuneCells.milestoneBadge', { multiplier: run.config.immuneCellLevels.milestoneDamageMultiplier })}
+            {milestoneBadgeText(run.config, kind)}
           </span>
         )}
       </span>

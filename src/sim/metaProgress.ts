@@ -1,5 +1,6 @@
 import {
   adaptationIds,
+  combatImmuneCellTypeIds,
   immuneCellTypeIds,
   type AdaptationId,
   type GameConfig,
@@ -76,6 +77,7 @@ export interface RunModifiers {
   /**
    * Mutation runs only once at least two unlocked Immune Cell Types deal
    * non-Neutral damage, so the player can answer it by switching Damage Types.
+   * A Dendritic Cell deals no damage, so it never counts.
    */
   readonly mutationEnabled: boolean;
 }
@@ -85,6 +87,7 @@ const immuneCellTypeUnlockedBy = {
   macrophage: 'macrophage',
   neutrophil: 'neutrophil',
   bCell: 'bCell',
+  dendriticCell: 'dendriticCell',
 } as const satisfies Record<ImmuneCellTypeId, AdaptationId>;
 
 /** The Immune Cell Type an Adaptation unlocks, if it is an unlocking Adaptation. */
@@ -118,7 +121,10 @@ export function runModifiers(config: GameConfig, adaptations: AdaptationLevels):
       slotAdaptations.reduce((sum, id) => sum + adaptationEffect(config, id, adaptations[id]), 0),
     ),
     unlockedImmuneCellTypes,
-    mutationEnabled: unlockedImmuneCellTypes.filter((id) => config.immuneCellTypes[id].damageType !== 'neutral').length >= 2,
+    mutationEnabled:
+      combatImmuneCellTypeIds.filter(
+        (id) => unlockedImmuneCellTypes.includes(id) && config.immuneCellTypes[id].damageType !== 'neutral',
+      ).length >= 2,
   };
 }
 

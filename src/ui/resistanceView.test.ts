@@ -8,7 +8,7 @@ beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
 
 const resistance: ResistanceValues = { phagocytosis: 0.084, chemical: 0.12, targeted: 0 };
-const mutation: Mutation = { wave: 7, changes: { phagocytosis: 0.021, chemical: -0.02, targeted: 0 } };
+const mutation: Mutation = { wave: 7, changes: { phagocytosis: 0.021, chemical: -0.02, targeted: 0 }, slowdown: 0 };
 
 describe('resistanceIndicators', () => {
   it('shows nothing while Mutation is off in the Run', () => {
@@ -37,10 +37,11 @@ describe('resistanceIndicators', () => {
 
 describe('mutationNotice', () => {
   it('titles the notice and lists every Resistance increase as a Damage Type item, largest first', () => {
-    const both: Mutation = { wave: 3, changes: { phagocytosis: 0.02, chemical: 0.04, targeted: -0.02 } };
+    const both: Mutation = { wave: 3, changes: { phagocytosis: 0.02, chemical: 0.04, targeted: -0.02 }, slowdown: 0 };
     expect(mutationNotice(both)).toEqual({
       title: 'Pathogens mutated',
       label: 'Resistance:',
+      slowedBy: null,
       items: [
         { damageType: 'chemical', change: '+4%', name: 'Chemical', label: 'Chemical +4%' },
         { damageType: 'phagocytosis', change: '+2%', name: 'Phagocytosis', label: 'Phagocytosis +2%' },
@@ -50,6 +51,7 @@ describe('mutationNotice', () => {
     expect(mutationNotice(both)).toEqual({
       title: 'Patogeny zmutovaly',
       label: 'Rezistence:',
+      slowedBy: null,
       items: [
         { damageType: 'chemical', change: '+4 %', name: 'chemické poškození', label: 'chemické poškození +4 %' },
         { damageType: 'phagocytosis', change: '+2 %', name: 'fagocytóza', label: 'fagocytóza +2 %' },
@@ -59,14 +61,22 @@ describe('mutationNotice', () => {
 
   it('names Targeted damage in Czech', () => {
     setLanguage('cs');
-    const targeted: Mutation = { wave: 3, changes: { phagocytosis: 0, chemical: 0, targeted: 0.023 } };
+    const targeted: Mutation = { wave: 3, changes: { phagocytosis: 0, chemical: 0, targeted: 0.023 }, slowdown: 0 };
     expect(mutationNotice(targeted)?.items).toEqual([
       { damageType: 'targeted', change: '+2,3 %', name: 'cílené poškození', label: 'cílené poškození +2,3 %' },
     ]);
   });
 
+  it('adds that Antigen Presentation slowed the Mutation, with how much', () => {
+    const slowed: Mutation = { wave: 4, changes: { phagocytosis: 0.042, chemical: 0, targeted: 0 }, slowdown: 0.3 };
+    expect(mutationNotice(slowed)?.slowedBy).toBe('Antigen Presentation slowed the Mutation by 30%.');
+    expect(mutationNotice({ ...slowed, slowdown: 0 })?.slowedBy).toBeNull();
+    setLanguage('cs');
+    expect(mutationNotice(slowed)?.slowedBy).toBe('Prezentace antigenu zpomalila mutaci o 30 %.');
+  });
+
   it('says nothing when no Resistance rose (drops show only as arrows), or before any Mutation', () => {
-    expect(mutationNotice({ wave: 3, changes: { phagocytosis: -0.02, chemical: 0, targeted: 0 } })).toBeNull();
+    expect(mutationNotice({ wave: 3, changes: { phagocytosis: -0.02, chemical: 0, targeted: 0 }, slowdown: 0 })).toBeNull();
     expect(mutationNotice(null)).toBeNull();
   });
 });

@@ -1,7 +1,7 @@
 import { Fragment } from 'preact';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
-import { canDifferentiate, immuneCellKind, type ImmuneCell, type Slot } from '../sim';
+import { antigenPresentationBonus, canDifferentiate, immuneCellKind, type ImmuneCell, type Slot } from '../sim';
 import { CollapsibleSection } from './CollapsibleSection';
 import { immuneCellRole, immuneCellStatRows, milestoneProgressText } from './immuneCellView';
 import { DifferentiationChoice } from './DifferentiationChoice';
@@ -148,15 +148,20 @@ function ImmuneCellStats({ controller, immuneCell }: { controller: GameControlle
           ))}
         </div>
       )}
-      <p class="milestone-progress">{milestoneProgressText(config, immuneCell.level)}</p>
+      <p class="milestone-progress">{milestoneProgressText(config, immuneCell.level, immuneCellKind(immuneCell))}</p>
       <dl class="immune-cell-stats">
-        {immuneCellStatRows(config, immuneCell).map((row) => (
+        {immuneCellStatRows(config, immuneCell, antigenPresentationBonus(run, immuneCell.slotIndex)).map((row) => (
           <Fragment key={row.key}>
             <dt class={row.hint ? 'has-hint' : undefined} title={row.hint}>
               {row.label}
             </dt>
             <dd class={row.milestone ? 'milestone' : undefined} title={row.hint}>
               {row.value}
+              {row.badge && (
+                <span class="presentation-badge" title={row.badgeHint}>
+                  {row.badge}
+                </span>
+              )}
             </dd>
           </Fragment>
         ))}

@@ -9,6 +9,7 @@ import {
   type Run,
   type Slot,
 } from '../sim';
+import { dendrites, presentationLinkPoints, presentationLinks, type DendriticCellKindId } from './antigenPresentation';
 import { createDifferentiationMarkers, type DifferentiationMarker } from './differentiationMarker';
 import { dashedCircleArcs, idUnit, SLOT_HIT_RADIUS } from './geometry';
 import { palette } from './palette';
@@ -28,6 +29,10 @@ function drawDashedCircle(graphics: Graphics, x: number, y: number, radius: numb
  * Level up; the panel shows the details), hovering shows the range (for an
  * empty Slot, of the Immune Cell Type hovered in its menu: `slotRangePreview`;
  * a hovered Differentiated Type's new range dashed: `differentiationRangePreview`).
+ * Antigen Presentation has its own layer: thin wavy links from each Dendritic
+ * Cell to the Immune Cells it boosts, always shown; its dotted amber reach
+ * when a Dendritic Cell is selected or hovered; and, while a Dendritic Cell is
+ * hovered in an empty Slot's menu, the Slots it would boost.
  */
 export interface ImmuneCellLayer {
   /** Drawn under the Pathogens: Slot markers, range, Immune Cells, strikes. */
@@ -104,12 +109,13 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
   const differentiationMarkers = createDifferentiationMarkers();
   const slotMarkers = new Graphics();
   const range = new Graphics();
+  const presentation = new Graphics();
   const bodies = new Graphics();
   const strikes = new Graphics();
   const hitAreas = new Container();
-  container.addChild(slotMarkers, range, strikes, bodies, hitAreas);
+  container.addChild(slotMarkers, range, presentation, strikes, bodies, hitAreas);
   // Visuals never take pointer events: only the Slot hit areas do (see createBattlefield).
-  for (const visual of [slotMarkers, range, strikes, bodies]) visual.eventMode = 'none';
+  for (const visual of [slotMarkers, range, presentation, strikes, bodies]) visual.eventMode = 'none';
 
   let hoveredSlotIndex: number | null = null;
   const hitTargets: Container[] = [];
@@ -145,8 +151,10 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
       const selectedIndex = controller.selectedSlotIndex;
       slotMarkers.clear();
       range.clear();
+      presentation.clear();
       bodies.clear();
       strikes.clear();
+      drawPresentation(presentation, run, controller, selectedIndex, hoveredSlotIndex, visualTime);
 
       for (const slot of run.slots) {
         const target = hitTargets[slot.index]!;
@@ -173,6 +181,10 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
               .stroke({ color: palette.immuneCellRange, alpha: selected ? 0.45 : 0.25, width: 1.2 });
           }
         }
+        if (selected || hovered) {
+          const reach = controller.presentationRangePreview(slot.index);
+          if (reach > 0) drawPresentationReach(presentation, slot, reach, selected, visualTime);
+        }
         // The range a hovered Differentiated Type would have, dashed beside the current one.
         const differentiationRange = controller.differentiationRangePreview(slot.index);
         if (differentiationRange > 0) drawDashedCircle(range, slot.x, slot.y, differentiationRange);
@@ -197,12 +209,12 @@ function drawImmuneCell(bodies: Graphics, strikes: Graphics, immuneCell: ImmuneC
     case 'macrophage':
     case 'm1Macrophage':
     case 'm2Macrophage':
-      drawMacrophage(bodies, strikes, immuneCell, runSeconds, visualTime, kindConfig.digestionSeconds ?? 0, macrophageLooks[kind]);
+      drawMacrophage(bodies, strikes, immuneCell, runSeconds, visualTime, kindConfig?.digestionSeconds ?? 0, macrophageLooks[kind]);
       return;
     case 'neutrophil':
     case 'netoticNeutrophil':
     case 'degranulatingNeutrophil':
-      drawNeutrophil(bodies, strikes, immuneCell, runSeconds, visualTime, kindConfig.splashRadius ?? 0, kind);
+      drawNeutrophil(bodies, strikes, immuneCell, runSeconds, visualTime, kindConfig?.splashRadius ?? 0, kind);
       return;
     case 'bCell':
       drawBCell(bodies, immuneCell, runSeconds, visualTime);
@@ -213,7 +225,178 @@ function drawImmuneCell(bodies: Graphics, strikes: Graphics, immuneCell: ImmuneC
     case 'memoryBCell':
       drawMemoryBCell(bodies, immuneCell, runSeconds, visualTime);
       return;
+    case 'dendriticCell':
+    case 'conventionalDendriticCell':
+    case 'plasmacytoidDendriticCell':
+      drawDendriticCell(bodies, immuneCell, kind, visualTime);
+      return;
   }
+}
+
+/** Dendritic Cells have a small body; their long dendrites make them look large. */
+const DENDRITIC_CELL_RADIUS = 8;
+/** The Plasmacytoid Dendritic Cell is a rounder, plumper cell with short dendrites. */
+const PLASMACYTOID_DENDRITIC_CELL_RADIUS = 10;
+const INTERFERON_DOT_COUNT = 11;
+/** Stroke width at the base of a dendrite, by depth (main dendrite, side branch, fork); it tapers to the tip. */
+const DENDRITE_WIDTHS = [2.2, 1.4, 0.9] as const;
+
+/**
+ * Dendritic Cell by its real morphology: a small body with 5–7 long, thin,
+ * branching dendrites that slowly wave, a warm amber stain distinct from the
+ * Damage Type colours, and an eccentric, folded nucleus. The Conventional
+ * Dendritic Cell reaches further with more branches; the Plasmacytoid one is
+ * rounder with short dendrites, shedding a faint haze of fine dots (interferon).
+ */
+function drawDendriticCell(bodies: Graphics, immuneCell: ImmuneCell, kind: DendriticCellKindId, time: number): void {
+  const seed = immuneCell.id;
+  const plasmacytoid = kind === 'plasmacytoidDendriticCell';
+  const growth = 1 + 0.03 * Math.min(immuneCell.level - 1, 10);
+  const radius = (plasmacytoid ? PLASMACYTOID_DENDRITIC_CELL_RADIUS : DENDRITIC_CELL_RADIUS) * growth;
+  const cx = immuneCell.x + Math.sin(time * 0.31 + seed) * 0.6;
+  const cy = immuneCell.y + Math.cos(time * 0.27 + seed * 3) * 0.6;
+  const processes = dendrites(kind, seed, time, radius);
+
+  bodies.circle(cx, cy, radius * 2.2).fill({ color: palette.dendriticCell, alpha: 0.04 });
+  if (plasmacytoid) drawInterferon(bodies, cx, cy, radius, seed, time);
+
+  // Dendrites: a faint cytoplasm sheath under a brighter membrane line, both tapering to the tip.
+  for (const dendrite of processes) {
+    // The Plasmacytoid's short dendrites stay fine, so they read as dendrites, not spikes.
+    const base = DENDRITE_WIDTHS[dendrite.depth] * (plasmacytoid ? 0.7 : 1);
+    const points = dendrite.points;
+    for (let i = 1; i < points.length; i++) {
+      const [x0, y0] = points[i - 1]!;
+      const [x1, y1] = points[i]!;
+      const taper = 1 - 0.65 * (i / points.length);
+      bodies
+        .moveTo(cx + x0, cy + y0)
+        .lineTo(cx + x1, cy + y1)
+        .stroke({ color: palette.dendriticCell, alpha: 0.3, width: base * taper * 2.2, cap: 'round' })
+        .moveTo(cx + x0, cy + y0)
+        .lineTo(cx + x1, cy + y1)
+        .stroke({ color: palette.dendriticCellMembrane, alpha: 0.75, width: base * taper * 0.8, cap: 'round' });
+    }
+  }
+
+  // The body swells a little where each main dendrite leaves it (a round body for the Plasmacytoid).
+  const baseAngles = processes.filter((d) => d.depth === 0).map((d) => Math.atan2(d.points[0]![1], d.points[0]![0]));
+  const points: number[] = [];
+  for (let i = 0; i < OUTLINE_POINTS; i++) {
+    const angle = (i / OUTLINE_POINTS) * Math.PI * 2;
+    let r = 1 + 0.03 * Math.sin(3 * angle + time * 0.8 + seed);
+    if (!plasmacytoid) {
+      for (const baseAngle of baseAngles) {
+        const delta = Math.atan2(Math.sin(angle - baseAngle), Math.cos(angle - baseAngle));
+        r += 0.28 * Math.exp(-(delta * delta) / (2 * 0.22 * 0.22));
+      }
+    }
+    points.push(cx + Math.cos(angle) * r * radius, cy + Math.sin(angle) * r * radius);
+  }
+  bodies
+    .poly(points)
+    .fill({ color: palette.dendriticCell, alpha: 0.38 })
+    .stroke({ color: palette.dendriticCellMembrane, alpha: 0.85, width: 1.2 });
+
+  // Eccentric nucleus: folded (a kidney) in the Dendritic Cell, round in the Plasmacytoid.
+  const nucleusAngle = idUnit(seed, 61) * Math.PI * 2;
+  const nucleusX = cx + Math.cos(nucleusAngle) * radius * 0.22;
+  const nucleusY = cy + Math.sin(nucleusAngle) * radius * 0.22;
+  if (plasmacytoid) {
+    bodies.circle(nucleusX, nucleusY, radius * 0.5).fill({ color: palette.dendriticCellNucleus, alpha: 0.6 });
+  } else {
+    bodies
+      .ellipse(nucleusX, nucleusY, radius * 0.5, radius * 0.36)
+      .fill({ color: palette.dendriticCellNucleus, alpha: 0.6 })
+      .circle(nucleusX + Math.cos(nucleusAngle) * radius * 0.3, nucleusY + Math.sin(nucleusAngle) * radius * 0.3, radius * 0.2)
+      .fill({ color: palette.dendriticCell, alpha: 0.45 });
+  }
+}
+
+/** Interferon around a Plasmacytoid Dendritic Cell: fine dots drifting outward from it and fading, over and over. */
+function drawInterferon(bodies: Graphics, cx: number, cy: number, radius: number, seed: number, time: number): void {
+  for (let i = 0; i < INTERFERON_DOT_COUNT; i++) {
+    // Each dot drifts out over its own few seconds, then starts again near the cell.
+    const cycle = 3.5 + idUnit(seed, 80 + i) * 2;
+    const progress = (time / cycle + idUnit(seed, 95 + i)) % 1;
+    const angle = (i / INTERFERON_DOT_COUNT) * Math.PI * 2 + idUnit(seed, 110 + i) * 0.5 + time * 0.08;
+    const distance = radius * (1.6 + 1.4 * progress);
+    const alpha = 0.6 * Math.sin(progress * Math.PI);
+    bodies
+      .circle(cx + Math.cos(angle) * distance, cy + Math.sin(angle) * distance, 0.75)
+      .fill({ color: palette.interferon, alpha });
+  }
+}
+
+/** Links start just outside the Dendritic Cell body. */
+const PRESENTATION_LINK_START_GAP = DENDRITIC_CELL_RADIUS * 1.3;
+/** Links stop short of the boosted Immune Cell's body. */
+const PRESENTATION_LINK_END_GAP = 15;
+
+/**
+ * Antigen Presentation on the battlefield: a thin, translucent, gently wavy
+ * link (like a stretched dendrite) from each Dendritic Cell to every Immune
+ * Cell it boosts, brighter for a selected or hovered Dendritic Cell; and while
+ * a Dendritic Cell is hovered in an empty Slot's menu, the Slots it would
+ * boost ringed in amber, with links to them.
+ */
+function drawPresentation(
+  graphics: Graphics,
+  run: Run,
+  controller: GameController,
+  selectedIndex: number | null,
+  hoveredIndex: number | null,
+  time: number,
+): void {
+  const link = (fromIndex: number, toIndex: number, alpha: number, width: number) => {
+    const from = run.slots[fromIndex]!;
+    const to = run.slots[toIndex]!;
+    const points = presentationLinkPoints(from, to, {
+      seed: fromIndex * 8 + toIndex,
+      time,
+      startGap: PRESENTATION_LINK_START_GAP,
+      endGap: PRESENTATION_LINK_END_GAP,
+    });
+    if (points.length < 2) return;
+    graphics.moveTo(points[0]![0], points[0]![1]);
+    for (const [x, y] of points.slice(1)) graphics.lineTo(x, y);
+    graphics.stroke({ color: palette.dendriticCellMembrane, alpha, width, cap: 'round', join: 'round' });
+    const [endX, endY] = points.at(-1)!;
+    graphics.circle(endX, endY, width * 1.1).fill({ color: palette.dendriticCellMembrane, alpha: alpha * 1.2 });
+  };
+
+  for (const { fromSlotIndex, toSlotIndex } of presentationLinks(run)) {
+    const focused = fromSlotIndex === selectedIndex || fromSlotIndex === hoveredIndex;
+    link(fromSlotIndex, toSlotIndex, focused ? 0.5 : 0.22, focused ? 1.2 : 1);
+  }
+
+  const menuIndex = controller.slotMenuSlotIndex;
+  if (menuIndex === null) return;
+  for (const index of controller.presentationPreviewSlotIndices()) {
+    const slot = run.slots[index]!;
+    const breath = 0.5 + 0.5 * Math.sin(time * 3);
+    graphics
+      .circle(slot.x, slot.y, IMMUNE_CELL_RING_RADIUS * 0.85)
+      .fill({ color: palette.dendriticCell, alpha: 0.06 })
+      .stroke({ color: palette.dendriticCell, alpha: 0.5 + 0.25 * breath, width: 1.6 });
+    link(menuIndex, index, 0.4, 1.1);
+  }
+}
+
+/**
+ * The reach of Antigen Presentation around a Slot: a ring of fine amber dots
+ * (not the solid ring of an attack range: a Dendritic Cell never attacks),
+ * slowly turning, over a faint amber wash.
+ */
+function drawPresentationReach(graphics: Graphics, slot: Slot, reach: number, selected: boolean, time: number): void {
+  graphics.circle(slot.x, slot.y, reach).fill({ color: palette.dendriticCell, alpha: selected ? 0.05 : 0.03 });
+  const dots = Math.round((2 * Math.PI * reach) / 7);
+  const turn = time * 0.05;
+  for (let i = 0; i < dots; i++) {
+    const angle = (i / dots) * Math.PI * 2 + turn;
+    graphics.circle(slot.x + Math.cos(angle) * reach, slot.y + Math.sin(angle) * reach, 1);
+  }
+  graphics.fill({ color: palette.dendriticCell, alpha: selected ? 0.7 : 0.45 });
 }
 
 /**
