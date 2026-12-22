@@ -1,10 +1,11 @@
 import { Application, Container, Graphics, GraphicsContext } from 'pixi.js';
-import type { PathogenTypeId } from '../data/config';
+import type { BossConfig, PathogenTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { tissueRepair, type LymphNode, type Net, type Pathogen, type Projectile, type Run } from '../sim';
 import { createImmuneCellLayer } from './immuneCells';
 import { battlefieldTransform, cocciChainLength, idUnit, lerpColor, netOpacity, netStrands } from './geometry';
-import { cocciChainLengths, pathogenShape, type PathogenShape } from './pathogenShapes';
+import { bossHpBar } from './bossHpBar';
+import { cocciChainLengths, pathogenShape, schistosomaShape, shapeBounds, type PathogenShape } from './pathogenShapes';
 import { palette } from './palette';
 
 /**
@@ -44,10 +45,18 @@ const MEMORY_B_CELL_ANTIBODY_SCALE = 1.4;
 /** Tissue Repair: "+" particles rising around the Lymph Node, each living this long (real seconds). */
 const TISSUE_REPAIR_PARTICLE_SECONDS = 2.4;
 const TISSUE_REPAIR_PARTICLE_COUNT = 3;
+/** Schistosoma undulates at this rate (radians of its ripple per real second). */
+const SCHISTOSOMA_UNDULATION_SPEED = 0.9;
+/** Its surface pulses at this rate (radians per real second) while it regenerates. */
+const SCHISTOSOMA_PULSE_SPEED = 3.2;
+/** The boss HP bar sits this far above the boss's drawn outline. */
+const BOSS_HP_BAR_GAP = 6;
 
 interface PathogenDisplay {
   readonly root: Container;
   readonly body: Graphics;
+  /** A boss's body, redrawn every frame (it undulates and pulses); hidden for other Pathogens. */
+  readonly animatedBody: Graphics;
   readonly hpBar: Graphics;
   /** Fine net over the Pathogen while it is slowed (shares one context). */
   readonly slowNet: Graphics;
@@ -178,8 +187,13 @@ export async function createBattlefield(
     display.slowNet.visible = false;
     display.opsonizationMarks.visible = false;
     display.degranulationDroplets.visible = false;
+    const isBoss = lastRun!.config.pathogenTypes[pathogen.pathogenTypeId].boss !== undefined;
     display.body.context = shapeFor(pathogen, pathogenContexts);
+    display.body.visible = !isBoss;
+    display.animatedBody.visible = isBoss;
+    display.animatedBody.context.clear();
     display.body.tint = 0xffffff;
+    display.animatedBody.tint = 0xffffff;
     display.hpBar.clear();
     display.hpBar.visible = false;
     display.lastHp = pathogen.maxHp;
@@ -200,8 +214,13 @@ export async function createBattlefield(
       }
       display.seenFrame = frame;
       display.root.position.set(pathogen.x, pathogen.y);
-      const wobble = pathogen.inContact ? 0.6 : 0.25;
-      display.body.rotation = display.baseRotation + Math.sin(visualTime * 0.8 + display.wobblePhase) * wobble;
+      const boss = typeConfigs[pathogen.pathogenTypeId].boss;
+      if (boss) {
+        updateBoss(display, pathogen, boss, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
+      } else {
+        const wobble = pathogen.inContact ? 0.6 : 0.25;
+        display.body.rotation = display.baseRotation + Math.sin(visualTime * 0.8 + display.wobblePhase) * wobble;
+      }
       updateSlowNet(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
       updateOpsonizationMarks(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
       updateDegranulationDroplets(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
@@ -212,8 +231,12 @@ export async function createBattlefield(
         const missing = 1 - Math.max(pathogen.hp, 0) / pathogen.maxHp;
         const damaged = missing > 0;
         display.body.tint = damaged ? lerpColor(0xffffff, palette.pathogenDamaged, missing) : 0xffffff;
-        display.hpBar.visible = damaged;
-        if (damaged) drawPathogenHpBar(display.hpBar, typeConfigs[pathogen.pathogenTypeId].radius, 1 - missing);
+        display.animatedBody.tint = display.body.tint;
+        // A boss has its own HP bar, drawn every frame.
+        if (!boss) {
+          display.hpBar.visible = damaged;
+          if (damaged) drawPathogenHpBar(display.hpBar, typeConfigs[pathogen.pathogenTypeId].radius, 1 - missing);
+        }
       }
     }
     for (const [id, display] of pathogenDisplays) {
@@ -285,6 +308,7 @@ export async function createBattlefield(
       pathogenContexts.influenza.destroy();
       pathogenContexts.candida.destroy();
       pathogenContexts.candidaSpore.destroy();
+      pathogenContexts.schistosoma.destroy();
       projectileContexts.neutral.destroy();
       projectileContexts.antibody.destroy();
       slowNetContext.destroy();
@@ -303,6 +327,8 @@ function createPathogenDisplay(
 ): PathogenDisplay {
   const root = new Container();
   const body = new Graphics();
+  const animatedBody = new Graphics();
+  animatedBody.visible = false;
   const hpBar = new Graphics();
   const slowNet = new Graphics(slowNetContext);
   slowNet.visible = false;
@@ -310,10 +336,11 @@ function createPathogenDisplay(
   opsonizationMarks.visible = false;
   const degranulationDroplets = new Graphics(degranulationContext);
   degranulationDroplets.visible = false;
-  root.addChild(body, slowNet, degranulationDroplets, opsonizationMarks, hpBar);
+  root.addChild(body, animatedBody, slowNet, degranulationDroplets, opsonizationMarks, hpBar);
   return {
     root,
     body,
+    animatedBody,
     hpBar,
     slowNet,
     opsonizationMarks,
@@ -333,6 +360,8 @@ interface PathogenContexts {
   readonly influenza: GraphicsContext;
   readonly candida: GraphicsContext;
   readonly candidaSpore: GraphicsContext;
+  /** Unused while Schistosoma is a boss (bosses are redrawn every frame), kept so every Pathogen Type has a shape. */
+  readonly schistosoma: GraphicsContext;
 }
 
 function createPathogenContexts(): PathogenContexts {
@@ -341,6 +370,7 @@ function createPathogenContexts(): PathogenContexts {
     influenza: shapeContext(pathogenShape('influenza')),
     candida: shapeContext(pathogenShape('candida')),
     candidaSpore: shapeContext(pathogenShape('candidaSpore')),
+    schistosoma: shapeContext(pathogenShape('schistosoma')),
   };
 }
 
@@ -356,12 +386,17 @@ function shapeFor(pathogen: Pathogen, contexts: PathogenContexts): GraphicsConte
       return contexts.candida;
     case 'candidaSpore':
       return contexts.candidaSpore;
+    case 'schistosoma':
+      return contexts.schistosoma;
   }
 }
 
 /** Draws shape data (shared with the legend icons) into a GraphicsContext, step by step in order. */
 function shapeContext(shape: PathogenShape): GraphicsContext {
-  const context = new GraphicsContext();
+  return drawShape(new GraphicsContext(), shape);
+}
+
+function drawShape(context: GraphicsContext, shape: PathogenShape): GraphicsContext {
   for (const primitive of shape) {
     switch (primitive.kind) {
       case 'circle':
@@ -372,6 +407,9 @@ function shapeContext(shape: PathogenShape): GraphicsContext {
         break;
       case 'line':
         context.moveTo(primitive.x1, primitive.y1).lineTo(primitive.x2, primitive.y2);
+        break;
+      case 'polygon':
+        context.poly([...primitive.points]);
         break;
     }
     if (primitive.kind !== 'line' && primitive.fill) context.fill(primitive.fill);
@@ -621,6 +659,61 @@ function drawPathogenHpBar(graphics: Graphics, pathogenRadius: number, fraction:
     .fill({ color: palette.hpTrack, alpha: 0.8 })
     .rect(x, y, width * Math.max(fraction, 0), height)
     .fill({ color: lerpColor(palette.hpCritical, palette.hpHealthy, fraction), alpha: 0.95 });
+}
+
+/** Drawn extent of the boss shape from its centre along its length (x) and across it (y). */
+const schistosomaExtent = (() => {
+  const { minX, minY, maxX, maxY } = shapeBounds(pathogenShape('schistosoma'));
+  return { along: Math.max(-minX, maxX), across: Math.max(-minY, maxY) };
+})();
+
+/**
+ * A boss (Schistosoma): its head turns toward the Lymph Node, its body
+ * undulates slowly and, while it regenerates, its surface pulses faintly.
+ * Over it a thin red HP bar with a paler stretch spreading from its end and
+ * a pulsing "+" while it regenerates, or a small antibody Y while it is
+ * Opsonized (the regeneration stopped): the state reads by shape, not colour.
+ */
+function updateBoss(display: PathogenDisplay, pathogen: Pathogen, boss: BossConfig, radius: number, time: number): void {
+  const rotation = Math.atan2(-pathogen.y, -pathogen.x) + Math.sin(time * 0.5 + display.wobblePhase) * 0.08;
+  display.animatedBody.rotation = rotation;
+  const bar = bossHpBar(pathogen, boss, time + display.wobblePhase);
+  const pulse = bar.mark === 'regenerating' ? 0.5 + 0.5 * Math.sin(time * SCHISTOSOMA_PULSE_SPEED) : 0;
+  display.animatedBody.context.clear();
+  drawShape(display.animatedBody.context, schistosomaShape(time * SCHISTOSOMA_UNDULATION_SPEED + display.wobblePhase, pulse));
+
+  // Above the turned outline, so the bar never overlaps the body.
+  const top = Math.abs(Math.sin(rotation)) * schistosomaExtent.along + Math.abs(Math.cos(rotation)) * schistosomaExtent.across;
+  const width = radius * 2;
+  const height = 2.4;
+  const x = -width / 2;
+  const y = -top - BOSS_HP_BAR_GAP;
+  const graphics = display.hpBar;
+  graphics.visible = true;
+  graphics
+    .clear()
+    .rect(x - 0.6, y - 0.6, width + 1.2, height + 1.2)
+    .fill({ color: palette.hpTrack, alpha: 0.85 })
+    .rect(x, y, width * bar.fraction, height)
+    .fill({ color: palette.bossHp, alpha: 0.95 });
+  if (bar.regeneration) {
+    const spread = (bar.regeneration.to - bar.regeneration.from) * width;
+    graphics.rect(x + width * bar.regeneration.from, y, spread, height).fill({ color: palette.bossHpRegeneration, alpha: 0.85 });
+  }
+  const markX = x + width + 5;
+  const markY = y + height / 2;
+  if (bar.mark === 'regenerating') {
+    const arm = 2 + 0.5 * Math.sin(time * SCHISTOSOMA_PULSE_SPEED);
+    graphics
+      .moveTo(markX - arm, markY)
+      .lineTo(markX + arm, markY)
+      .moveTo(markX, markY - arm)
+      .lineTo(markX, markY + arm)
+      .stroke({ color: palette.bossHpRegeneration, alpha: 0.95, width: 1.2, cap: 'round' });
+  } else if (bar.mark === 'opsonized') {
+    // Arms up, stem down: an upright Y, as on the Opsonized rim.
+    drawY(graphics.context, markX, markY + 0.6, 0, -1, 4.2, 1.1);
+  }
 }
 
 /** Translucent, slowly breathing organic blob with a few nucleus-like inclusions. */

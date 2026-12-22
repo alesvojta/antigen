@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { adaptationIds, combatImmuneCellTypeIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig } from '../data/config';
 import { advanceRun, createRun, differentiatedTypesOf } from './run';
 import {
+  bossKillSeconds,
   greedyStrategy as greedy,
   defaultDifferentiationChoices,
   greedyStrategyWith,
@@ -21,6 +22,12 @@ const resistanceColumns = (resistance: Readonly<Record<ResistedDamageType, numbe
 const noPurchases: Strategy = { decisionIntervalSeconds: 1, decide: () => {} };
 
 const TEN_MINUTES = 600;
+/** Long enough for the Runs after Run 10 in the META_TABLE (Wave 24 is at 10 minutes). */
+const THIRTY_MINUTES = 1800;
+
+/** Waves of the defeated bosses and their kill times, e.g. "10 (8.3 s)". */
+const bossColumn = (defeats: readonly Parameters<typeof bossKillSeconds>[0][]) =>
+  defeats.map((defeat) => `${defeat.wave} (${bossKillSeconds(defeat).toFixed(1)} s)`).join(', ');
 
 describe('headless Run (smoke)', () => {
   it('the first Pathogen is destroyed within 3 s, without purchases', () => {
@@ -246,10 +253,13 @@ describe('meta progression (balancing)', () => {
   const comparisonSeeds = [10, 11, 12, 13, 14, 15];
 
   if (process.env['META_TABLE']) {
+    // Runs 11–15 too (DESIGN.md "Rozhodnutí M2d-1"): the Wave 20 boss and longer Runs. Runs 1–10 equal `runs`.
+    const longRuns = simulateMetaProgression(config, { runCount: 15, firstSeed: 1, strategy: greedy, maxSeconds: THIRTY_MINUTES });
     console.table(
-      runs.map((r, i) => ({
+      longRuns.map((r, i) => ({
         run: i + 1,
         wave: r.waveReached,
+        'bosses defeated': bossColumn(r.bossDefeats),
         memoryPayout: r.memoryPayout,
         bought: r.adaptationsBought.join(', '),
         memoryLeft: r.progress.memory,
@@ -280,37 +290,52 @@ describe('meta progression (balancing)', () => {
       }),
     );
     console.table(variants);
-    // DESIGN.md "Rozhodnutí M2c-3": Run 10 with a Dendritic Cell (and, for reference, a B Cell) in the 4th Slot.
+    // DESIGN.md "Rozhodnutí M2c-3" and "M2d-1": Run 10 with a Dendritic Cell (and, for reference, a B Cell) in the 4th Slot.
     console.table(
       fourthSlotComparison().map((row) => ({
         '4th Slot': row.label,
         'run 10 waves (seeds 10–15)': row.waves.join(', '),
         'average wave': Math.round(row.average * 100) / 100,
+        'wave 10 boss defeated': `${row.bossDefeatedSeeds} / ${comparisonSeeds.length}`,
+        'average kill seconds': row.averageKillSeconds === null ? '–' : Math.round(row.averageKillSeconds * 10) / 10,
       })),
     );
   }
 
   /**
-   * Run 10 again (same Adaptations, seeds 10–15) with the default 4th Slot
-   * (Macrophage), and with one more Immune Cell Type unlocked, so the greedy
+   * Run 10 again (same Adaptations but without B Cell, seeds 10–15) with the
+   * default 4th Slot (Macrophage), and with one more Immune Cell Type unlocked, so the greedy
    * strategy puts it in the 4th Slot (W, presenting to the Macrophage on N and
    * the Neutrophil on S): a Dendritic Cell kept undifferentiated or
-   * differentiated into either Differentiated Type, and a B Cell.
+   * differentiated into either Differentiated Type, and a B Cell as either
+   * Differentiated Type. Each also tells in how many seeds the Wave 10 boss
+   * was defeated and its average kill time there (null if never).
    */
   function fourthSlotComparison() {
-    const adaptations = runs[9]!.adaptationsAtStart;
+    // Without B Cell, so the 4th Slot of the default holds a Macrophage. Since the boss pays Memory,
+    // the greedy meta progression buys B Cell after Run 9 (it used to be after Run 10).
+    const adaptations = { ...runs[9]!.adaptationsAtStart, bCell: 0 };
     const variant = (label: string, unlock: 'dendriticCell' | 'bCell' | null, choices: Partial<DifferentiationChoices> = {}) => {
-      const waves = comparisonSeeds.map(
-        (seed) =>
-          simulateRun(
-            config,
-            seed,
-            greedyStrategyWith({ ...defaultDifferentiationChoices, ...choices }),
-            TEN_MINUTES,
-            unlock ? { ...adaptations, [unlock]: 1 } : adaptations,
-          ).waveReached,
+      const summaries = comparisonSeeds.map((seed) =>
+        simulateRun(
+          config,
+          seed,
+          greedyStrategyWith({ ...defaultDifferentiationChoices, ...choices }),
+          TEN_MINUTES,
+          unlock ? { ...adaptations, [unlock]: 1 } : adaptations,
+        ),
       );
-      return { label, waves, average: waves.reduce((sum, wave) => sum + wave, 0) / waves.length };
+      const waves = summaries.map((summary) => summary.waveReached);
+      const killSeconds = summaries.flatMap((summary) =>
+        summary.bossDefeats.filter((defeat) => defeat.wave === 10).map(bossKillSeconds),
+      );
+      return {
+        label,
+        waves,
+        average: waves.reduce((sum, wave) => sum + wave, 0) / waves.length,
+        bossDefeatedSeeds: killSeconds.length,
+        averageKillSeconds: killSeconds.length === 0 ? null : killSeconds.reduce((sum, seconds) => sum + seconds, 0) / killSeconds.length,
+      };
     };
     return [
       variant('default (Macrophage)', null),
@@ -318,11 +343,28 @@ describe('meta progression (balancing)', () => {
       variant('Conventional Dendritic Cell', 'dendriticCell', { dendriticCell: 'conventionalDendriticCell' }),
       variant('Plasmacytoid Dendritic Cell', 'dendriticCell', { dendriticCell: 'plasmacytoidDendriticCell' }),
       variant('B Cell (Plasma Cell)', 'bCell'),
+      variant('B Cell (Memory B Cell)', 'bCell', { bCell: 'memoryBCell' }),
     ];
   }
 
+  /** Run 10 (same Adaptations as `runs[9]`, default strategy) over the comparison seeds. */
+  function run10BossDefeats() {
+    return comparisonSeeds.map((seed) =>
+      simulateRun(config, seed, greedy, TEN_MINUTES, runs[9]!.adaptationsAtStart).bossDefeats.filter((defeat) => defeat.wave === 10),
+    );
+  }
+
+  it('Run 10 defeats the Wave 10 boss in at least 4 of the 6 comparison seeds', () => {
+    expect(run10BossDefeats().filter((defeats) => defeats.length > 0).length).toBeGreaterThanOrEqual(4);
+  });
+
+  it('Run 10 takes on average at least 6 s to kill the Wave 10 boss, so the boss is felt', () => {
+    const killSeconds = run10BossDefeats().flat().map(bossKillSeconds);
+    expect(killSeconds.length).toBeGreaterThan(0);
+    expect(killSeconds.reduce((sum, seconds) => sum + seconds, 0) / killSeconds.length).toBeGreaterThanOrEqual(6);
+  });
+
   it('Run 10 with a Dendritic Cell in the 4th Slot gets on average at most 1 Wave less than the default, and its two Differentiated Types within 1.5 Waves', () => {
-    expect(runs[9]!.adaptationsAtStart.bCell).toBe(0); // so the 4th Slot of the default Run 10 holds a Macrophage
     const averages = Object.fromEntries(fourthSlotComparison().map((row) => [row.label, row.average]));
     for (const label of ['Dendritic Cell', 'Conventional Dendritic Cell', 'Plasmacytoid Dendritic Cell']) {
       expect(averages[label]).toBeGreaterThanOrEqual(averages['default (Macrophage)']! - 1 - 1e-9);
@@ -339,7 +381,8 @@ describe('meta progression (balancing)', () => {
   it('starts each Run with the Adaptations bought so far and pays out by the Wave reached', () => {
     expect(runs[0]!.waveReached).toBe(simulateRun(config, 1, greedy, TEN_MINUTES).waveReached);
     for (const run of runs) {
-      expect(run.memoryPayout).toBe(memoryPayout(config, run.waveReached, run.adaptationsAtStart));
+      const bossWaves = run.bossDefeats.map((defeat) => defeat.wave);
+      expect(run.memoryPayout).toBe(memoryPayout(config, run.waveReached, run.adaptationsAtStart, bossWaves));
     }
   });
 

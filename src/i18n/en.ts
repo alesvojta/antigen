@@ -60,6 +60,7 @@ export const en = {
     windowTitle: 'Pathogens',
     new: 'New',
     newLabel: '{name} (new in this Run)',
+    boss: 'Boss',
   },
   /** Pathogen Types (GLOSSARY): names and short descriptions, shared with the future Immunopedia. */
   pathogenTypes: {
@@ -82,6 +83,10 @@ export const en = {
       name: 'Candida Spore',
       description: 'Small and fast, little health.',
     },
+    schistosoma: {
+      name: 'Schistosoma',
+      description: 'Boss: huge and slow, regenerates. Opsonization stops the regeneration; it cannot be engulfed.',
+    },
   },
   notices: {
     mutationTitle: 'Pathogens mutated',
@@ -94,6 +99,18 @@ export const en = {
       targeted: 'Targeted',
     },
     mutationSlowed: 'Antigen Presentation slowed the Mutation by {percent}.',
+    bossWaveTitle: 'Boss Wave: {name}',
+    /** The boss's traits, joined into one line under the Boss Wave title. */
+    bossTraits: {
+      regenerates: 'Regenerates',
+      opsonizationStopsRegeneration: 'Opsonization stops the regeneration',
+      engulfImmune: 'Cannot be engulfed',
+    },
+    bossDefeatedTitle: 'Boss {name} defeated',
+    bossDefeatedMemory: {
+      one: '+{memory} Memory after Run End',
+      other: '+{memory} Memory after Run End',
+    },
   },
   controls: {
     pause: 'Pause',
@@ -362,6 +379,7 @@ export const en = {
       other: '{count} Pathogens destroyed',
     },
     duration: 'Duration',
+    bossesDefeated: 'Bosses defeated',
     toMemoryTree: 'Memory Tree',
   },
   memoryTree: {
@@ -370,6 +388,7 @@ export const en = {
     memory: 'Memory',
     bestWave: 'Best Wave',
     runsCompleted: 'Runs played',
+    bossesDefeated: 'Bosses defeated',
     newRun: 'New Run',
     branches: {
       innate: 'Innate',

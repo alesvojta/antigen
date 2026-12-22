@@ -133,11 +133,11 @@ describe('GameController', () => {
 
       const payout = memoryPayout(config, 2, noAdaptations);
       expect(controller.runEndRecord).toEqual({
-        progress: { memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1 },
+        progress: { memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1, bossesDefeated: 0 },
         memoryPayout: payout,
         isNewBestWave: true,
       });
-      expect(controller.progress).toEqual({ memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1 });
+      expect(controller.progress).toEqual({ memory: 5 + payout, adaptations: noAdaptations, bestWave: 2, runsCompleted: 1, bossesDefeated: 0 });
       expect(saved).toEqual([controller.progress]);
     });
 

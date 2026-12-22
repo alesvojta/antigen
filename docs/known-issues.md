@@ -31,3 +31,7 @@ Drobné dluhy, které zatím nejsou naplánované. Řeší se průběžně nebo 
 - Save neořezává `maxLevel`.
 - Poškozený save se hlásí jen přes `console.warn`.
 - `FloatingWindow` a pozastavení hlášky nemají testy (repo nemá DOM testy).
+
+## Boss
+
+- Vykreslená Schistosoma je delší než její kolizní poloměr (26), takže při kontaktu hlava trochu zajede do Lymph Node.

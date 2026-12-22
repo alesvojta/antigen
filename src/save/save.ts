@@ -89,11 +89,15 @@ export interface SaveFormat {
   readonly migrations: Readonly<Record<number, Migration>>;
 }
 
-/** Version 2 added the Run counter: saves from before it have completed no Runs. */
+/**
+ * Version 2 added the Run counter: saves from before it have completed no Runs.
+ * Version 3 added the boss counter: saves from before it have defeated no bosses.
+ */
 export const currentSaveFormat: SaveFormat = {
-  version: 2,
+  version: 3,
   migrations: {
     1: (save) => ({ ...save, version: 2, runsCompleted: 0 }),
+    2: (save) => ({ ...save, version: 3, bossesDefeated: 0 }),
   },
 };
 
@@ -164,6 +168,7 @@ export class SaveStore {
       adaptations: progress.adaptations,
       bestWave: progress.bestWave,
       runsCompleted: progress.runsCompleted,
+      bossesDefeated: progress.bossesDefeated,
       language,
       collapsedPanelSections,
       floatingWindows,
@@ -212,10 +217,11 @@ function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated:
  * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, runsCompleted, adaptations, language, collapsedPanelSections, floatingWindows } = save;
+  const { memory, bestWave, runsCompleted, bossesDefeated, adaptations, language, collapsedPanelSections, floatingWindows } = save;
   if (typeof memory !== 'number' || !Number.isFinite(memory) || memory < 0) return null;
   if (!isWholeNumber(bestWave)) return null;
   if (!isWholeNumber(runsCompleted)) return null;
+  if (!isWholeNumber(bossesDefeated)) return null;
   if (!isRecord(adaptations)) return null;
   if (language !== null && language !== undefined && language !== 'en' && language !== 'cs') return null;
 
@@ -227,7 +233,7 @@ function validate(save: Record<string, unknown>): SaveData | null {
     levels[id] = level;
   }
   return {
-    progress: { memory, bestWave, runsCompleted, adaptations: levels as AdaptationLevels },
+    progress: { memory, bestWave, runsCompleted, bossesDefeated, adaptations: levels as AdaptationLevels },
     language: language ?? null,
     collapsedPanelSections: readCollapsedPanelSections(collapsedPanelSections),
     floatingWindows: readFloatingWindows(floatingWindows),

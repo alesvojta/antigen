@@ -45,6 +45,21 @@ describe('pathogenLegend', () => {
     expect(isNew(9, 0)).toEqual([]);
   });
 
+  it('puts the boss of a Boss Wave first, marked as boss, highlighted as new only the first time in the Run', () => {
+    const rows = (wave: number) => pathogenLegend(runAt(wave, 1));
+    expect(rows(10)[0]).toMatchObject({ pathogenTypeId: 'schistosoma', isBoss: true, isNew: true });
+    expect(rows(10).slice(1).every((row) => !row.isBoss)).toBe(true);
+    expect(rows(20)[0]).toMatchObject({ pathogenTypeId: 'schistosoma', isBoss: true, isNew: false });
+  });
+
+  it('keeps a boss still alive after its Boss Wave in the legend', () => {
+    const run = runAt(11, 1);
+    const boss = { ...createRun(config, 1).pathogens[0], id: 999, pathogenTypeId: 'schistosoma', hp: 100, maxHp: 600 };
+    Object.assign(run, { pathogens: [boss] });
+    expect(pathogenLegend(run)[0]).toMatchObject({ pathogenTypeId: 'schistosoma', isBoss: true });
+    expect(pathogenLegend(runAt(11, 1)).some((row) => row.isBoss)).toBe(false);
+  });
+
   it('is translated', () => {
     setLanguage('cs');
     expect(pathogenLegend(runAt(8)).map(({ name, description }) => [name, description])).toEqual([

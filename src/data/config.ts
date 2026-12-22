@@ -12,10 +12,13 @@
 
 import type { DamageType } from '../sim/damage';
 
-/** Pathogen Types (GLOSSARY: Pathogen Type). Candida Spores only come from destroyed Candida. */
-export type PathogenTypeId = 'streptococcus' | 'influenza' | 'candida' | 'candidaSpore';
+/**
+ * Pathogen Types (GLOSSARY: Pathogen Type). Candida Spores only come from
+ * destroyed Candida; Schistosoma is the boss of the Boss Waves.
+ */
+export type PathogenTypeId = 'streptococcus' | 'influenza' | 'candida' | 'candidaSpore' | 'schistosoma';
 
-export const pathogenTypeIds: readonly PathogenTypeId[] = ['streptococcus', 'influenza', 'candida', 'candidaSpore'];
+export const pathogenTypeIds: readonly PathogenTypeId[] = ['streptococcus', 'influenza', 'candida', 'candidaSpore', 'schistosoma'];
 
 /** Immune Cell Types that fight: each attacks with its own Damage Type. */
 export type CombatImmuneCellTypeId = 'macrophage' | 'neutrophil' | 'bCell';
@@ -355,6 +358,28 @@ export interface PathogenTypeConfig {
   readonly spawnGroup?: SpawnGroupConfig;
   /** On destruction (by any means), the Pathogen splits into Pathogens of another Pathogen Type. */
   readonly split?: SplitConfig;
+  /** Marks a boss (DESIGN.md "Rozhodnutí M2d-1"): spawned only at the start of a Boss Wave, see `bossWave`. */
+  readonly boss?: BossConfig;
+}
+
+/** What sets a boss Pathogen Type apart from the others. */
+export interface BossConfig {
+  /** Fraction of its max HP it regenerates per second, except while Opsonized (0.02 = 2 %). */
+  readonly regenerationFractionPerSecond: number;
+  /** Slow and NET act on it at this fraction of their strength (0.5 = half as strong). */
+  readonly slowFactor: number;
+  /** True: Engulf never works on it; the attack is a normal hit instead. */
+  readonly engulfImmune: boolean;
+}
+
+/** GLOSSARY: Boss Wave. Every `interval`-th Wave starts with one boss on the battlefield edge. */
+export interface BossWaveConfig {
+  /** Waves interval, 2 × interval, … are Boss Waves. */
+  readonly interval: number;
+  /** The boss Pathogen Type (it must have `boss`). */
+  readonly pathogenTypeId: PathogenTypeId;
+  /** The usual spawn rate in a Boss Wave is multiplied by this (0.6 = 60 %). */
+  readonly spawnRateFactor: number;
 }
 
 export interface SpawnGroupConfig {
@@ -438,9 +463,14 @@ export interface MutationConfig {
 }
 
 export interface MemoryPayoutConfig {
-  /** payout = ⌊base × waveReached^exponent × Immunological Memory multiplier⌋ */
+  /**
+   * payout = ⌊(base × waveReached^exponent + Σ bossShare × base × bossWave^exponent)
+   * × Immunological Memory multiplier⌋, the sum over the bosses defeated (by the Wave they spawned in).
+   */
   readonly base: number;
   readonly exponent: number;
+  /** Share of a Boss Wave's payout each defeated boss adds (0.3 = 30 %). */
+  readonly bossShare: number;
 }
 
 export interface GameConfig {
@@ -462,6 +492,7 @@ export interface GameConfig {
   readonly apoptosis: ApoptosisConfig;
   readonly pathogenTypes: Readonly<Record<PathogenTypeId, PathogenTypeConfig>>;
   readonly waves: WaveConfig;
+  readonly bossWave: BossWaveConfig;
   /** Each Run Upgrade raises the Lymph Node stat of the same name. */
   readonly runUpgrades: Readonly<Record<RunUpgradeId, RunUpgradeConfig>>;
   /** Resistance changes at Wave starts; on only with two non-Neutral Immune Cell Types unlocked. */
@@ -653,6 +684,17 @@ export const config: GameConfig = {
       atpReward: 1,
       spawnWeight: 1,
     },
+    // M2d-1 (DESIGN.md "Rozhodnutí M2d-1"): the boss, a big slow larva that regenerates.
+    // Only spawned at the start of a Boss Wave (its spawn weight is unused).
+    schistosoma: {
+      radius: 26,
+      hp: 80,
+      speed: 14,
+      contactDamagePerSecond: 10,
+      atpReward: 40,
+      spawnWeight: 1,
+      boss: { regenerationFractionPerSecond: 0.02, slowFactor: 0.5, engulfImmune: true },
+    },
   },
   waves: {
     durationSeconds: 25,
@@ -663,6 +705,11 @@ export const config: GameConfig = {
     spawnIntervalSeconds: 2.5,
     spawnRateGrowth: 1.15,
     hpGrowth: 1.25,
+  },
+  bossWave: {
+    interval: 10,
+    pathogenTypeId: 'schistosoma',
+    spawnRateFactor: 0.6,
   },
   runUpgrades: {
     damage: { baseCost: 5, costGrowth: 1.15, effectPerLevel: 3, maxLevel: Infinity },
@@ -681,6 +728,7 @@ export const config: GameConfig = {
   memoryPayout: {
     base: 1.5,
     exponent: 1.5,
+    bossShare: 0.3,
   },
   adaptations: {
     macrophage: { branch: 'innate', baseCost: 12, costGrowth: 1, effectPerLevel: 1, maxLevel: 1 },

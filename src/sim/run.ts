@@ -84,6 +84,8 @@ export interface Pathogen {
    * Spores take their Candida's, wherever it is destroyed.
    */
   readonly wave: number;
+  /** Run time it appeared (`elapsedSeconds`). */
+  readonly spawnedAtSeconds: number;
   /** True once the Pathogen has reached the Lymph Node; it stays and deals contact damage. */
   readonly inContact: boolean;
   /** Slowing in effect (e.g. from a Neutrophil's burst), or null. */
@@ -249,6 +251,25 @@ export interface RunEndSummary {
   readonly durationSeconds: number;
   /** Resistance when the Run ended. */
   readonly resistance: ResistanceValues;
+  /** The bosses defeated in the Run, in order; their Waves add to the Memory Payout. */
+  readonly bossDefeats: readonly BossDefeat[];
+}
+
+/** The start of a Boss Wave (GLOSSARY: Boss Wave), for the UI to show. */
+export interface BossWaveStart {
+  readonly wave: number;
+  /** The boss Pathogen Type that spawned. */
+  readonly pathogenTypeId: PathogenTypeId;
+}
+
+/** A defeated boss. */
+export interface BossDefeat {
+  /** The Boss Wave it spawned in (its HP scaling and its Memory Payout share). */
+  readonly wave: number;
+  readonly pathogenTypeId: PathogenTypeId;
+  /** Run times (`elapsedSeconds`) it spawned and was destroyed. */
+  readonly spawnedAtSeconds: number;
+  readonly defeatedAtSeconds: number;
 }
 
 /** What an Immune Cell currently is: its Immune Cell Type, or its Differentiated Type once differentiated. */
@@ -333,6 +354,10 @@ export interface Run {
   readonly resistance: ResistanceValues;
   /** The latest Mutation, or null before the first one (and always without Mutation). */
   readonly lastMutation: Mutation | null;
+  /** The latest Boss Wave start, or null before the first Boss Wave. */
+  readonly lastBossWave: BossWaveStart | null;
+  /** Bosses defeated so far, in order; the last one is the latest (for the UI notice). */
+  readonly bossDefeats: readonly BossDefeat[];
   /** Damage dealt so far in this Run, including by Immune Cells since removed by Apoptosis. */
   readonly damageThisRun: DamageRecord;
   /** Damage dealt in the previous (completed) Wave, which the latest Mutation used; null in Wave 1. */
@@ -363,6 +388,7 @@ interface NetState extends Mutable<Net> {
 
 interface RunState extends Mutable<Run> {
   lymphNode: Mutable<LymphNode>;
+  bossDefeats: BossDefeat[];
   pathogens: PathogenState[];
   projectiles: Mutable<Projectile>[];
   nets: NetState[];
@@ -441,6 +467,8 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     mutationEnabled: modifiers.mutationEnabled,
     resistance: { phagocytosis: 0, chemical: 0, targeted: 0 },
     lastMutation: null,
+    lastBossWave: null,
+    bossDefeats: [],
     damageThisRun: noDamage(),
     damageLastWave: null,
     damageThisWave: noDamage(),
@@ -801,6 +829,7 @@ function endRun(state: RunState, reason: RunEndReason): void {
     pathogensDestroyed: state.pathogensDestroyed,
     durationSeconds: state.elapsedSeconds,
     resistance: { ...state.resistance },
+    bossDefeats: [...state.bossDefeats],
   };
 }
 
@@ -814,6 +843,7 @@ function step(state: RunState, dt: number): void {
     state.damageLastWave = lastWave;
     state.damageThisWave = noDamage();
     if (state.mutationEnabled) mutate(state, lastWave);
+    if (isBossWave(state.config, wave)) spawnBoss(state);
   }
   dealContactDamage(state, dt);
   if (state.lymphNode.hp <= 0) {
@@ -824,6 +854,7 @@ function step(state: RunState, dt: number): void {
   movePathogens(state, dt);
   degranulate(state, dt);
   expireStatuses(state, dt);
+  regenerateBosses(state, dt);
   trapInNets(state, dt);
   lymphNodeAttack(state, dt);
   immuneCellsAttack(state, dt);
@@ -921,7 +952,8 @@ function lymphNodeAttack(state: RunState, dt: number): void {
  * A target at or below the Engulf threshold (a higher one against an
  * Opsonized Pathogen for the M1 Macrophage) that the hit would not destroy is
  * Engulfed instead (destroyed outright) and Digestion starts; a hit that
- * destroys the Pathogen anyway is a normal kill, without Digestion.
+ * destroys the Pathogen anyway is a normal kill, without Digestion. A boss
+ * that is `engulfImmune` always takes a normal hit.
  */
 function immuneCellsAttack(state: RunState, dt: number): void {
   for (const slot of state.slots) {
@@ -966,7 +998,8 @@ function immuneCellsAttack(state: RunState, dt: number): void {
     const splash = typeConfig.splashRadius === undefined ? [] : pathogensWithin(state, target, typeConfig.splashRadius);
     const hitDestroys = damageTaken(state, target, damage, damageType) >= target.hp;
     const engulfThreshold = (target.opsonization ? typeConfig.opsonizedEngulfThreshold : undefined) ?? typeConfig.engulfThreshold ?? 0;
-    const engulf = !hitDestroys && target.hp <= target.maxHp * engulfThreshold;
+    const engulfImmune = state.config.pathogenTypes[target.pathogenTypeId].boss?.engulfImmune ?? false;
+    const engulf = !hitDestroys && !engulfImmune && target.hp <= target.maxHp * engulfThreshold;
     if (engulf) {
       recordDamage(state, source, target.hp);
       destroyPathogen(state, target);
@@ -1165,9 +1198,10 @@ function damageTaken(state: RunState, pathogen: Pathogen, amount: number, damage
 }
 
 /**
- * Removes a Pathogen (at the end of the step), pays its ATP reward and, for a
- * Pathogen Type that splits (Candida), adds the Pathogens it splits into.
- * Every way of destroying a Pathogen (hits, Engulf) goes through here.
+ * Removes a Pathogen (at the end of the step), pays its ATP reward, records a
+ * defeated boss and, for a Pathogen Type that splits (Candida), adds the
+ * Pathogens it splits into. Every way of destroying a Pathogen (hits, Engulf)
+ * goes through here.
  */
 function destroyPathogen(state: RunState, pathogen: PathogenState): void {
   pathogen.hp = 0;
@@ -1176,6 +1210,14 @@ function destroyPathogen(state: RunState, pathogen: PathogenState): void {
   state.pathogensDestroyed++;
   state.damageThisRun.pathogensDestroyed++;
   state.damageThisWave.pathogensDestroyed++;
+  if (typeConfig.boss) {
+    state.bossDefeats.push({
+      wave: pathogen.wave,
+      pathogenTypeId: pathogen.pathogenTypeId,
+      spawnedAtSeconds: pathogen.spawnedAtSeconds,
+      defeatedAtSeconds: state.elapsedSeconds,
+    });
+  }
   const split = typeConfig.split;
   if (!split) return;
   const startAngle = state.rng.next() * 2 * Math.PI;
@@ -1199,6 +1241,7 @@ function addPathogen(state: RunState, pathogenTypeId: PathogenTypeId, x: number,
     hp,
     maxHp: hp,
     wave,
+    spawnedAtSeconds: state.elapsedSeconds,
     inContact: false,
     slow: null,
     opsonization: null,
@@ -1206,10 +1249,10 @@ function addPathogen(state: RunState, pathogenTypeId: PathogenTypeId, x: number,
   });
 }
 
-/** Current movement speed of a Pathogen, after slowing. */
+/** Current movement speed of a Pathogen, after slowing (Slow and NET), weakened by a boss's `slowFactor`. */
 function pathogenSpeed(state: RunState, pathogen: Pathogen): number {
-  const speed = state.config.pathogenTypes[pathogen.pathogenTypeId].speed;
-  return pathogen.slow ? speed * (1 - pathogen.slow.strength) : speed;
+  const { speed, boss } = state.config.pathogenTypes[pathogen.pathogenTypeId];
+  return pathogen.slow ? speed * (1 - pathogen.slow.strength * (boss?.slowFactor ?? 1)) : speed;
 }
 
 /** The Pathogen statuses a hit applies as configured, by field. */
@@ -1283,6 +1326,18 @@ function dealContactDamage(state: RunState, dt: number): void {
     if (!pathogen.inContact) continue;
     const damage = pathogenTypes[pathogen.pathogenTypeId].contactDamagePerSecond * dt;
     state.lymphNode.hp = Math.max(0, state.lymphNode.hp - damage);
+  }
+}
+
+/**
+ * A boss heals its `regenerationFractionPerSecond` of max HP per second, up
+ * to max HP, except while Opsonized (DESIGN.md "Rozhodnutí M2d-1").
+ */
+function regenerateBosses(state: RunState, dt: number): void {
+  for (const pathogen of state.pathogens) {
+    const boss = state.config.pathogenTypes[pathogen.pathogenTypeId].boss;
+    if (!boss || pathogen.opsonization || pathogen.hp <= 0) continue;
+    pathogen.hp = Math.min(pathogen.maxHp, pathogen.hp + boss.regenerationFractionPerSecond * pathogen.maxHp * dt);
   }
 }
 
@@ -1382,10 +1437,12 @@ function movePathogens(state: RunState, dt: number): void {
  * (the interval shrinks each Wave). Each spawn is chosen once the first unit
  * is there and waits until it has its Pathogen Type's spawn weight in budget,
  * so heavier spawns come less often and the pressure per Wave stays comparable.
+ * A Boss Wave's schedule runs at `bossWave.spawnRateFactor` of the usual rate.
  */
 function spawnPathogens(state: RunState, dt: number): void {
   const { waves, pathogenTypes } = state.config;
-  const spawnIntervalSeconds = waves.spawnIntervalSeconds / waves.spawnRateGrowth ** (state.wave - 1);
+  const bossWaveFactor = isBossWave(state.config, state.wave) ? state.config.bossWave.spawnRateFactor : 1;
+  const spawnIntervalSeconds = waves.spawnIntervalSeconds / (waves.spawnRateGrowth ** (state.wave - 1) * bossWaveFactor);
   state.secondsSinceSpawn += dt;
   if (state.secondsSinceSpawn < spawnIntervalSeconds - TIME_EPSILON) return;
   if (state.pendingSpawn?.wave !== state.wave) {
@@ -1399,6 +1456,20 @@ function spawnPathogens(state: RunState, dt: number): void {
   spawnGroup(state, pathogenTypeId);
 }
 
+/** GLOSSARY: Boss Wave. Every `bossWave.interval`-th Wave. */
+export function isBossWave(config: GameConfig, wave: number): boolean {
+  return wave % config.bossWave.interval === 0;
+}
+
+/** The boss of a Boss Wave, at a seeded point of the battlefield edge. */
+function spawnBoss(state: RunState): void {
+  const angle = state.rng.next() * 2 * Math.PI;
+  const { radius } = state.config.battlefield;
+  const pathogenTypeId = state.config.bossWave.pathogenTypeId;
+  addPathogen(state, pathogenTypeId, Math.cos(angle) * radius, Math.sin(angle) * radius, state.wave);
+  state.lastBossWave = { wave: state.wave, pathogenTypeId };
+}
+
 /** A Wave's main Pathogen Type (GLOSSARY: Wave): the base type before the themed Waves. */
 function mainPathogenTypeId(waves: GameConfig['waves'], wave: number): PathogenTypeId {
   const { basePathogenTypeId, firstThemedWave, themeCycle } = waves;
@@ -1408,14 +1479,15 @@ function mainPathogenTypeId(waves: GameConfig['waves'], wave: number): PathogenT
 
 /**
  * The Pathogen Types that appear in a Wave, for display (the Pathogen
- * legend): its main type first, the type a Pathogen splits into right after
- * it (Candida → Candida Spore), then the base type making up the rest of a
- * themed Wave.
+ * legend): the boss of a Boss Wave first, then its main type, the type a
+ * Pathogen splits into right after it (Candida → Candida Spore), then the
+ * base type making up the rest of a themed Wave.
  */
 export function wavePathogenTypes(config: GameConfig, wave: number): PathogenTypeId[] {
   const { basePathogenTypeId, themeShare } = config.waves;
   const mainTypeId = mainPathogenTypeId(config.waves, wave);
-  const spawned = mainTypeId === basePathogenTypeId || themeShare >= 1 ? [mainTypeId] : [mainTypeId, basePathogenTypeId];
+  const regular = mainTypeId === basePathogenTypeId || themeShare >= 1 ? [mainTypeId] : [mainTypeId, basePathogenTypeId];
+  const spawned = isBossWave(config, wave) ? [config.bossWave.pathogenTypeId, ...regular] : regular;
   const types: PathogenTypeId[] = [];
   for (const typeId of spawned) {
     for (let id: PathogenTypeId | undefined = typeId; id && !types.includes(id); id = config.pathogenTypes[id].split?.pathogenTypeId) {
@@ -1430,11 +1502,8 @@ export function wavePathogenTypes(config: GameConfig, wave: number): PathogenTyp
  * first time in a Run (Wave composition depends only on the Wave number).
  */
 export function newPathogenTypes(config: GameConfig, wave: number): PathogenTypeId[] {
-  const { firstThemedWave, themeCycle } = config.waves;
-  // Waves after the first full theme cycle only repeat earlier ones.
-  const lastDistinctWave = Math.max(firstThemedWave + themeCycle.length - 1, 1);
   const seen = new Set<PathogenTypeId>();
-  for (let earlier = 1; earlier < Math.min(wave, lastDistinctWave + 1); earlier++) {
+  for (let earlier = 1; earlier < wave; earlier++) {
     for (const id of wavePathogenTypes(config, earlier)) seen.add(id);
   }
   return wavePathogenTypes(config, wave).filter((id) => !seen.has(id));

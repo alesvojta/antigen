@@ -1,5 +1,6 @@
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
+import { bossesDefeatedStat } from './bossView';
 import { formatClock } from './format';
 
 export function RunEndOverlay({ controller, onContinue }: { controller: GameController; onContinue: () => void }) {
@@ -7,6 +8,7 @@ export function RunEndOverlay({ controller, onContinue }: { controller: GameCont
   const record = controller.runEndRecord;
   if (!runEnd || !record) return null;
   const language = getLanguage();
+  const bossesDefeated = bossesDefeatedStat(controller.run.config, runEnd);
   return (
     <div class="overlay run-end" role="dialog" aria-modal="true" aria-labelledby="run-end-title">
       <div class="overlay-card">
@@ -22,6 +24,12 @@ export function RunEndOverlay({ controller, onContinue }: { controller: GameCont
           </dd>
           <dt>{t('runEnd.memoryPayout')}</dt>
           <dd class="memory">{t('runEnd.memoryPayoutValue', { memory: formatNumber(record.memoryPayout, language) })}</dd>
+          {bossesDefeated !== null && (
+            <>
+              <dt>{t('runEnd.bossesDefeated')}</dt>
+              <dd>{bossesDefeated}</dd>
+            </>
+          )}
           <dt>{t('runEnd.duration')}</dt>
           <dd>{formatClock(runEnd.durationSeconds)}</dd>
         </dl>

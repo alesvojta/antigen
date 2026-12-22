@@ -3,6 +3,7 @@ import { adaptationIds, config, type AdaptationConfig, type AdaptationId, type G
 import {
   adaptationCost,
   isAdaptationAvailable,
+  bossMemoryBonus,
   memoryPayout,
   newMetaProgress,
   noAdaptations,
@@ -23,7 +24,7 @@ function metaConfig(overrides: {
   ) as GameConfig['adaptations'];
   return {
     ...config,
-    memoryPayout: overrides.memoryPayout ?? { base: 2, exponent: 1.5 },
+    memoryPayout: overrides.memoryPayout ?? { base: 2, exponent: 1.5, bossShare: 0.3 },
     adaptations,
   };
 }
@@ -32,7 +33,7 @@ const levels = (partial: Partial<AdaptationLevels>): AdaptationLevels => ({ ...n
 
 describe('Memory Payout', () => {
   const cfg = metaConfig({
-    memoryPayout: { base: 2, exponent: 1.5 },
+    memoryPayout: { base: 2, exponent: 1.5, bossShare: 0.3 },
     adaptations: { immunologicalMemory: { effectPerLevel: 0.1 } },
   });
 
@@ -47,6 +48,17 @@ describe('Memory Payout', () => {
     expect(memoryPayout(cfg, 4, levels({ immunologicalMemory: 2 }))).toBe(19); // 16 × 1.2 = 19.2
     expect(memoryPayout(cfg, 9, levels({ immunologicalMemory: 5 }))).toBe(81); // 54 × 1.5
   });
+
+  it('adds the boss share of its Boss Wave for each defeated boss, before Immunological Memory and rounding down', () => {
+    expect(memoryPayout(cfg, 9, noAdaptations, [4])).toBe(58); // 54 + 0.3 × 2 × 4^1.5 = 58.8
+    expect(memoryPayout(cfg, 9, noAdaptations, [4, 9])).toBe(75); // 54 + 4.8 + 16.2
+    expect(memoryPayout(cfg, 9, levels({ immunologicalMemory: 5 }), [4])).toBe(88); // 58.8 × 1.5 = 88.2
+  });
+
+  it('tells what one defeated boss adds, for the notice', () => {
+    expect(bossMemoryBonus(cfg, 4, noAdaptations)).toBe(4); // 4.8
+    expect(bossMemoryBonus(cfg, 4, levels({ immunologicalMemory: 5 }))).toBe(7); // 7.2
+  });
 });
 
 describe('purchasing Adaptations', () => {
@@ -56,7 +68,7 @@ describe('purchasing Adaptations', () => {
   const withMemory = (memory: number): MetaProgress => ({ ...newMetaProgress(), memory });
 
   it('starts with no Memory, no Adaptations, no Best Wave and no Runs completed', () => {
-    expect(newMetaProgress()).toEqual({ memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0 });
+    expect(newMetaProgress()).toEqual({ memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0 });
   });
 
   it('costs whole Memory, rounded up, growing per level', () => {
@@ -115,15 +127,15 @@ describe('Adaptations that require another one', () => {
 
 describe('recording a Run End', () => {
   const cfg = metaConfig({
-    memoryPayout: { base: 2, exponent: 1.5 },
+    memoryPayout: { base: 2, exponent: 1.5, bossShare: 0.3 },
     adaptations: { immunologicalMemory: { effectPerLevel: 0.5 } },
   });
-  const runEnd = (waveReached: number) => ({ reason: 'collapse' as const, waveReached, pathogensDestroyed: 0, durationSeconds: 0, resistance: { phagocytosis: 0, chemical: 0, targeted: 0 } });
+  const runEnd = (waveReached: number) => ({ reason: 'collapse' as const, waveReached, pathogensDestroyed: 0, durationSeconds: 0, resistance: { phagocytosis: 0, chemical: 0, targeted: 0 }, bossDefeats: [] });
 
   it('adds the Memory Payout to Memory and sets a new Best Wave', () => {
-    const progress: MetaProgress = { memory: 3, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0 };
+    const progress: MetaProgress = { memory: 3, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0 };
     expect(recordRunEnd(cfg, progress, runEnd(4))).toEqual({
-      progress: { memory: 19, adaptations: noAdaptations, bestWave: 4, runsCompleted: 1 },
+      progress: { memory: 19, adaptations: noAdaptations, bestWave: 4, runsCompleted: 1, bossesDefeated: 0 },
       memoryPayout: 16,
       isNewBestWave: true,
     });
@@ -131,17 +143,29 @@ describe('recording a Run End', () => {
 
   it('keeps the Best Wave when the Run fell short of it, and applies Immunological Memory', () => {
     const adaptations = levels({ immunologicalMemory: 1 });
-    const progress: MetaProgress = { memory: 0, adaptations, bestWave: 9, runsCompleted: 7 };
+    const progress: MetaProgress = { memory: 0, adaptations, bestWave: 9, runsCompleted: 7, bossesDefeated: 3 };
     expect(recordRunEnd(cfg, progress, runEnd(4))).toEqual({
-      progress: { memory: 24, adaptations, bestWave: 9, runsCompleted: 8 },
+      progress: { memory: 24, adaptations, bestWave: 9, runsCompleted: 8, bossesDefeated: 3 },
       memoryPayout: 24, // 16 × 1.5
       isNewBestWave: false,
     });
   });
 
+  it('pays the share of every defeated boss', () => {
+    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0 };
+    const defeat = { wave: 4, pathogenTypeId: 'schistosoma' as const, spawnedAtSeconds: 0, defeatedAtSeconds: 5 };
+    expect(recordRunEnd(cfg, progress, { ...runEnd(9), bossDefeats: [defeat] }).memoryPayout).toBe(58); // 54 + 4.8
+  });
+
   it('does not count equalling the Best Wave as a new one', () => {
-    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 4, runsCompleted: 0 };
+    const progress: MetaProgress = { memory: 0, adaptations: noAdaptations, bestWave: 4, runsCompleted: 0, bossesDefeated: 0 };
     expect(recordRunEnd(cfg, progress, runEnd(4)).isNewBestWave).toBe(false);
+  });
+
+  it('adds the Run\'s defeated bosses to the total', () => {
+    const defeat = (wave: number) => ({ wave, pathogenTypeId: 'schistosoma' as const, spawnedAtSeconds: 0, defeatedAtSeconds: 5 });
+    const progress = { ...newMetaProgress(), bossesDefeated: 3 };
+    expect(recordRunEnd(cfg, progress, { ...runEnd(21), bossDefeats: [defeat(10), defeat(20)] }).progress.bossesDefeated).toBe(5);
   });
 
   it('counts a Retreat as a completed Run just like a Collapse', () => {

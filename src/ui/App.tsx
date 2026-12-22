@@ -14,16 +14,18 @@ import { Battlefield } from './Battlefield';
 import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
-import { Notice, type NoticeContent } from './Notice';
+import { Notice, NOTICE_DURATION_MS, type NoticeContent } from './Notice';
 import { DamageWindow } from './DamageWindow';
 import { PathogenLegendWindow } from './PathogenLegendWindow';
 import { MutationNoticeDetail, ResistanceSection } from './ResistanceIndicators';
-import { mutationNotice } from './resistanceView';
+import { runNotice, type RunNotice } from './bossView';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
 import { useGameUpdates } from './useGame';
 
 const speeds: readonly GameSpeed[] = [1, 2];
+/** The Boss Wave notice carries the boss's traits and the Wave's Mutation, so it stays longer. */
+const BOSS_WAVE_NOTICE_DURATION_MS = 5000;
 const languages: readonly Language[] = ['en', 'cs'];
 
 /** `run`: playing (or the Run End summary); `memoryTree`: between Runs, spending Memory. */
@@ -96,10 +98,8 @@ export function App({
   const unlockedSpeeds = speeds.filter((speed) => speed <= controller.maxSpeed);
   // Memory appears after the first Run End.
   const showMemory = progress.bestWave > 0 || progress.memory > 0;
-  const mutationText = mutationNotice(run.lastMutation);
-  const notice: NoticeContent | null = mutationText
-    ? { id: run.lastMutation, title: mutationText.title, detail: <MutationNoticeDetail text={mutationText} /> }
-    : null;
+  const latestNotice = runNotice(run, progress.adaptations);
+  const notice = latestNotice && noticeContent(latestNotice);
 
   return (
     <div class="layout">
@@ -112,7 +112,9 @@ export function App({
             <DamageWindow run={run} state={floatingWindows.damage} onStateChange={setWindowState('damage')} />
           </>
         )}
-        {screen === 'run' && !run.runEnd && <Notice notice={notice} />}
+        {screen === 'run' && !run.runEnd && (
+          <Notice notice={notice} durationMs={latestNotice?.kind === 'bossWave' ? BOSS_WAVE_NOTICE_DURATION_MS : NOTICE_DURATION_MS} />
+        )}
         {controller.paused && !ended && (
           <div class="paused-badge" aria-live="polite">
             {t('controls.paused')}
@@ -227,4 +229,30 @@ function useKeyboardShortcuts(controller: GameController, enabled: boolean): voi
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [controller, enabled]);
+}
+
+/** The Run's latest notice as `Notice` content; a Boss Wave shows its Mutation under the boss's traits. */
+function noticeContent(notice: RunNotice): NoticeContent {
+  switch (notice.kind) {
+    case 'mutation':
+      return { id: notice.id, title: notice.title, detail: <MutationNoticeDetail text={notice.mutation} /> };
+    case 'bossDefeat':
+      return { id: notice.id, title: notice.title, detail: notice.detail };
+    case 'bossWave':
+      return {
+        id: notice.id,
+        title: notice.title,
+        detail: (
+          <>
+            <div class="boss-traits">{notice.detail}</div>
+            {notice.mutation && (
+              <div class="boss-wave-mutation">
+                <div class="notice-title">{notice.mutation.title}</div>
+                <MutationNoticeDetail text={notice.mutation} />
+              </div>
+            )}
+          </>
+        ),
+      };
+  }
 }

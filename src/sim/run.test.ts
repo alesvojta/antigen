@@ -443,6 +443,7 @@ describe('Run', () => {
       pathogensDestroyed: run.pathogensDestroyed,
       durationSeconds: run.elapsedSeconds,
       resistance: { phagocytosis: 0, chemical: 0, targeted: 0 },
+      bossDefeats: [],
     });
     expect(run.elapsedSeconds).toBeCloseTo(45, 6);
     advanceRun(run, 10);
@@ -1073,7 +1074,7 @@ describe('Pathogen Types and themed Waves', () => {
       [],
       ['candida', 'candidaSpore'],
       [],
-      [],
+      ['schistosoma'], // the first Boss Wave
       [],
       [],
     ]);

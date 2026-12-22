@@ -18,6 +18,7 @@ export {
   immuneCellKindConfig,
   immuneCellTypeOf,
   immuneCellLevelStats,
+  isBossWave,
   isSupportKind,
   mutationShares,
   mutationSlowdown,
@@ -38,6 +39,8 @@ export {
   wavePathogenTypes,
   type AntigenPresentation,
   type ApoptosisResult,
+  type BossDefeat,
+  type BossWaveStart,
   type CombatImmuneCellKindId,
   type DamageRecord,
   type DamageSource,
@@ -68,6 +71,7 @@ export {
 export {
   adaptationCost,
   adaptationEffect,
+  bossMemoryBonus,
   isAdaptationAvailable,
   maxGameSpeed,
   memoryPayout,
@@ -86,6 +90,7 @@ export {
 } from './metaProgress';
 export { resistedDamageTypes, type DamageType, type ResistanceValues, type ResistedDamageType } from './damage';
 export {
+  bossKillSeconds,
   defaultDifferentiationChoices,
   greedyStrategy,
   greedyStrategyWith,

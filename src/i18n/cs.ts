@@ -61,6 +61,7 @@ export const cs: Dictionary = {
     windowTitle: 'Patogeny',
     new: 'Novinka',
     newLabel: '{name} (v tomto runu poprvé)',
+    boss: 'Boss',
   },
   pathogenTypes: {
     streptococcus: {
@@ -84,6 +85,10 @@ export const cs: Dictionary = {
       name: 'Spora Candidy',
       description: 'Malá a rychlá, má málo zdraví.',
     },
+    schistosoma: {
+      name: 'Schistosoma',
+      description: 'Boss: obrovská a pomalá, regeneruje se. Opsonizace regeneraci zastaví, pohltit ji nelze.',
+    },
   },
   notices: {
     mutationTitle: 'Patogeny zmutovaly',
@@ -95,6 +100,20 @@ export const cs: Dictionary = {
       targeted: 'cílené poškození',
     },
     mutationSlowed: 'Prezentace antigenu zpomalila mutaci o {percent}.',
+    bossWaveTitle: 'Vlna s bossem: {name}',
+    bossTraits: {
+      regenerates: 'Regeneruje se',
+      opsonizationStopsRegeneration: 'Opsonizace regeneraci zastaví',
+      engulfImmune: 'Nelze pohltit',
+    },
+    /** Zatím jen Schistosoma (ženský rod). */
+    bossDefeatedTitle: 'Boss {name} byl poražen',
+    bossDefeatedMemory: {
+      one: '+{memory} paměť po konci runu',
+      few: '+{memory} paměti po konci runu',
+      many: '+{memory} paměti po konci runu',
+      other: '+{memory} paměti po konci runu',
+    },
   },
   controls: {
     pause: 'Pauza',
@@ -362,6 +381,7 @@ export const cs: Dictionary = {
       other: 'Zničeno {count} patogenů',
     },
     duration: 'Délka',
+    bossesDefeated: 'Poražení bossové',
     toMemoryTree: 'Strom paměti',
   },
   memoryTree: {
@@ -370,6 +390,7 @@ export const cs: Dictionary = {
     memory: 'Paměť',
     bestWave: 'Rekordní vlna',
     runsCompleted: 'Odehrané runy',
+    bossesDefeated: 'Poražení bossové',
     newRun: 'Nový run',
     branches: {
       innate: 'Vrozená',

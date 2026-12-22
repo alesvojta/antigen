@@ -96,6 +96,10 @@ _Avoid_: Buff, Aura, Support
 Druh nepřítele odvozený od skutečného mikroorganismu (např. Streptococcus, Influenza, Candida). Boss je Pathogen Type s příznakem bosse.
 _Avoid_: Enemy Type, Monster
 
+**Schistosoma** (cz: Schistosoma):
+Boss, který se objevuje v Boss Wave. Je to larva krevní motolice: velká, pomalá, regeneruje se. Opsonization regeneraci zastaví a pohltit ji nelze.
+_Avoid_: Worm, Fluke, Tapeworm, Boss (jako název typu)
+
 **Pathogen** (cz: Patogen):
 Konkrétní instance Pathogen Type na bojišti, která se pohybuje k Lymph Node.
 _Avoid_: Enemy, Mob, Creep, Germ, Virus (jako obecné označení)

@@ -27,6 +27,7 @@ import {
   purchaseImmuneCellLevel,
   purchaseRunUpgrade,
   retreat,
+  type BossDefeat,
   type Run,
   type RunEndSummary,
 } from './run';
@@ -196,6 +197,11 @@ export function spendMemoryGreedily(
   }
 }
 
+/** Seconds from a boss's spawn to its destruction. */
+export function bossKillSeconds(defeat: BossDefeat): number {
+  return defeat.defeatedAtSeconds - defeat.spawnedAtSeconds;
+}
+
 export interface MetaProgressionRun {
   readonly seed: number;
   readonly adaptationsAtStart: AdaptationLevels;
@@ -204,6 +210,8 @@ export interface MetaProgressionRun {
   readonly resistance: RunEndSummary['resistance'];
   /** Whether Mutation ran in this Run. */
   readonly mutationEnabled: boolean;
+  /** The bosses defeated in this Run, in order (see `bossKillSeconds`). */
+  readonly bossDefeats: readonly BossDefeat[];
   readonly memoryPayout: number;
   /** Adaptations bought with the Memory available after this Run End. */
   readonly adaptationsBought: readonly AdaptationId[];
@@ -234,6 +242,7 @@ export function simulateMetaProgression(
       waveReached: runEnd.waveReached,
       resistance: runEnd.resistance,
       mutationEnabled: runModifiers(config, adaptationsAtStart).mutationEnabled,
+      bossDefeats: runEnd.bossDefeats,
       memoryPayout: record.memoryPayout,
       adaptationsBought: spent.bought,
       progress,

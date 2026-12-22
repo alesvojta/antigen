@@ -86,6 +86,16 @@ export const palette = {
   candida: 0xcfc27a,
   candidaMembrane: 0xf0e6b4,
   candidaNucleus: 0x8f8448,
+  /** Schistosoma (the boss): muted pinkish beige, apart from the Damage Type colours. */
+  schistosoma: 0xcfae9c,
+  schistosomaMembrane: 0xf0ddd0,
+  schistosomaSucker: 0x8f665a,
+  /** The renewing surface (tegument) pulsing over a regenerating Schistosoma. */
+  schistosomaSurface: 0xfff1e8,
+  /** Pathogen HP bar (boss and regular Pathogens alike): red. */
+  bossHp: 0xd9534f,
+  /** Paler stretch spreading from the end of the boss HP bar while the boss regenerates. */
+  bossHpRegeneration: 0xf2a49f,
   /** Tint applied to a damaged Pathogen at zero HP (lerped by missing HP). */
   pathogenDamaged: 0xff9a8a,
 

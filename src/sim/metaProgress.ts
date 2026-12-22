@@ -16,11 +16,33 @@ export const noAdaptations: AdaptationLevels = Object.freeze(
   Object.fromEntries(adaptationIds.map((id) => [id, 0])) as Record<AdaptationId, number>,
 );
 
-/** Memory earned at Run End: ⌊base × waveReached^exponent × (1 + Immunological Memory)⌋. */
-export function memoryPayout(config: GameConfig, waveReached: number, adaptations: AdaptationLevels): number {
-  const { base, exponent } = config.memoryPayout;
-  const multiplier = 1 + adaptationEffect(config, 'immunologicalMemory', adaptations.immunologicalMemory);
-  return Math.floor(base * waveReached ** exponent * multiplier + FLOOR_EPSILON);
+/**
+ * Memory earned at Run End: ⌊(base × waveReached^exponent + Σ bossShare × base
+ * × bossWave^exponent) × (1 + Immunological Memory)⌋, the sum over the Boss
+ * Waves of the defeated bosses.
+ */
+export function memoryPayout(
+  config: GameConfig,
+  waveReached: number,
+  adaptations: AdaptationLevels,
+  bossWaves: readonly number[] = [],
+): number {
+  const { base, exponent, bossShare } = config.memoryPayout;
+  const bosses = bossWaves.reduce((sum, wave) => sum + bossShare * base * wave ** exponent, 0);
+  return Math.floor((base * waveReached ** exponent + bosses) * memoryMultiplier(config, adaptations) + FLOOR_EPSILON);
+}
+
+/**
+ * Memory one boss defeated in Boss Wave `bossWave` adds to the payout, rounded
+ * down on its own (for the notice; the payout rounds the total).
+ */
+export function bossMemoryBonus(config: GameConfig, bossWave: number, adaptations: AdaptationLevels): number {
+  const { base, exponent, bossShare } = config.memoryPayout;
+  return Math.floor(bossShare * base * bossWave ** exponent * memoryMultiplier(config, adaptations) + FLOOR_EPSILON);
+}
+
+function memoryMultiplier(config: GameConfig, adaptations: AdaptationLevels): number {
+  return 1 + adaptationEffect(config, 'immunologicalMemory', adaptations.immunologicalMemory);
 }
 
 /** Tolerance for float noise before rounding down (e.g. 16 × 1.2 = 19.199999…). */
@@ -144,10 +166,12 @@ export interface MetaProgress {
   readonly bestWave: number;
   /** Runs that reached Run End (Collapse or Retreat); the Run in progress is number `runsCompleted + 1`. */
   readonly runsCompleted: number;
+  /** Bosses defeated across all completed Runs. */
+  readonly bossesDefeated: number;
 }
 
 export function newMetaProgress(): MetaProgress {
-  return { memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0 };
+  return { memory: 0, adaptations: noAdaptations, bestWave: 0, runsCompleted: 0, bossesDefeated: 0 };
 }
 
 /** Memory price of raising an Adaptation from `level` to `level + 1`: ⌈baseCost × costGrowth^level⌉. */
@@ -194,9 +218,10 @@ export interface RunEndRecord {
   readonly isNewBestWave: boolean;
 }
 
-/** Applies a Run End to the meta progression: pays out Memory, updates the Best Wave and counts the Run. */
+/** Applies a Run End to the meta progression: pays out Memory, updates the Best Wave and counts the Run and its defeated bosses. */
 export function recordRunEnd(config: GameConfig, progress: MetaProgress, runEnd: RunEndSummary): RunEndRecord {
-  const payout = memoryPayout(config, runEnd.waveReached, progress.adaptations);
+  const bossWaves = runEnd.bossDefeats.map((defeat) => defeat.wave);
+  const payout = memoryPayout(config, runEnd.waveReached, progress.adaptations, bossWaves);
   const isNewBestWave = runEnd.waveReached > progress.bestWave;
   return {
     progress: {
@@ -204,6 +229,7 @@ export function recordRunEnd(config: GameConfig, progress: MetaProgress, runEnd:
       memory: progress.memory + payout,
       bestWave: isNewBestWave ? runEnd.waveReached : progress.bestWave,
       runsCompleted: progress.runsCompleted + 1,
+      bossesDefeated: progress.bossesDefeated + runEnd.bossDefeats.length,
     },
     memoryPayout: payout,
     isNewBestWave,

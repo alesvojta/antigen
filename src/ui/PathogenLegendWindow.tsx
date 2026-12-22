@@ -9,7 +9,8 @@ import { pathogenLegend } from './pathogenLegendView';
  * The Pathogen legend (DESIGN: Legenda Pathogenů) as a floating window over
  * the battlefield: the Pathogen Types of the current Wave, main type first,
  * each with its battlefield icon, name and a short description. A type new in
- * the Run is highlighted for the first seconds of its Wave.
+ * the Run is highlighted for the first seconds of its Wave; a boss is first,
+ * labelled "Boss".
  */
 export function PathogenLegendWindow({
   run,
@@ -36,6 +37,7 @@ export function PathogenLegendWindow({
             <div class="pathogen-legend-text">
               <span class="pathogen-legend-name">
                 <span aria-label={row.isNew ? t('pathogenLegend.newLabel', { name: row.name }) : undefined}>{row.name}</span>
+                {row.isBoss && <span class="pathogen-legend-boss">{t('pathogenLegend.boss')}</span>}
                 {row.isNew && (
                   <span class="pathogen-legend-new" aria-hidden="true">
                     {t('pathogenLegend.new')}

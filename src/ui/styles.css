@@ -924,7 +924,8 @@ button:focus-visible {
 .pathogen-legend-name {
   display: flex;
   align-items: baseline;
-  gap: 0.4rem;
+  flex-wrap: wrap;
+  gap: 0.2rem 0.4rem;
   font-size: 0.85rem;
 }
 
@@ -946,6 +947,25 @@ button:focus-visible {
 }
 
 /* Notices: a title and a detail line above the battlefield for a few seconds. */
+/* Boss label in the Pathogen legend: a muted red outline, apart from the yellow "New". */
+.pathogen-legend-boss {
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  border: 1px solid rgb(217 83 79 / 60%);
+  color: #f0a8a4;
+  font-size: 0.65rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Boss Wave notice: the Mutation of the same Wave under the boss's traits. */
+.boss-wave-mutation {
+  margin-top: 0.35rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid var(--border);
+}
+
 .notice-area {
   position: absolute;
   top: 3.25rem;

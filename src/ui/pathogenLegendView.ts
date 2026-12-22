@@ -12,21 +12,30 @@ export interface PathogenLegendRow {
   readonly description: string;
   /** First appearance in this Run, during the first seconds of the Wave. */
   readonly isNew: boolean;
+  /** A boss (shown with a "Boss" label). */
+  readonly isBoss: boolean;
 }
 
 /**
  * The Pathogen legend: a row per Pathogen Type of the current Wave, its main
- * type first (DESIGN: Legenda Pathogenů).
+ * type first; in a Boss Wave the boss comes first (DESIGN: Legenda Pathogenů).
+ * A boss outlives its Wave, so a boss still on the battlefield stays first
+ * in the Waves after it.
  */
-export function pathogenLegend(run: Pick<Run, 'config' | 'wave' | 'elapsedSeconds'>): PathogenLegendRow[] {
+export function pathogenLegend(run: Pick<Run, 'config' | 'wave' | 'elapsedSeconds' | 'pathogens'>): PathogenLegendRow[] {
   const { config, wave } = run;
   // Wave 1 is skipped: its type opens every Run, so a highlight there would only be noise.
   const highlighted = wave > 1 && secondsIntoWave(run) < NEW_HIGHLIGHT_SECONDS ? newPathogenTypes(config, wave) : [];
-  return wavePathogenTypes(config, wave).map((pathogenTypeId) => ({
+  const waveTypes = wavePathogenTypes(config, wave);
+  const livingBosses = [
+    ...new Set(run.pathogens.filter((pathogen) => config.pathogenTypes[pathogen.pathogenTypeId].boss).map((pathogen) => pathogen.pathogenTypeId)),
+  ].filter((pathogenTypeId) => !waveTypes.includes(pathogenTypeId));
+  return [...livingBosses, ...waveTypes].map((pathogenTypeId) => ({
     pathogenTypeId,
     name: pathogenTypeName(pathogenTypeId),
     description: pathogenTypeDescription(run.config, pathogenTypeId),
     isNew: highlighted.includes(pathogenTypeId),
+    isBoss: config.pathogenTypes[pathogenTypeId].boss !== undefined,
   }));
 }
 

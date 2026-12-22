@@ -44,6 +44,8 @@ export function PathogenIcon({ pathogenTypeId }: { pathogenTypeId: PathogenTypeI
             );
           case 'line':
             return <line key={i} x1={primitive.x1} y1={primitive.y1} x2={primitive.x2} y2={primitive.y2} {...stroke} />;
+          case 'polygon':
+            return <polygon key={i} points={primitive.points.join(' ')} {...fillProps(primitive.fill)} {...stroke} stroke-linejoin="round" />;
         }
       })}
     </svg>

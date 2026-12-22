@@ -26,7 +26,9 @@ export type ShapePrimitive =
       readonly fill?: ShapeFill;
       readonly stroke?: ShapeStroke;
     }
-  | { readonly kind: 'line'; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly stroke: ShapeStroke };
+  | { readonly kind: 'line'; readonly x1: number; readonly y1: number; readonly x2: number; readonly y2: number; readonly stroke: ShapeStroke }
+  /** A closed outline through `points` (flat x, y pairs). */
+  | { readonly kind: 'polygon'; readonly points: readonly number[]; readonly fill?: ShapeFill; readonly stroke?: ShapeStroke };
 
 export type PathogenShape = readonly ShapePrimitive[];
 
@@ -48,6 +50,8 @@ export function pathogenShape(pathogenTypeId: PathogenTypeId, cocciChain = ICON_
       return candidaShape();
     case 'candidaSpore':
       return candidaSporeShape();
+    case 'schistosoma':
+      return schistosomaShape(0);
   }
 }
 
@@ -81,6 +85,9 @@ export function shapeBounds(shape: PathogenShape): { minX: number; minY: number;
       case 'line':
         include(primitive.x1, primitive.y1, halfStroke, halfStroke);
         include(primitive.x2, primitive.y2, halfStroke, halfStroke);
+        break;
+      case 'polygon':
+        for (let i = 0; i + 1 < primitive.points.length; i += 2) include(primitive.points[i]!, primitive.points[i + 1]!, halfStroke, halfStroke);
         break;
     }
   }
@@ -200,4 +207,94 @@ function cocciShape(length: number): PathogenShape {
       }),
     ),
   ];
+}
+
+/** Schistosoma: half the length of its body along the local x axis (the head at +x). */
+const SCHISTOSOMA_HALF_LENGTH = 40;
+/** Sideways bend of the S. */
+const SCHISTOSOMA_BEND = 9;
+/** Half the width of the body at its widest. */
+const SCHISTOSOMA_HALF_WIDTH = 6.5;
+const SCHISTOSOMA_SAMPLES = 28;
+const SCHISTOSOMA_STRIATIONS = 15;
+
+/**
+ * Schistosoma (the boss): a long translucent S-shaped larva, about 2.5× as
+ * long as Candida, head at +x. Near the head sit the oral and the ventral
+ * sucker; fine transverse ridges cross the body. `phase` (radians) sends a
+ * small ripple along it, so the battlefield can make it undulate slowly.
+ * `pulse` (0–1) lays a pale surface layer over the body, the renewing tegument
+ * while it regenerates; 0 draws none.
+ */
+export function schistosomaShape(phase: number, pulse = 0): PathogenShape {
+  const spine = Array.from({ length: SCHISTOSOMA_SAMPLES + 1 }, (_, i) => {
+    // t: 0 at the tail, 1 at the head; s: −1 … 1 along the body.
+    const t = i / SCHISTOSOMA_SAMPLES;
+    const s = t * 2 - 1;
+    const y = (x: number) => {
+      const u = x / SCHISTOSOMA_HALF_LENGTH;
+      return SCHISTOSOMA_BEND * (1 + 0.12 * Math.sin(phase)) * Math.sin(Math.PI * u) + 1.3 * Math.sin(2 * Math.PI * u - phase);
+    };
+    const x = s * SCHISTOSOMA_HALF_LENGTH;
+    const slope = (y(x + 0.01) - y(x - 0.01)) / 0.02;
+    const length = Math.hypot(1, slope);
+    // Tapering to a thin tail, a little blunter at the head.
+    const halfWidth = SCHISTOSOMA_HALF_WIDTH * Math.max(0.15, Math.sin(Math.PI * (0.03 + 0.9 * t)) ** 0.6);
+    return { t, x, y: y(x), nx: -slope / length, ny: 1 / length, halfWidth };
+  });
+  const outline = (scale: number, extra: number): number[] => {
+    const left = spine.flatMap((p) => [p.x + p.nx * (p.halfWidth * scale + extra), p.y + p.ny * (p.halfWidth * scale + extra)]);
+    const right = [...spine]
+      .reverse()
+      .flatMap((p) => [p.x - p.nx * (p.halfWidth * scale + extra), p.y - p.ny * (p.halfWidth * scale + extra)]);
+    return [...left, ...right];
+  };
+  const at = (t: number) => spine[Math.round(t * SCHISTOSOMA_SAMPLES)]!;
+  const body = outline(1, 0);
+
+  const shape: ShapePrimitive[] = [
+    { kind: 'polygon', points: outline(1.5, 2), fill: { color: palette.schistosoma, alpha: 0.1 } },
+    {
+      kind: 'polygon',
+      points: body,
+      fill: { color: palette.schistosoma, alpha: 0.42 },
+      stroke: { color: palette.schistosomaMembrane, alpha: 0.85, width: 1.2 },
+    },
+  ];
+  // Fine transverse ridges of the tegument, between the tail tip and the ventral sucker.
+  for (let i = 0; i < SCHISTOSOMA_STRIATIONS; i++) {
+    const p = at(0.08 + (i / (SCHISTOSOMA_STRIATIONS - 1)) * 0.64);
+    const reach = p.halfWidth * 0.8;
+    shape.push({
+      kind: 'line',
+      x1: p.x + p.nx * reach,
+      y1: p.y + p.ny * reach,
+      x2: p.x - p.nx * reach,
+      y2: p.y - p.ny * reach,
+      stroke: { color: palette.schistosomaMembrane, alpha: 0.32, width: 0.6 },
+    });
+  }
+  const ventral = at(0.79);
+  const oral = at(0.96);
+  shape.push(
+    {
+      kind: 'circle',
+      x: ventral.x,
+      y: ventral.y,
+      radius: 3.4,
+      fill: { color: palette.schistosomaSucker, alpha: 0.45 },
+      stroke: { color: palette.schistosomaMembrane, alpha: 0.9, width: 1 },
+    },
+    {
+      kind: 'circle',
+      x: oral.x,
+      y: oral.y,
+      radius: 2.5,
+      fill: { color: palette.schistosomaSucker, alpha: 0.5 },
+      stroke: { color: palette.schistosomaMembrane, alpha: 0.9, width: 1 },
+    },
+    { kind: 'ellipse', x: at(0.45).x, y: at(0.45).y - 2, radiusX: 6, radiusY: 1.4, fill: { color: 0xffffff, alpha: 0.16 } },
+  );
+  if (pulse > 0) shape.push({ kind: 'polygon', points: body, fill: { color: palette.schistosomaSurface, alpha: 0.08 + 0.22 * pulse } });
+  return shape;
 }
