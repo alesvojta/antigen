@@ -8,7 +8,7 @@ Rozhodnuto v M3 (2026-12-22). Shrnutí v [DESIGN.md](../../DESIGN.md), sekce Off
 
 - MetaProgress má nové pole `bestMemoryPerMinute`: nejvyšší tempo Memory ze všech dokončených Runů.
 - Tempo Runu je `memoryPayout / (waveReached × délka Wave v minutách)`. Jmenovatel počítá každou dosaženou Wave jako celou (25 s), ne skutečný čas Runu.
-  - **Proč:** se skutečným časem by se vyplatil Retreat hned po začátku (Wave 1 za 1 s dá 1 Memory, tedy 60 za minutu). Payout roste jako Wave^1,5, takže tempo s délkou Runu roste a delší Run je vždy lepší. Celé Waves tuhle díru zavírají a výpočet zůstává deterministický.
+  - **Proč:** se skutečným časem by se vyplatil Contraction hned po začátku (Wave 1 za 1 s dá 1 Memory, tedy 60 za minutu). Payout roste jako Wave^1,5, takže tempo s délkou Runu roste a delší Run je vždy lepší. Celé Waves tuhle díru zavírají a výpočet zůstává deterministický.
   - Herní čas, ne reálný: rychlost 2× tempo nezvyšuje.
 - Odhad pro Run 10 (Wave ~18): ~115 Memory za 7,5 min, tedy ~15 Memory za minutu.
 

@@ -1,6 +1,6 @@
 import { abilityIds, adaptationIds, memoryTreeBranches, type AbilityId, type AdaptationId, type GameConfig, type MemoryTreeBranch } from '../data/config';
 import { formatNumber, formatStat, getLanguage, t } from '../i18n';
-import { adaptationEffect, isAdaptationAvailable, nextRevealWave, unlockedImmuneCellType, type MetaProgress } from '../sim';
+import { adaptationCost, adaptationEffect, isAdaptationAvailable, nextRevealWave, unlockedImmuneCellType, type MetaProgress } from '../sim';
 
 /** Adaptations whose effect is a fraction, shown as a percentage. */
 const percentAdaptations: ReadonlySet<AdaptationId> = new Set([
@@ -81,6 +81,29 @@ export function memoryTreeBranchesShown(config: GameConfig, progress: MetaProgre
       ),
     }))
     .filter(({ adaptationIds: ids }) => ids.length > 0);
+}
+
+export interface MemoryTreeTabView extends MemoryTreeBranchView {
+  /** How many of the branch's Adaptations the player can buy now (enough Memory, below max level). */
+  readonly purchasable: number;
+}
+
+/** The Memory Tree tabs: the shown branches, each with its count of Adaptations purchasable now. */
+export function memoryTreeTabs(config: GameConfig, progress: MetaProgress): MemoryTreeTabView[] {
+  return memoryTreeBranchesShown(config, progress).map((view) => ({
+    ...view,
+    purchasable: view.adaptationIds.filter((id) => isAdaptationPurchasable(config, progress, id)).length,
+  }));
+}
+
+function isAdaptationPurchasable(config: GameConfig, progress: MetaProgress, id: AdaptationId): boolean {
+  const level = progress.adaptations[id];
+  return level < config.adaptations[id].maxLevel && progress.memory >= adaptationCost(config, id, level);
+}
+
+/** The tab the Memory Tree opens on: the first with something purchasable, else the first shown. */
+export function defaultMemoryTreeTab(tabs: readonly MemoryTreeTabView[]): MemoryTreeBranch | null {
+  return (tabs.find((tab) => tab.purchasable > 0) ?? tabs[0])?.branch ?? null;
 }
 
 /** The line under the Memory Tree branches naming the next Reveal Wave; null once nothing is left to reveal. */

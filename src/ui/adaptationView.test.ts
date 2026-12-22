@@ -3,7 +3,14 @@ import { adaptationIds, config, type GameConfig } from '../data/config';
 import { setLanguage } from '../i18n';
 import { newMetaProgress, noAdaptations, type AdaptationLevels, type MetaProgress } from '../sim';
 import { pinAbilities } from '../test/pinnedAbilities';
-import { adaptationDescriptionText, adaptationEffectText, memoryTreeBranchesShown, memoryTreeRevealHint } from './adaptationView';
+import {
+  adaptationDescriptionText,
+  adaptationEffectText,
+  defaultMemoryTreeTab,
+  memoryTreeBranchesShown,
+  memoryTreeRevealHint,
+  memoryTreeTabs,
+} from './adaptationView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -157,5 +164,47 @@ describe('memoryTreeRevealHint', () => {
 
   it('is null once every Adaptation is revealed', () => {
     expect(memoryTreeRevealHint(config, { ...newMetaProgress(), bestWave: 14 })).toBeNull();
+  });
+});
+
+describe('memoryTreeTabs', () => {
+  /** Costs pinned so the test does not follow balancing: Macrophage 12, Stronger Lymph Node and Resilience 8, Lymph Vessel 15. */
+  const pinned: GameConfig = {
+    ...config,
+    adaptations: {
+      ...config.adaptations,
+      macrophage: { ...config.adaptations.macrophage, revealWave: 1, baseCost: 12, maxLevel: 1 },
+      strongerLymphNode: { ...config.adaptations.strongerLymphNode, revealWave: 1, baseCost: 8, costGrowth: 2, maxLevel: Infinity },
+      resilience: { ...config.adaptations.resilience, revealWave: 1, baseCost: 8, costGrowth: 2, maxLevel: Infinity },
+      lymphVessel: { ...config.adaptations.lymphVessel, revealWave: 1, baseCost: 15 },
+    },
+  };
+  const afterFirstRun = (memory: number, adaptations: AdaptationLevels = noAdaptations): MetaProgress => ({
+    ...newMetaProgress(),
+    bestWave: 1,
+    memory,
+    adaptations,
+  });
+
+  it('counts the Adaptations in each shown branch the player can buy now', () => {
+    expect(memoryTreeTabs(pinned, afterFirstRun(10))).toEqual([
+      { branch: 'innate', adaptationIds: ['macrophage'], purchasable: 0 },
+      { branch: 'body', adaptationIds: ['strongerLymphNode', 'resilience'], purchasable: 2 },
+    ]);
+  });
+
+  it('counts the cost at the current level and leaves out Adaptations at their max level', () => {
+    const tabs = memoryTreeTabs(pinned, afterFirstRun(14, { ...noAdaptations, macrophage: 1, strongerLymphNode: 1 }));
+    // Macrophage is maxed; Stronger Lymph Node now costs 16, Lymph Vessel 15, Resilience still 8.
+    expect(tabs.map((tab) => [tab.branch, tab.purchasable])).toEqual(expect.arrayContaining([['innate', 0], ['body', 1]]));
+  });
+
+  it('opens on the first branch with something to buy', () => {
+    expect(defaultMemoryTreeTab(memoryTreeTabs(pinned, afterFirstRun(10)))).toBe('body');
+    expect(defaultMemoryTreeTab(memoryTreeTabs(pinned, afterFirstRun(12)))).toBe('innate');
+  });
+
+  it('opens on the first shown branch when nothing can be bought', () => {
+    expect(defaultMemoryTreeTab(memoryTreeTabs(pinned, afterFirstRun(0)))).toBe('innate');
   });
 });

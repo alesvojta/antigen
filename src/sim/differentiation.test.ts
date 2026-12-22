@@ -10,7 +10,7 @@ import {
   immuneCellLevelStats,
   placeImmuneCell,
   purchaseImmuneCellLevel,
-  retreat,
+  contract,
   triggerApoptosis,
   type Run,
 } from './run';
@@ -67,7 +67,7 @@ describe('Differentiation', () => {
     expect(run.slots[0]!.immuneCell!.differentiatedTypeId).toBeNull();
     expect(differentiate(run, 0, 'm1Macrophage')).toEqual({ ok: true });
     expect(differentiate(run, 0, 'm2Macrophage')).toEqual({ ok: false, reason: 'alreadyDifferentiated' });
-    retreat(run);
+    contract(run);
     expect(differentiate(run, 0, 'm1Macrophage')).toEqual({ ok: false, reason: 'runEnded' });
   });
 

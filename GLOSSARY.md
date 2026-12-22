@@ -192,12 +192,12 @@ _Avoid_: Boss Level, Boss Fight
 Konec Runu způsobený pádem Lymph Node.
 _Avoid_: Death, Game Over, Defeat
 
-**Retreat** (cz: Ústup):
-Dobrovolný konec Runu z rozhodnutí hráče. Výplata je stejná jako při Collapse.
-_Avoid_: Quit, Surrender, Abort
+**Contraction** (cz: Útlum):
+Dobrovolný konec Runu z rozhodnutí hráče. Výplata je stejná jako při Collapse. Podle fáze imunitní odpovědi, kdy po boji zaniknou efektorové buňky a zůstanou paměťové (ve hře zůstane Memory).
+_Avoid_: Retreat, Ústup (buňka neustupuje), Quit, Surrender, Abort
 
 **Run End** (cz: Konec runu):
-Okamžik po Collapse nebo Retreat, kdy hráč dostává Memory Payout.
+Okamžik po Collapse nebo Contraction, kdy hráč dostává Memory Payout.
 _Avoid_: Game Over
 
 **Run Upgrade** (cz: Vylepšení):
@@ -235,7 +235,7 @@ Best Wave, od které je Adaptation v Memory Tree vidět a jde koupit.
 _Avoid_: Unlock Wave (odemčení je koupě Adaptation), Tier, Level
 
 **Best Memory per Minute** (cz: Rekordní paměť za minutu):
-Nejvyšší Memory Payout na minutu Runu ze všech Runů. Každá dosažená Wave se počítá celá, takže se nevyplatí brzký Retreat. Je základem pro Offline Gain.
+Nejvyšší Memory Payout na minutu Runu ze všech Runů. Každá dosažená Wave se počítá celá, takže se nevyplatí brzký Contraction. Je základem pro Offline Gain.
 _Avoid_: Income Rate, Idle Rate, DPS
 
 **Offline Gain** (cz: Offline zisk):

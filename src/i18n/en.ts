@@ -159,7 +159,8 @@ export const en = {
     speedLabel: 'Speed',
     pauseHint: 'Space',
     paused: 'Paused',
-    retreat: 'Retreat',
+    contraction: 'Contraction',
+    contractionHint: 'End the Run now. You get the same Memory Payout as from a Collapse.',
     language: 'Language',
     sound: 'Sound',
     mute: 'Mute',
@@ -169,6 +170,8 @@ export const en = {
     numberNotation: 'Number notation',
     notationSuffix: 'Suffixes (K, M, B, T)',
     notationScientific: 'Scientific notation',
+    /** The gear button in the panel header showing or hiding sound, language and number notation. */
+    settings: 'Settings',
   },
   runUpgrades: {
     title: 'Run Upgrades',
@@ -396,11 +399,11 @@ export const en = {
   runEnd: {
     title: {
       collapse: 'Collapse',
-      retreat: 'Retreat',
+      contraction: 'Contraction',
     },
     description: {
       collapse: 'The Lymph Node has fallen.',
-      retreat: 'You ended the Run by retreating.',
+      contraction: 'You let the immune response wind down. The effector cells are gone; the Memory stays.',
     },
     waveReached: 'Wave reached',
     memoryPayout: 'Memory Payout',
@@ -425,6 +428,13 @@ export const en = {
     runsCompleted: 'Runs played',
     bossesDefeated: 'Bosses defeated',
     newRun: 'New Run',
+    /** The branch tabs' accessible name. */
+    branchTabs: 'Memory Tree branches',
+    /** Read with a branch tab that has Adaptations the player can buy now; the tab shows the count. */
+    purchasableCount: {
+      one: '{count} Adaptation to buy',
+      other: '{count} Adaptations to buy',
+    },
     branches: {
       innate: 'Innate',
       adaptive: 'Adaptive',

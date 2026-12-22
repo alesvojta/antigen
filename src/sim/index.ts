@@ -29,7 +29,7 @@ export {
   purchaseImmuneCellLevel,
   purchaseRunUpgrade,
   resistanceGrows,
-  retreat,
+  contract,
   secondsIntoWave,
   slotIndicesInReach,
   runUpgradeStat,

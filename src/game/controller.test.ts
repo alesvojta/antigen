@@ -96,16 +96,16 @@ describe('GameController', () => {
     const listener = vi.fn();
     controller.subscribe(listener);
     controller.setSpeed(2);
-    controller.retreat();
+    controller.contract();
     expect(listener).toHaveBeenCalledTimes(2);
-    expect(controller.run.runEnd?.reason).toBe('retreat');
+    expect(controller.run.runEnd?.reason).toBe('contraction');
   });
 
   it('starts a fresh Run with a new seed', () => {
     const controller = createController();
     const first = controller.run;
     controller.togglePause();
-    controller.retreat();
+    controller.contract();
     controller.newRun();
     expect(controller.run).not.toBe(first);
     expect(controller.run.seed).not.toBe(first.seed);
@@ -142,8 +142,8 @@ describe('GameController', () => {
       const saved: MetaProgress[] = [];
       const controller = createController({ progress: { ...newMetaProgress(), memory: 5 }, onProgressChange: (p) => saved.push(p) });
       for (let i = 0; i < 4 * 40; i++) controller.tick(0.25); // 40 s: Wave 2
-      controller.retreat();
-      controller.retreat();
+      controller.contract();
+      controller.contract();
       controller.tick(0.25);
 
       const payout = memoryPayout(config, 2, noAdaptations);
@@ -183,7 +183,7 @@ describe('GameController', () => {
       expect(saved).toEqual([controller.progress]);
       expect(listener).toHaveBeenCalledTimes(1);
 
-      controller.retreat();
+      controller.contract();
       controller.newRun();
       expect(controller.runEndRecord).toBeNull();
       expect(controller.run.lymphNode.maxHp).toBeGreaterThan(config.lymphNode.maxHp);
@@ -196,7 +196,7 @@ describe('GameController', () => {
       it('is a fresh, paused Run once the Memory Tree opens after a Run End', () => {
         const controller = createController({ progress: rich });
         controller.tick(0.25);
-        controller.retreat();
+        controller.contract();
         controller.prepareNextRun();
         expect(controller.run.runEnd).toBeNull();
         expect(controller.run.elapsedSeconds).toBe(0);
@@ -461,7 +461,7 @@ describe('GameController', () => {
       const controller = createController({ progress: macrophageUnlocked, config: richConfig });
       controller.placeImmuneCell(0, 'macrophage');
       controller.tapSlot(0);
-      controller.retreat();
+      controller.contract();
       controller.newRun();
       expect(controller.run.slots.every((slot) => slot.immuneCell === null)).toBe(true);
       expect(controller.run.slots.filter((slot) => slot.unlocked)).toHaveLength(2);
@@ -535,7 +535,7 @@ describe('GameController', () => {
 
         controller.tapSlot(1);
         controller.previewImmuneCellType('bCell');
-        controller.retreat();
+        controller.contract();
         controller.newRun();
         expect(controller.previewedImmuneCellTypeId).toBeNull();
       });
@@ -570,7 +570,7 @@ describe('GameController', () => {
       it('forgets the hovered Slot with a new Run', () => {
         const controller = createController({ progress: macrophageUnlocked });
         controller.hoverSlot(0);
-        controller.retreat();
+        controller.contract();
         controller.newRun();
         expect(controller.hoveredSlotIndex).toBeNull();
       });
@@ -624,7 +624,7 @@ describe('GameController', () => {
         expect(menu.differentiationRangePreview(1)).toBe(0);
 
         menu.previewDifferentiation(1, 'memoryBCell');
-        menu.retreat();
+        menu.contract();
         menu.newRun();
         expect(menu.differentiationRangePreview(1)).toBe(0);
       });
@@ -724,13 +724,13 @@ describe('GameController', () => {
 
       controller.dismissDiscoveryNotice();
       expect(controller.discoveryNotice).toBeNull();
-      controller.retreat();
+      controller.contract();
       expect(controller.discoveryNotice?.entryIds).toEqual(['immunologicalMemory']);
     });
 
     it('drops the notice with a New Run (it belongs to the Run it came from)', () => {
       const controller = createController();
-      controller.retreat();
+      controller.contract();
       expect(controller.discoveryNotice).not.toBeNull();
       controller.newRun();
       expect(controller.discoveryNotice).toBeNull();

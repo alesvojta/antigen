@@ -25,7 +25,7 @@ Jen události s největší zpětnou vazbou:
 
 - Zásah Lymph Node nemá vlastní signál, ohlašuje ho srdeční tep (níže).
 - Útoky a jednotlivé zásahy zvuk nemají: roje Influenzy dávají desítky zásahů za sekundu a zničení Pathogenu nese stejnou zpětnou vazbu srozumitelněji.
-- Retreat zvuk nemá (hráč ho spustil sám a vidí obrazovku konce Runu).
+- Contraction zvuk nemá (hráč ho spustil sám a vidí obrazovku konce Runu).
 - Začne-li Boss Wave spolu s Mutation, zazní jen `bossWave` (stejně jako hláška, viz [boss-wave.md](boss-wave.md)).
 - Ve snímku s Collapse zazní jen `collapse`.
 

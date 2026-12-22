@@ -249,7 +249,7 @@ export type ApoptosisResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'emptySlot' | 'runEnded' };
 
-export type RunEndReason = 'collapse' | 'retreat';
+export type RunEndReason = 'collapse' | 'contraction';
 
 export interface RunEndSummary {
   readonly reason: RunEndReason;
@@ -334,7 +334,7 @@ export interface Mutation {
  * frame (the arrays may be replaced between steps); entity `id`s are stable
  * and unique within a Run, for matching sprites. Change it only through
  * `advanceRun`, the player actions (`placeImmuneCell`, `purchaseImmuneCellLevel`,
- * `differentiate`, `triggerApoptosis`, `purchaseRunUpgrade`, `castAbility`) and `retreat`.
+ * `differentiate`, `triggerApoptosis`, `purchaseRunUpgrade`, `castAbility`) and `contract`.
  */
 export interface Run {
   readonly config: GameConfig;
@@ -375,7 +375,7 @@ export interface Run {
   readonly damageLastWave: DamageRecord | null;
   /** What has happened in this Run so far (first occurrences), for layers outside the simulation (the Immunopedia). */
   readonly encounters: RunEncounters;
-  /** Set once the Run has ended (Collapse or Retreat); the Run no longer advances. */
+  /** Set once the Run has ended (Collapse or Contraction); the Run no longer advances. */
   readonly runEnd: RunEndSummary | null;
 }
 
@@ -964,9 +964,9 @@ export function advanceRun(run: Run, seconds: number): void {
 }
 
 /** The player ends the Run voluntarily. No effect on a Run that has already ended. */
-export function retreat(run: Run): void {
+export function contract(run: Run): void {
   const state = internal(run);
-  if (!state.runEnd) endRun(state, 'retreat');
+  if (!state.runEnd) endRun(state, 'contraction');
 }
 
 function endRun(state: RunState, reason: RunEndReason): void {

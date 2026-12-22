@@ -29,7 +29,7 @@ import {
   placeImmuneCell,
   purchaseImmuneCellLevel,
   purchaseRunUpgrade,
-  retreat,
+  contract,
   type BossDefeat,
   type Run,
   type RunEndSummary,
@@ -39,7 +39,7 @@ import {
 export interface Strategy {
   /** Game time between decisions. */
   readonly decisionIntervalSeconds: number;
-  /** Called at the start and then every interval; may purchase Run Upgrades or Retreat. */
+  /** Called at the start and then every interval; may purchase Run Upgrades or end the Run with a Contraction. */
   decide(run: Run): void;
 }
 
@@ -199,7 +199,7 @@ function purchases(run: Run): Purchase[] {
 
 /**
  * Plays a whole Run without rendering. If the Run is still going after
- * `maxSeconds` of game time, the strategy is considered stalled and Retreats.
+ * `maxSeconds` of game time, the strategy is considered stalled and ends with a Contraction.
  */
 export function simulateRun(
   config: GameConfig,
@@ -211,7 +211,7 @@ export function simulateRun(
   const run = createRun(config, seed, adaptations);
   while (!run.runEnd) {
     if (run.elapsedSeconds >= maxSeconds) {
-      retreat(run);
+      contract(run);
       break;
     }
     strategy.decide(run);

@@ -158,7 +158,8 @@ export const cs: Dictionary = {
     speedLabel: 'Rychlost',
     pauseHint: 'Mezerník',
     paused: 'Pozastaveno',
-    retreat: 'Ústup',
+    contraction: 'Útlum',
+    contractionHint: 'Ukončí run hned teď. Výplata paměti je stejná jako při kolapsu.',
     language: 'Jazyk',
     sound: 'Zvuk',
     mute: 'Ztlumit',
@@ -168,6 +169,7 @@ export const cs: Dictionary = {
     numberNotation: 'Zápis čísel',
     notationSuffix: 'Přípony (K, M, B, T)',
     notationScientific: 'Vědecký zápis',
+    settings: 'Nastavení',
   },
   runUpgrades: {
     title: 'Vylepšení',
@@ -387,11 +389,11 @@ export const cs: Dictionary = {
   runEnd: {
     title: {
       collapse: 'Kolaps',
-      retreat: 'Ústup',
+      contraction: 'Útlum',
     },
     description: {
       collapse: 'Uzlina padla.',
-      retreat: 'Run byl ukončen ústupem.',
+      contraction: 'Imunitní odpověď je utlumená. Efektorové buňky zanikly, paměť zůstává.',
     },
     waveReached: 'Dosažená vlna',
     memoryPayout: 'Výplata paměti',
@@ -417,6 +419,13 @@ export const cs: Dictionary = {
     runsCompleted: 'Odehrané runy',
     bossesDefeated: 'Poražení bossové',
     newRun: 'Nový run',
+    branchTabs: 'Větve Stromu paměti',
+    purchasableCount: {
+      one: '{count} adaptace ke koupi',
+      few: '{count} adaptace ke koupi',
+      many: '{count} adaptace ke koupi',
+      other: '{count} adaptací ke koupi',
+    },
     branches: {
       innate: 'Vrozená',
       adaptive: 'Adaptivní',

@@ -86,10 +86,8 @@ body,
 
 .panel-header {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.4rem 0.5rem;
+  flex-direction: column;
+  gap: 0.5rem;
 }
 
 button {
@@ -414,7 +412,7 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
-.retreat {
+.contraction {
   margin-top: auto;
   border-color: var(--danger);
   color: var(--danger);
@@ -568,6 +566,8 @@ button:focus-visible {
 
 .memory-tree {
   padding: 1rem;
+  /* Pinned to the top: switching branch tabs changes the card's height, and only its bottom edge should move. */
+  align-items: flex-start;
 }
 
 .memory-tree-card {
@@ -620,7 +620,8 @@ button:focus-visible {
   color: var(--muted);
 }
 
-.memory-tree-branch ul {
+.memory-tree-branch ul,
+.memory-tree-adaptations {
   list-style: none;
   margin: 0 0 1rem;
   padding: 0;
@@ -677,6 +678,34 @@ button:focus-visible {
 .memory-tree-card .primary {
   display: block;
   margin: 0.5rem auto 0;
+}
+
+/* Memory Tree branch tabs: a little larger than the damage overview's, the card has the room. */
+.memory-tree-tabs {
+  gap: 1.25rem;
+  margin-bottom: 0.75rem;
+}
+
+.text-tabs.memory-tree-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0 0.35rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* The count of Adaptations to buy in that branch. */
+.memory-tree-tab-badge {
+  min-width: 1.1rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--memory);
+  color: var(--panel);
+  font-size: 0.75rem;
+  line-height: 1.1rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Save backup (export/import) at the bottom of the Memory Tree, collapsed by default. */
@@ -1030,14 +1059,14 @@ button:focus-visible {
   gap: 0.5rem;
 }
 
-/* Run / Last Wave: small text tabs, the active one underlined. */
-.damage-period {
+/* Small text tabs, the active one underlined: Run / Last Wave in the damage overview, the Memory Tree branches. */
+.text-tabs {
   display: flex;
   gap: 0.9rem;
   border-bottom: 1px solid var(--border);
 }
 
-.damage-period button {
+.text-tabs button {
   margin-bottom: -1px;
   padding: 0.1rem 0 0.2rem;
   border: none;
@@ -1048,12 +1077,13 @@ button:focus-visible {
   font-size: 0.75rem;
 }
 
-.damage-period button:hover:not(:disabled) {
+.text-tabs button:hover:not(:disabled) {
   background: transparent;
   color: #dce6f0;
 }
 
-.damage-period button[aria-pressed='true'] {
+.text-tabs button[aria-pressed='true'],
+.text-tabs button[aria-selected='true'] {
   color: #dce6f0;
   border-bottom-color: var(--accent);
 }
@@ -1643,13 +1673,50 @@ button:focus-visible {
   cursor: help;
 }
 
-/* Title, sound, language and number notation share the header's rows; what does not fit beside the title wraps right-aligned below. */
-.panel-header-controls {
-  display: contents;
+/* The title row: game title, the settings gear at its end. */
+.panel-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
 }
 
-.panel-header h1 {
-  margin-right: auto;
+.settings-toggle {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.35rem;
+  color: var(--muted);
+}
+
+.settings-toggle[aria-expanded='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* Sound, language and number notation under the title: one labelled row each. */
+.panel-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.panel-settings[hidden] {
+  display: none;
+}
+
+.panel-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.panel-setting-label {
+  color: var(--muted);
+  font-size: 0.85rem;
 }
 
 /* Number notation: two sample numbers ("1.2K" / "1.2e3"); wraps under sound and language in the narrow panel. */

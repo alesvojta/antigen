@@ -3,7 +3,7 @@ import { config as realConfig, type GameConfig, type ImmuneCellStatsConfig } fro
 import { noAdaptations } from './metaProgress';
 import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { pinBoss } from '../test/pinnedBoss';
-import { advanceRun, createRun, newPathogenTypes, placeImmuneCell, retreat, wavePathogenTypes, type Run } from './run';
+import { advanceRun, createRun, newPathogenTypes, placeImmuneCell, contract, wavePathogenTypes, type Run } from './run';
 
 /** Design numbers of the boss (M2d-1), independent of balancing. */
 // Slot Site bonuses off, so the numbers do not depend on the random Slot Site layout.
@@ -198,7 +198,7 @@ describe('Boss Wave events and defeated bosses', () => {
     expect(defeat!.defeatedAtSeconds).toBeCloseTo(11.5, 1);
     advanceRun(run, 20); // Wave 4's boss: 100 per second against 640 HP regenerating 12.8 HP/s
     expect(run.wave).toBe(4);
-    retreat(run);
+    contract(run);
     expect(run.runEnd?.bossDefeats).toEqual([defeat]);
   });
 });

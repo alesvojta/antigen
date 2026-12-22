@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { config as balanceConfig, type GameConfig } from '../data/config';
-import { castAbility, createRun, noAdaptations, placeImmuneCell, purchaseRunUpgrade, retreat } from '../sim';
+import { castAbility, createRun, noAdaptations, placeImmuneCell, purchaseRunUpgrade, contract } from '../sim';
 import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { activeNudge, markNudgeDone, nudgesDoneFromPastProgress, readyAbility } from './nudges';
 
@@ -73,7 +73,7 @@ describe('the active Nudge', () => {
 
   it('shows none after Run End', () => {
     const run = createRun(withAtp(1e9), 1, macrophage);
-    retreat(run);
+    contract(run);
     expect(activeNudge(run, [])).toBeNull();
   });
 });

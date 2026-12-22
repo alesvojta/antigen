@@ -169,7 +169,7 @@ export interface MetaProgress {
   readonly adaptations: AdaptationLevels;
   /** Highest Wave reached in any Run; 0 before the first Run End. */
   readonly bestWave: number;
-  /** Runs that reached Run End (Collapse or Retreat); the Run in progress is number `runsCompleted + 1`. */
+  /** Runs that reached Run End (Collapse or Contraction); the Run in progress is number `runsCompleted + 1`. */
   readonly runsCompleted: number;
   /** Bosses defeated across all completed Runs. */
   readonly bossesDefeated: number;

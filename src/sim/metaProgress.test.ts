@@ -233,9 +233,9 @@ describe('recording a Run End', () => {
     expect(recordRunEnd(waveCfg, progress, runEnd(4)).progress.bestMemoryPerMinute).toBe(50);
   });
 
-  it('counts a Retreat as a completed Run just like a Collapse', () => {
-    const retreat = { ...runEnd(1), reason: 'retreat' as const };
-    expect(recordRunEnd(cfg, { ...newMetaProgress(), runsCompleted: 2 }, retreat).progress.runsCompleted).toBe(3);
+  it('counts a Contraction as a completed Run just like a Collapse', () => {
+    const contraction = { ...runEnd(1), reason: 'contraction' as const };
+    expect(recordRunEnd(cfg, { ...newMetaProgress(), runsCompleted: 2 }, contraction).progress.runsCompleted).toBe(3);
   });
 });
 

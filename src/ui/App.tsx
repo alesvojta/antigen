@@ -92,6 +92,7 @@ export function App({
   const [floatingWindows, setFloatingWindows] = useState(initialFloatingWindows);
   const [audio, setAudio] = useState(initialAudio);
   const [numberNotation, setNumberNotationState] = useState(getNumberNotation());
+  const [settingsOpen, setSettingsOpen] = useState(false);
   useKeyboardShortcuts(controller, screen === 'run');
   useImmunopediaShortcuts(controller);
 
@@ -186,35 +187,58 @@ export function App({
       </main>
       <aside class="panel">
         <header class="panel-header">
-          <h1>{t('game.title')}</h1>
-          <div class="panel-header-controls">
-            <AudioControls settings={audio} onChange={changeAudio} />
-            <div class="toggle-group" role="group" aria-label={t('controls.language')}>
-              {languages.map((code) => (
-                <button
-                  key={code}
-                  type="button"
-                  aria-pressed={language === code}
-                  onClick={() => changeLanguage(code)}
-                >
-                  {code.toUpperCase()}
-                </button>
-              ))}
+          <div class="panel-title-row">
+            <h1>{t('game.title')}</h1>
+            <button
+              type="button"
+              class="settings-toggle"
+              aria-expanded={settingsOpen}
+              aria-controls="panel-settings"
+              aria-label={t('controls.settings')}
+              title={t('controls.settings')}
+              onClick={() => setSettingsOpen((open) => !open)}
+            >
+              <GearIcon />
+            </button>
+          </div>
+          {/* Sound, language and number notation under the title, hidden until the gear is pressed (not saved). */}
+          <div id="panel-settings" class="panel-settings" hidden={!settingsOpen}>
+            <div class="panel-setting">
+              <span class="panel-setting-label" aria-hidden="true">{t('controls.sound')}</span>
+              <AudioControls settings={audio} onChange={changeAudio} />
             </div>
-            {/* Sample 1200 in each notation, with the language's decimal separator (docs/design/accessibility.md). */}
-            <div class="toggle-group notation-toggle" role="group" aria-label={t('controls.numberNotation')}>
-              {numberNotations.map(({ notation, labelKey }) => (
-                <button
-                  key={notation}
-                  type="button"
-                  aria-pressed={numberNotation === notation}
-                  aria-label={t(labelKey)}
-                  title={t(labelKey)}
-                  onClick={() => changeNumberNotation(notation)}
-                >
-                  {formatNumber(NOTATION_SAMPLE, language, notation)}
-                </button>
-              ))}
+            <div class="panel-setting">
+              <span class="panel-setting-label" aria-hidden="true">{t('controls.language')}</span>
+              <div class="toggle-group" role="group" aria-label={t('controls.language')}>
+                {languages.map((code) => (
+                  <button
+                    key={code}
+                    type="button"
+                    aria-pressed={language === code}
+                    onClick={() => changeLanguage(code)}
+                  >
+                    {code.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div class="panel-setting">
+              <span class="panel-setting-label" aria-hidden="true">{t('controls.numberNotation')}</span>
+              {/* Sample 1200 in each notation, with the language's decimal separator (docs/design/accessibility.md). */}
+              <div class="toggle-group notation-toggle" role="group" aria-label={t('controls.numberNotation')}>
+                {numberNotations.map(({ notation, labelKey }) => (
+                  <button
+                    key={notation}
+                    type="button"
+                    aria-pressed={numberNotation === notation}
+                    aria-label={t(labelKey)}
+                    title={t(labelKey)}
+                    onClick={() => changeNumberNotation(notation)}
+                  >
+                    {formatNumber(NOTATION_SAMPLE, language, notation)}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
         </header>
@@ -277,10 +301,10 @@ export function App({
           onCollapsedChange={setSectionCollapsed('immuneCells')}
         />
 
-        {/* Progressive reveal: no Retreat in the first Run, before the player knows what Memory is. */}
+        {/* Progressive reveal: no Contraction in the first Run, before the player knows what Memory is. */}
         {progress.runsCompleted >= 1 && (
-          <button type="button" class="retreat" disabled={ended} onClick={() => controller.retreat()}>
-            {t('controls.retreat')}
+          <button type="button" class="contraction" disabled={ended} onClick={() => controller.contract()} title={t('controls.contractionHint')}>
+            {t('controls.contraction')}
           </button>
         )}
       </aside>
@@ -389,4 +413,14 @@ function noticeContent(notice: RunNotice): NoticeContent {
         ),
       };
   }
+}
+
+/** The settings button's gear. */
+function GearIcon() {
+  return (
+    <svg viewBox="-0.5 -0.5 17 17" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linejoin="round">
+      <path d="M13.1 6.4L15.1 6.6L15.1 9.4L13.1 9.6L12.7 10.5L14.0 12.0L12.0 14.0L10.5 12.7L9.6 13.1L9.4 15.1L6.6 15.1L6.4 13.1L5.5 12.7L4.0 14.0L2.0 12.0L3.3 10.5L2.9 9.6L0.9 9.4L0.9 6.6L2.9 6.4L3.3 5.5L2.0 4.0L4.0 2.0L5.5 3.3L6.4 2.9L6.6 0.9L9.4 0.9L9.6 2.9L10.5 3.3L12.0 2.0L14.0 4.0L12.7 5.5Z" />
+      <circle cx="8" cy="8" r="2.1" />
+    </svg>
+  );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { config as balanceConfig, type GameConfig } from '../data/config';
 import { factIds } from '../data/immunopedia';
-import { castAbility, createRun, differentiate, noAdaptations, placeImmuneCell, purchaseImmuneCellLevel, retreat, triggerApoptosis } from '../sim';
+import { castAbility, createRun, differentiate, noAdaptations, placeImmuneCell, purchaseImmuneCellLevel, contract, triggerApoptosis } from '../sim';
 import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import {
   discoverEntries,
@@ -34,7 +34,7 @@ describe('Entries encountered in a Run', () => {
     placeImmuneCell(run, 0, 'neutrophil');
     triggerApoptosis(run, 0);
     castAbility(run, 'inflammation');
-    retreat(run);
+    contract(run);
     expect(entriesEncountered(run)).toEqual(['lymphNode', 'neutrophil', 'inflammation', 'immunologicalMemory', 'apoptosis']);
   });
 

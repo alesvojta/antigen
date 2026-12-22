@@ -12,7 +12,7 @@ import {
   placeImmuneCell,
   purchaseImmuneCellLevel,
   purchaseRunUpgrade,
-  retreat,
+  contract,
   triggerApoptosis,
   newPathogenTypes,
   secondsIntoWave,
@@ -436,13 +436,13 @@ describe('Run', () => {
     });
   });
 
-  it('Retreat ends the Run at once with the same kind of summary', () => {
+  it('Contraction ends the Run at once with the same kind of summary', () => {
     const run = createRun(withConfig({ waves: { durationSeconds: 20 } }), 1);
     advanceRun(run, 45);
-    retreat(run);
+    contract(run);
 
     expect(run.runEnd).toEqual({
-      reason: 'retreat',
+      reason: 'contraction',
       waveReached: 3,
       pathogensDestroyed: run.pathogensDestroyed,
       durationSeconds: run.elapsedSeconds,
@@ -598,7 +598,7 @@ describe('placing Immune Cells', () => {
 
   it('refuses placement after Run End', () => {
     const run = createRun(placementConfig, 1, twoSlots);
-    retreat(run);
+    contract(run);
     expect(placeImmuneCell(run, 0, 'macrophage')).toEqual({ ok: false, reason: 'runEnded' });
   });
 });
@@ -675,7 +675,7 @@ describe('Immune Cell Levels', () => {
     expect(purchaseImmuneCellLevel(run, 0)).toEqual({ ok: false, reason: 'insufficientAtp' });
     expect(run.slots[0]!.immuneCell!.level).toBe(1);
     expect(run.atp).toBe(9);
-    retreat(run);
+    contract(run);
     expect(purchaseImmuneCellLevel(run, 0)).toEqual({ ok: false, reason: 'runEnded' });
   });
 });
@@ -722,7 +722,7 @@ describe('Apoptosis', () => {
     expect(apoptosisRefund(run, 0)).toBe(0);
     expect(triggerApoptosis(run, 0)).toEqual({ ok: false, reason: 'emptySlot' });
     placeImmuneCell(run, 0, 'macrophage');
-    retreat(run);
+    contract(run);
     expect(triggerApoptosis(run, 0)).toEqual({ ok: false, reason: 'runEnded' });
     expect(run.slots[0]!.immuneCell).not.toBeNull();
     expect(run.atp).toBe(980);
@@ -1597,7 +1597,7 @@ describe('Resistance and Mutation', () => {
   it('reports the Resistance at Run End', () => {
     const run = withImmuneCells(arena({}), 'macrophage');
     advanceRun(run, 2.005);
-    retreat(run);
+    contract(run);
     expect(run.runEnd!.resistance).toEqual({ phagocytosis: 0.06, chemical: 0, targeted: 0 });
   });
 });

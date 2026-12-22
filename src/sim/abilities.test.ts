@@ -5,7 +5,7 @@ import { pinBoss } from '../test/pinnedBoss';
 import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { castAbility, vaccinationTarget } from './abilities';
 import { noAdaptations } from './metaProgress';
-import { advanceRun, createRun, placeImmuneCell, retreat, type Run } from './run';
+import { advanceRun, createRun, placeImmuneCell, contract, type Run } from './run';
 
 /** Design numbers of the Abilities (M4-1) and the boss, independent of balancing. */
 const config = pinAbilities(pinBoss(withoutSlotSiteBonuses(realConfig)));
@@ -94,7 +94,7 @@ describe('Abilities in a Run', () => {
 
   it('nothing can be cast after Run End', () => {
     const run = createRun(arena(), 1, abilitiesOnly);
-    retreat(run);
+    contract(run);
     expect(castAbility(run, 'fever')).toEqual({ ok: false, reason: 'runEnded' });
     expect(castAbility(run, 'vaccination')).toEqual({ ok: false, reason: 'runEnded' });
   });

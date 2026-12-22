@@ -17,7 +17,7 @@ import {
   purchaseImmuneCellLevel,
   purchaseRunUpgrade,
   recordRunEnd,
-  retreat,
+  contract,
   slotIndicesInReach,
   triggerApoptosis,
   type AbilityCastResult,
@@ -557,9 +557,9 @@ export class GameController {
     this.notify();
   }
 
-  retreat(): void {
+  contract(): void {
     if (this.currentRun.runEnd) return;
-    retreat(this.currentRun);
+    contract(this.currentRun);
     this.recordRunEnd();
     this.notify();
   }

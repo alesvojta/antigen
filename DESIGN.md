@@ -57,7 +57,7 @@ Podrobnosti: [docs/design/slot-sites.md](docs/design/slot-sites.md).
 
 - Pathogeny se spawnují plynule, bez pauz. Počítadlo Wave řídí obtížnost, složení spawnu a výplatu.
 - Každá desátá Wave je Boss Wave.
-- Run končí Collapse (padne Lymph Node) nebo Retreat (dobrovolně). Obojí vede k Run End se stejnou Memory Payout.
+- Run končí Collapse (padne Lymph Node) nebo Contraction (dobrovolně). Obojí vede k Run End se stejnou Memory Payout.
 - **Délka:** první Run 1–2 minuty, rané Runy 3–5 minut, později 15–25 minut.
 - Pauza kdykoli. Rychlost 2× je Adaptation, 3× později.
 
@@ -184,7 +184,7 @@ Podrobnosti: [docs/design/pathogens.md](docs/design/pathogens.md), [docs/design/
 - Hráč dostává Memory i za dobu, kdy hra neběžela. Výše je procento Memory za minutu jeho nejlepšího Runu a započítává se nejvýš 8 hodin.
 - Vazba na nejlepší výkon motivuje k aktivnímu hraní a nedá se zneužít.
 - Plná automatizace (auto-restart Runů, auto-buy) je pozdější Adaptation.
-- (M3) Zisk je 5 % tempa nejlepšího Runu (Memory za minutu, každá dosažená Wave počítaná celá, aby se nevyplatil rychlý Retreat) za každou minutu pryč, nejvýš 8 h, pod 1 min nic. Čas drží uložená hra (`lastSeenAt`), simulace dostává dobu nepřítomnosti v parametru. Po návratu karta „Vítej zpět“. Uložená hra verze 4. Viz [offline-gain.md](docs/design/offline-gain.md).
+- (M3) Zisk je 5 % tempa nejlepšího Runu (Memory za minutu, každá dosažená Wave počítaná celá, aby se nevyplatil rychlý Contraction) za každou minutu pryč, nejvýš 8 h, pod 1 min nic. Čas drží uložená hra (`lastSeenAt`), simulace dostává dobu nepřítomnosti v parametru. Po návratu karta „Vítej zpět“. Uložená hra verze 4. Viz [offline-gain.md](docs/design/offline-gain.md).
 
 ### Habits (po MVP)
 
@@ -206,10 +206,11 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 ## UX
 
 - **Onboarding:** žádný tutoriál. UI se odhaluje postupně (panel se objeví, až je poprvé relevantní), doplněné jednořádkovými tipy.
-  - (M4-3) Adaptations se v Memory Tree odhalují podle Best Wave (Reveal Wave v datech), Retreat až po prvním Run End, okno Poškození až s Mutation. Čtyři Nudges dole na bojišti (Run Upgrades, umístění, Level, Ability), každá jen jednou. Viz [progressive-reveal.md](docs/design/progressive-reveal.md).
+  - (M4-3) Adaptations se v Memory Tree odhalují podle Best Wave (Reveal Wave v datech), Contraction až po prvním Run End, okno Poškození až s Mutation. Čtyři Nudges dole na bojišti (Run Upgrades, umístění, Level, Ability), každá jen jednou. Viz [progressive-reveal.md](docs/design/progressive-reveal.md).
 - **Přístupnost:** Damage Types se rozlišují barvou i tvarem a ikonou. Paleta je ověřená na deuteranopii, UI má minimální velikost písma.
 - **Čísla:** suffixy K/M/B/T, potom vědecký zápis, s přepínačem v nastavení. Lokalizuje se jen desetinný oddělovač.
   - (M5-2) Písmo v UI nejméně 12 px, přepínač zápisu čísel „1,2K“ / „1,2e3“ v hlavičce panelu (uložený), nedostupný typ ve Slotu dosažitelný klávesnicí, nápovědy (komponenta `Hint`) i na dotyk a fokus. Viz [accessibility.md](docs/design/accessibility.md).
+  - (po M5-3, z hraní) Nastavení (zvuk, jazyk, zápis čísel) je v hlavičce panelu schované za ikonou ozubeného kola na konci řádku s názvem a ve výchozím stavu sbalené. Větve Memory Tree jsou záložky se značkou počtu koupitelných Adaptations, aby se nemuselo scrollovat. Retreat je přejmenovaný na **Contraction (Útlum)**. Viz [accessibility.md](docs/design/accessibility.md).
 - **Zvuk (konec MVP):** procedurální SFX a ambientní „mikroskopický“ loop. Globální limiter souběžných zvuků je nutnost.
   - **Tenký řez (před M5):** 10 signálů s největší zpětnou vazbou (zničení Pathogenu, umístění, Level a milník, Differentiation, Apoptosis, Mutation, Boss Wave, poražený boss, Collapse jako flatline) a srdeční tep Lymph Node, který s klesajícím HP zrychluje. Vlastní syntéza ve Web Audio (organické, mokré a čvachtavé zvuky, alien ve smyslu biologického hororu), zvuková vrstva čte diff stavu Runu jako render, limiter na reálném čase. Ztlumení a hlasitost v uložené hře. Viz [audio.md](docs/design/audio.md).
 

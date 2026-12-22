@@ -46,7 +46,7 @@ function DamageOverviewPanel({
   return (
     <div class="damage-overview">
       {/* Subtle text tabs, the active one underlined. */}
-      <div class="damage-period" role="group" aria-label={t('damage.period')}>
+      <div class="text-tabs damage-period" role="group" aria-label={t('damage.period')}>
         {periods.map((option) => (
           <button key={option} type="button" aria-pressed={period === option} onClick={() => onPeriodChange(option)}>
             {t(`damage.periods.${option}`)}
