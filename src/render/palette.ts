@@ -16,6 +16,8 @@ export const palette = {
   hpHealthy: 0x7fd6a4,
   hpCritical: 0xe0605a,
   hpTrack: 0x1e2633,
+  /** Tissue Repair: soft "+" particles and a rim pulse on the Lymph Node. */
+  tissueRepair: 0x9ee6b8,
 
   /** Slot markers (empty and locked) and the selected Slot. */
   slotMarker: 0x8fb8de,
@@ -30,11 +32,25 @@ export const palette = {
   /** Ripple where a Pathogen was engulfed. */
   engulf: 0xf2d6ae,
   immuneCellRange: 0xe3b77f,
+  /** M1 Macrophage: a warmer, redder stain than the Macrophage. */
+  m1Macrophage: 0xe08f5e,
+  m1MacrophageMembrane: 0xf6c9a4,
+  /** M2 Macrophage: a calmer, cooler sage stain. */
+  m2Macrophage: 0xb3bf98,
+  m2MacrophageMembrane: 0xdde6c8,
+  /** A Differentiation choice is open: diamond badge (same as the UI marker) and the brief ring when it opens. */
+  differentiationAvailable: 0xf0d27a,
   /** Neutrophil: pale pink cytoplasm, purple segmented nucleus, fine lilac granules (Giemsa-like stain). */
   neutrophil: 0xe7b9cb,
   neutrophilMembrane: 0xf6dfe8,
   neutrophilNucleus: 0x7d5aa6,
   neutrophilGranule: 0xcaa3df,
+  /** Degranulating Neutrophil: more, brighter granules. */
+  degranulationGranule: 0xf3c8ff,
+  /** NETs: pale lilac chromatin fibres, trailing from a NETotic Neutrophil and laid as a mesh on the battlefield. */
+  netFibre: 0xe6d2f5,
+  /** Degranulation on a Pathogen: small droplets just off its rim. */
+  degranulation: 0xf29ad0,
   /** Oxidative burst: an expanding ring the size of the splash radius. */
   oxidativeBurst: 0xa8e6d6,
   /** Fine net of strands over a slowed Pathogen (a shape, not just a tint). */
@@ -43,6 +59,12 @@ export const palette = {
   bCell: 0x9fd0e0,
   bCellMembrane: 0xd4eef6,
   bCellNucleus: 0x4f3f8f,
+  /** Plasma Cell: more cytoplasm, a pale halo (Golgi) beside the eccentric nucleus. */
+  plasmaCell: 0x8fc0e8,
+  plasmaCellHalo: 0xe4f2fb,
+  /** Memory B Cell: small and dense. */
+  memoryBCell: 0x7fb4cc,
+  memoryBCellChromatin: 0x2c2160,
   /** Antibodies: Y-shaped projectiles, and the small Ys stuck on the rim of an Opsonized Pathogen. */
   antibody: 0xf2c46b,
 

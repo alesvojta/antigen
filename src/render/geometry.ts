@@ -67,3 +67,49 @@ export function lerpColor(from: number, to: number, amount: number): number {
   };
   return channel(16) | channel(8) | channel(0);
 }
+
+/** Strands in one NET mesh. */
+const NET_STRAND_COUNT = 10;
+
+/**
+ * The strands of a NET (GLOSSARY: NET) as line segments [x1, y1, x2, y2]
+ * around its centre: irregular chords that cross one another like a loose
+ * fibrous mesh, all inside `radius`. Stable per NET (`seed`, e.g. its id).
+ */
+export function netStrands(seed: number, radius: number): [number, number, number, number][] {
+  const strands: [number, number, number, number][] = [];
+  for (let i = 0; i < NET_STRAND_COUNT; i++) {
+    const start = ((i + idUnit(seed, 60 + i) * 0.8) / NET_STRAND_COUNT) * Math.PI * 2;
+    // Long chords (more than a quarter turn apart) so most strands cross the middle and each other.
+    const end = start + Math.PI * (0.55 + 0.4 * idUnit(seed, 80 + i));
+    const r1 = radius * (0.8 + 0.2 * idUnit(seed, 100 + i));
+    const r2 = radius * (0.8 + 0.2 * idUnit(seed, 120 + i));
+    strands.push([Math.cos(start) * r1, Math.sin(start) * r1, Math.cos(end) * r2, Math.sin(end) * r2]);
+  }
+  return strands;
+}
+
+/** A NET fades in over this long when laid… */
+const NET_FADE_IN_SECONDS = 0.15;
+/** …and fades out over its last this many seconds. */
+const NET_FADE_OUT_SECONDS = 1;
+
+/** Opacity of a NET (0–1): a quick fade-in when laid, a fade-out over its last second. */
+export function netOpacity(net: { readonly secondsLeft: number; readonly durationSeconds: number }): number {
+  const fadeIn = (net.durationSeconds - net.secondsLeft) / NET_FADE_IN_SECONDS;
+  const fadeOut = net.secondsLeft / NET_FADE_OUT_SECONDS;
+  return Math.max(0, Math.min(1, fadeIn, fadeOut));
+}
+
+/**
+ * Start and end angles (radians) of the dashes of a dashed circle: dashes of
+ * about `dashLength` px with `gapLength` px gaps, rounded to a whole number of
+ * periods so the pattern closes up evenly. PixiJS draws no dashed strokes.
+ */
+export function dashedCircleArcs(radius: number, dashLength: number, gapLength: number): [number, number][] {
+  const period = dashLength + gapLength;
+  const count = Math.max(1, Math.round((2 * Math.PI * radius) / period));
+  const step = (2 * Math.PI) / count;
+  const dash = step * (dashLength / period);
+  return Array.from({ length: count }, (_, index): [number, number] => [index * step, index * step + dash]);
+}

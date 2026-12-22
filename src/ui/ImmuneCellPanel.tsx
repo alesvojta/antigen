@@ -1,9 +1,12 @@
 import { Fragment } from 'preact';
 import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
-import type { ImmuneCell, Slot } from '../sim';
+import { canDifferentiate, immuneCellKind, type ImmuneCell, type Slot } from '../sim';
 import { CollapsibleSection } from './CollapsibleSection';
-import { immuneCellStatRows, milestoneProgressText } from './immuneCellView';
+import { immuneCellRole, immuneCellStatRows, milestoneProgressText } from './immuneCellView';
+import { DifferentiationChoice } from './DifferentiationChoice';
+import { immuneCellSynergies } from './differentiationView';
+import { SynergyLineItem } from './StatIcons';
 import { ApoptosisButton } from './ApoptosisButton';
 import { LevelUpButton } from './LevelUpButton';
 
@@ -70,6 +73,7 @@ function SlotItem({
   const run = controller.run;
   const language = getLanguage();
   const { immuneCell } = slot;
+  const differentiable = immuneCell !== null && canDifferentiate(immuneCell, run.config);
 
   return (
     <li class={selected ? 'slot selected' : 'slot'}>
@@ -82,8 +86,14 @@ function SlotItem({
         <span class="slot-name">{t('immuneCells.slot', { number: slot.index + 1 })}</span>
         <span class="slot-content">
           {immuneCell
-            ? `${t(`immuneCells.names.${immuneCell.immuneCellTypeId}`)} · ${t('immuneCells.level', { level: immuneCell.level })}`
+            ? `${t(`immuneCells.names.${immuneCellKind(immuneCell)}`)} · ${t('immuneCells.level', { level: immuneCell.level })}`
             : t('immuneCells.empty')}
+          {differentiable && !selected && (
+            <span class="differentiation-badge">
+              <span class="differentiation-marker" aria-hidden="true" />
+              {t('immuneCells.differentiation.available')}
+            </span>
+          )}
           {immuneCell && immuneCell.digestionSeconds > 0 && (
             <span class="digesting"> · {t('immuneCells.digesting')}</span>
           )}
@@ -110,6 +120,7 @@ function SlotItem({
         })}
 
       {immuneCell && <LevelUpButton controller={controller} immuneCell={immuneCell} disabled={ended} />}
+      {selected && immuneCell && <DifferentiationChoice controller={controller} immuneCell={immuneCell} disabled={ended} />}
 
       {selected && immuneCell && (
         <>
@@ -122,9 +133,21 @@ function SlotItem({
 }
 
 function ImmuneCellStats({ controller, immuneCell }: { controller: GameController; immuneCell: ImmuneCell }) {
-  const { config } = controller.run;
+  const { run } = controller;
+  const { config } = run;
+  const role = immuneCellRole(immuneCell);
+  const synergies = immuneCellSynergies(run, immuneCell);
+  const synergyLabel = t('immuneCells.synergy');
   return (
     <>
+      {role && <p class="immune-cell-role">{role}</p>}
+      {synergies.length > 0 && (
+        <div class="immune-cell-synergies">
+          {synergies.map((line) => (
+            <SynergyLineItem key={line.id} line={line} label={synergyLabel} showState />
+          ))}
+        </div>
+      )}
       <p class="milestone-progress">{milestoneProgressText(config, immuneCell.level)}</p>
       <dl class="immune-cell-stats">
         {immuneCellStatRows(config, immuneCell).map((row) => (

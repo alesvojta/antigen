@@ -1,12 +1,15 @@
 import {
+  differentiatedTypeIds,
   immuneCellTypeIds,
   runUpgradeIds,
+  type DifferentiatedTypeId,
   type GameConfig,
+  type ImmuneCellStatsConfig,
   type ImmuneCellTypeId,
   type LymphNodeConfig,
+  type NetConfig,
   type PathogenTypeId,
   type RunUpgradeConfig,
-  type ImmuneCellTypeConfig,
   type RunUpgradeId,
 } from '../data/config';
 import { resistedDamageTypes, type DamageType, type ResistanceValues, type ResistedDamageType } from './damage';
@@ -48,6 +51,12 @@ export interface Projectile {
   readonly speed: number;
   /** Immune Cell Type that fired it, or null for the Lymph Node. */
   readonly immuneCellTypeId: ImmuneCellTypeId | null;
+  /**
+   * Who fired it: the Immune Cell's kind at the time (its Differentiated Type
+   * once differentiated) or the Lymph Node. Its damage is recorded under it
+   * and its hit statuses are that kind's.
+   */
+  readonly source: DamageSource;
 }
 
 /**
@@ -73,6 +82,8 @@ export interface Pathogen {
   readonly slow: Slow | null;
   /** Opsonization in effect (from a B Cell's antibodies), or null; the Pathogen is Opsonized while set. */
   readonly opsonization: Opsonization | null;
+  /** Degranulation in effect (from a Degranulating Neutrophil), or null. */
+  readonly degranulation: Degranulation | null;
 }
 
 /**
@@ -94,6 +105,33 @@ export type Slow = TimedStatus;
 export type Opsonization = TimedStatus;
 
 /**
+ * GLOSSARY: Degranulation. Chemical damage over time; `strength` is the
+ * damage per second (before Resistance and Opsonization), recorded under `source`.
+ */
+export interface Degranulation extends TimedStatus {
+  readonly source: DamageSource;
+}
+
+/**
+ * GLOSSARY: NET. An area laid by a NETotic Neutrophil's attack: Pathogens
+ * whose centre is inside are strongly slowed; it deals no damage. NETs of an
+ * Immune Cell removed by Apoptosis stay until they expire.
+ */
+export interface Net {
+  readonly id: number;
+  readonly x: number;
+  readonly y: number;
+  readonly radius: number;
+  readonly secondsLeft: number;
+  /** Its full lifetime, e.g. for fading it out. */
+  readonly durationSeconds: number;
+  /** The Immune Cell that laid it. */
+  readonly immuneCellId: number;
+  /** Slow of the Pathogens inside (0.7 = 70 % slower). */
+  readonly slowStrength: number;
+}
+
+/**
  * Fixed place on the ring around the Lymph Node (GLOSSARY: Slot). Index 0 is
  * the first Slot unlocked; Slots unlock in coverage order N, S, E, W, then the
  * diagonals. Coordinates are screen-like: north is negative y.
@@ -110,6 +148,8 @@ export interface Slot {
 export interface ImmuneCell {
   readonly id: number;
   readonly immuneCellTypeId: ImmuneCellTypeId;
+  /** Its Differentiated Type after Differentiation, else null; its config then governs the Immune Cell. */
+  readonly differentiatedTypeId: DifferentiatedTypeId | null;
   readonly slotIndex: number;
   /** Same as its Slot's position. */
   readonly x: number;
@@ -121,6 +161,8 @@ export interface ImmuneCell {
   readonly damageMultiplier: number;
   readonly attacksPerSecond: number;
   readonly range: number;
+  /** Tissue Repair it adds to the Lymph Node's regeneration, in HP per second at this Level (0 for all but the M2 Macrophage). */
+  readonly tissueRepairPerSecond: number;
   /** ATP price of the next Level. */
   readonly levelCost: number;
   /** ATP the player has spent on it: placement plus every Level bought (Apoptosis returns a share). */
@@ -170,6 +212,13 @@ export type LevelPurchaseResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'insufficientAtp' | 'emptySlot' | 'runEnded' };
 
+export type DifferentiationResult =
+  | { readonly ok: true }
+  | {
+      readonly ok: false;
+      readonly reason: 'emptySlot' | 'levelTooLow' | 'alreadyDifferentiated' | 'otherImmuneCellType' | 'runEnded';
+    };
+
 export type ApoptosisResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly reason: 'emptySlot' | 'runEnded' };
@@ -185,10 +234,17 @@ export interface RunEndSummary {
   readonly resistance: ResistanceValues;
 }
 
-/** Who dealt damage: an Immune Cell Type (all its Immune Cells, antibodies included) or the Lymph Node. */
-export type DamageSource = ImmuneCellTypeId | 'lymphNode';
+/** What an Immune Cell currently is: its Immune Cell Type, or its Differentiated Type once differentiated. */
+export type ImmuneCellKindId = ImmuneCellTypeId | DifferentiatedTypeId;
 
-export const damageSources: readonly DamageSource[] = [...immuneCellTypeIds, 'lymphNode'];
+/**
+ * Who dealt damage: an Immune Cell kind (all Immune Cells of that kind,
+ * antibodies included; a differentiated Immune Cell counts under its
+ * Differentiated Type) or the Lymph Node.
+ */
+export type DamageSource = ImmuneCellKindId | 'lymphNode';
+
+export const damageSources: readonly DamageSource[] = [...immuneCellTypeIds, ...differentiatedTypeIds, 'lymphNode'];
 
 /**
  * Damage dealt over a stretch of the Run (the whole Run or one Wave): HP
@@ -214,7 +270,7 @@ export interface Mutation {
  * frame (the arrays may be replaced between steps); entity `id`s are stable
  * and unique within a Run, for matching sprites. Change it only through
  * `advanceRun`, the player actions (`placeImmuneCell`, `purchaseImmuneCellLevel`,
- * `triggerApoptosis`, `purchaseRunUpgrade`) and `retreat`.
+ * `differentiate`, `triggerApoptosis`, `purchaseRunUpgrade`) and `retreat`.
  */
 export interface Run {
   readonly config: GameConfig;
@@ -227,6 +283,8 @@ export interface Run {
   readonly lymphNode: LymphNode;
   readonly pathogens: readonly Pathogen[];
   readonly projectiles: readonly Projectile[];
+  /** NETs on the battlefield, oldest first. */
+  readonly nets: readonly Net[];
   /** All Slot positions, locked or not; `slots[i].index === i`. */
   readonly slots: readonly Slot[];
   /** Immune Cell Types the player may place in this Run. */
@@ -260,12 +318,18 @@ interface SlotState extends Mutable<Slot> {
 interface PathogenState extends Mutable<Pathogen> {
   slow: Mutable<TimedStatus> | null;
   opsonization: Mutable<TimedStatus> | null;
+  degranulation: Mutable<Degranulation> | null;
+}
+
+interface NetState extends Mutable<Net> {
+  slowRefreshSeconds: number;
 }
 
 interface RunState extends Mutable<Run> {
   lymphNode: Mutable<LymphNode>;
   pathogens: PathogenState[];
   projectiles: Mutable<Projectile>[];
+  nets: NetState[];
   slots: SlotState[];
   runUpgrades: Record<RunUpgradeId, Mutable<RunUpgradeState>>;
   secondsUntilAttack: number;
@@ -325,6 +389,7 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     },
     pathogens: [],
     projectiles: [],
+    nets: [],
     slots: createSlots(config, modifiers.unlockedSlotCount),
     unlockedImmuneCellTypes: modifiers.unlockedImmuneCellTypes,
     pathogensDestroyed: 0,
@@ -360,9 +425,47 @@ function noDamage(): MutableDamageRecord {
   return { bySource, pathogensDestroyed: 0 };
 }
 
-/** The Damage Type a source deals: its Immune Cell Type's, or Neutral for the Lymph Node. */
-function sourceDamageType(config: GameConfig, source: DamageSource): DamageType {
-  return source === 'lymphNode' ? 'neutral' : config.immuneCellTypes[source].damageType;
+/** The Immune Cell Type of an Immune Cell kind (a Differentiated Type's is the one it came from). */
+export function immuneCellTypeOf(config: GameConfig, kind: ImmuneCellKindId): ImmuneCellTypeId {
+  return isDifferentiatedTypeId(kind) ? config.differentiatedTypes[kind].from : kind;
+}
+
+function isDifferentiatedTypeId(kind: ImmuneCellKindId): kind is DifferentiatedTypeId {
+  return (differentiatedTypeIds as readonly string[]).includes(kind);
+}
+
+/**
+ * The Damage Type a source deals: its Immune Cell Type's (Differentiated
+ * Types keep it), or Neutral for the Lymph Node.
+ */
+export function damageSourceDamageType(config: GameConfig, source: DamageSource): DamageType {
+  return source === 'lymphNode' ? 'neutral' : config.immuneCellTypes[immuneCellTypeOf(config, source)].damageType;
+}
+
+/** The kind an Immune Cell currently is, which its damage is recorded under. */
+export function immuneCellKind(immuneCell: Pick<ImmuneCell, 'immuneCellTypeId' | 'differentiatedTypeId'>): ImmuneCellKindId {
+  return immuneCell.differentiatedTypeId ?? immuneCell.immuneCellTypeId;
+}
+
+/** Level 1 stats and effects of an Immune Cell kind. */
+export function immuneCellKindConfig(config: GameConfig, kind: ImmuneCellKindId): ImmuneCellStatsConfig {
+  return isDifferentiatedTypeId(kind) ? config.differentiatedTypes[kind] : config.immuneCellTypes[kind];
+}
+
+/**
+ * The config that governs an Immune Cell now: its Differentiated Type's once
+ * differentiated, else its Immune Cell Type's.
+ */
+export function governingConfig(
+  config: GameConfig,
+  immuneCell: Pick<ImmuneCell, 'immuneCellTypeId' | 'differentiatedTypeId'>,
+): ImmuneCellStatsConfig {
+  return immuneCellKindConfig(config, immuneCellKind(immuneCell));
+}
+
+/** The Differentiated Types an Immune Cell Type can differentiate into, in config order. */
+export function differentiatedTypesOf(config: GameConfig, immuneCellTypeId: ImmuneCellTypeId): DifferentiatedTypeId[] {
+  return differentiatedTypeIds.filter((id) => config.differentiatedTypes[id].from === immuneCellTypeId);
 }
 
 /** Records `hp` removed from a Pathogen by `source`, in the Run and the current Wave. */
@@ -423,6 +526,7 @@ export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: I
   const immuneCell: ImmuneCellState = {
     id: state.nextEntityId++,
     immuneCellTypeId,
+    differentiatedTypeId: null,
     slotIndex,
     x: slot.x,
     y: slot.y,
@@ -431,6 +535,7 @@ export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: I
     damageMultiplier: 1,
     attacksPerSecond: 0,
     range: 0,
+    tissueRepairPerSecond: 0,
     levelCost: 0,
     investedAtp: placementCost,
     digestionSeconds: 0,
@@ -453,6 +558,39 @@ export function purchaseImmuneCellLevel(run: Run, slotIndex: number): LevelPurch
   state.atp -= immuneCell.levelCost;
   immuneCell.investedAtp += immuneCell.levelCost;
   immuneCell.level++;
+  applyLevel(state, immuneCell);
+  return { ok: true };
+}
+
+/**
+ * Whether the Differentiation choice is open for an Immune Cell: it has
+ * reached the Differentiation Level and is not differentiated yet. The choice
+ * is optional and stays open at every later Level; it never blocks Levels.
+ */
+export function canDifferentiate(
+  immuneCell: Pick<ImmuneCell, 'level' | 'differentiatedTypeId'>,
+  config: Pick<GameConfig, 'differentiationLevel'>,
+): boolean {
+  return immuneCell.differentiatedTypeId === null && immuneCell.level >= config.differentiationLevel;
+}
+
+/**
+ * GLOSSARY: Differentiation. At any Level from the Differentiation Level
+ * on, the Immune Cell in a Slot may become one of its Immune Cell Type's
+ * Differentiated Types, once and for free. Its stats are recomputed from the new type's Level 1
+ * stats at its current Level; Level, invested ATP and next Level cost stay.
+ */
+export function differentiate(run: Run, slotIndex: number, differentiatedTypeId: DifferentiatedTypeId): DifferentiationResult {
+  const state = internal(run);
+  const immuneCell = state.slots[slotIndex]?.immuneCell;
+  if (state.runEnd) return { ok: false, reason: 'runEnded' };
+  if (!immuneCell) return { ok: false, reason: 'emptySlot' };
+  if (immuneCell.differentiatedTypeId !== null) return { ok: false, reason: 'alreadyDifferentiated' };
+  if (immuneCell.level < state.config.differentiationLevel) return { ok: false, reason: 'levelTooLow' };
+  if (state.config.differentiatedTypes[differentiatedTypeId].from !== immuneCell.immuneCellTypeId) {
+    return { ok: false, reason: 'otherImmuneCellType' };
+  }
+  immuneCell.differentiatedTypeId = differentiatedTypeId;
   applyLevel(state, immuneCell);
   return { ok: true };
 }
@@ -484,7 +622,7 @@ export function apoptosisRefund(run: Run, slotIndex: number): number {
   return Math.floor(immuneCell.investedAtp * run.config.apoptosis.refundFraction + COST_EPSILON);
 }
 
-/** Stats of an Immune Cell Type at a Level, before any other modifier. */
+/** Stats of an Immune Cell kind at a Level, before any other modifier. */
 export interface ImmuneCellLevelStats {
   readonly damage: number;
   /** Milestone multiplier included in `damage`. */
@@ -494,21 +632,40 @@ export interface ImmuneCellLevelStats {
 }
 
 /**
- * Stats at `level`: each Level above 1 adds a share of the Level 1 damage and
- * attack speed; each milestone Level reached then multiplies the damage.
- * The UI uses it to preview the next Level.
+ * Stats at `level` of an Immune Cell Type or a Differentiated Type: each
+ * Level above 1 adds a share of the Level 1 damage and attack speed; each
+ * milestone Level reached then multiplies the damage. The UI uses it to
+ * preview the next Level.
  */
-export function immuneCellLevelStats(config: GameConfig, immuneCellTypeId: ImmuneCellTypeId, level: number): ImmuneCellLevelStats {
-  const typeConfig = config.immuneCellTypes[immuneCellTypeId];
+export function immuneCellLevelStats(config: GameConfig, kind: ImmuneCellKindId, level: number): ImmuneCellLevelStats {
+  const kindConfig = immuneCellKindConfig(config, kind);
   const levels = config.immuneCellLevels;
-  const levelsAbove1 = level - 1;
-  const damageMultiplier = levels.milestoneDamageMultiplier ** Math.floor(level / levels.milestoneInterval);
+  const damageMultiplier = milestoneMultiplier(config, level);
   return {
-    damage: typeConfig.damage * (1 + levels.damagePerLevel * levelsAbove1) * damageMultiplier,
+    damage: kindConfig.damage * damageLevelFactor(config, level),
     damageMultiplier,
-    attacksPerSecond: typeConfig.attacksPerSecond * (1 + levels.attackSpeedPerLevel * levelsAbove1),
-    range: typeConfig.range,
+    attacksPerSecond: kindConfig.attacksPerSecond * (1 + levels.attackSpeedPerLevel * (level - 1)),
+    range: kindConfig.range,
   };
+}
+
+/**
+ * Tissue Repair (HP per second added to the Lymph Node's regeneration) of an
+ * Immune Cell kind at `level`: it grows like damage, milestones included.
+ * 0 for kinds without Tissue Repair.
+ */
+export function tissueRepairAtLevel(config: GameConfig, kind: ImmuneCellKindId, level: number): number {
+  return (immuneCellKindConfig(config, kind).tissueRepairPerSecond ?? 0) * damageLevelFactor(config, level);
+}
+
+function milestoneMultiplier(config: GameConfig, level: number): number {
+  const levels = config.immuneCellLevels;
+  return levels.milestoneDamageMultiplier ** Math.floor(level / levels.milestoneInterval);
+}
+
+/** How much a Level 1 damage value is multiplied at `level`: per-Level gains, then milestones. */
+function damageLevelFactor(config: GameConfig, level: number): number {
+  return (1 + config.immuneCellLevels.damagePerLevel * (level - 1)) * milestoneMultiplier(config, level);
 }
 
 /** The first milestone Level above `level` (GLOSSARY: Level). */
@@ -517,10 +674,12 @@ export function nextMilestoneLevel(config: GameConfig, level: number): number {
   return (Math.floor(level / interval) + 1) * interval;
 }
 
-/** Sets an Immune Cell's stats and next Level cost from its Immune Cell Type and Level. */
+/** Sets an Immune Cell's stats and next Level cost from its kind and Level. */
 function applyLevel(state: RunState, immuneCell: ImmuneCellState): void {
   const levels = state.config.immuneCellLevels;
-  Object.assign(immuneCell, immuneCellLevelStats(state.config, immuneCell.immuneCellTypeId, immuneCell.level));
+  const kind = immuneCellKind(immuneCell);
+  Object.assign(immuneCell, immuneCellLevelStats(state.config, kind, immuneCell.level));
+  immuneCell.tissueRepairPerSecond = tissueRepairAtLevel(state.config, kind, immuneCell.level);
   immuneCell.levelCost = wholeAtpCost(levels.baseCost * levels.costGrowth ** (immuneCell.level - 1) * state.runUpgradeCostMultiplier);
 }
 
@@ -595,7 +754,9 @@ function step(state: RunState, dt: number): void {
   }
   regenerate(state, dt);
   movePathogens(state, dt);
+  degranulate(state, dt);
   expireStatuses(state, dt);
+  trapInNets(state, dt);
   lymphNodeAttack(state, dt);
   immuneCellsAttack(state, dt);
   moveProjectiles(state, dt);
@@ -648,7 +809,7 @@ export function resistanceGrows(config: GameConfig, share: number): boolean {
 /** A damage record summed per Damage Type of its sources. */
 export function damageByDamageType(config: GameConfig, record: DamageRecord): Record<DamageType, number> {
   const byDamageType: Record<DamageType, number> = { phagocytosis: 0, chemical: 0, targeted: 0, neutral: 0 };
-  for (const source of damageSources) byDamageType[sourceDamageType(config, source)] += record.bySource[source];
+  for (const source of damageSources) byDamageType[damageSourceDamageType(config, source)] += record.bySource[source];
   return byDamageType;
 }
 
@@ -668,22 +829,25 @@ function lymphNodeAttack(state: RunState, dt: number): void {
     damageType: 'neutral',
     speed: state.config.lymphNode.projectileSpeed,
     immuneCellTypeId: null,
+    source: 'lymphNode',
   });
   state.secondsUntilAttack += 1 / lymphNode.attacksPerSecond;
 }
 
 /**
- * Most Immune Cells strike directly: a Macrophage reaches out with
- * pseudopods, a Neutrophil releases an oxidative burst. An Immune Cell Type
- * with a projectile speed (the B Cell) fires a homing projectile instead,
- * whose hit lands on arrival (`moveProjectiles`). The target is the nearest
- * Pathogen in range; an Immune Cell Type that Opsonizes prefers the nearest
- * one not yet Opsonized and without an Opsonizing projectile on its way.
+ * Every Immune Cell fights as its governing config says (its Differentiated
+ * Type's once differentiated). Most strike directly: a Macrophage reaches out
+ * with pseudopods, a Neutrophil releases an Oxidative Burst. A kind with a
+ * projectile speed (B Cell, Plasma Cell, Memory B Cell) fires homing
+ * antibodies instead, whose hits land on arrival (`moveProjectiles`); targets
+ * come from `chooseTargets`.
  * A direct strike deals the Immune Cell's damage to the target through
  * `damagePathogen`, plus, with a splash radius, to every Pathogen within it
  * around the target (Pathogens split off by this attack are not hit), and
- * applies its hit statuses (slowing, Opsonization) to every Pathogen it hits.
- * A target at or below the Engulf threshold that the hit would not destroy is
+ * applies its hit statuses (Slow, Opsonization, Degranulation) to every
+ * Pathogen it hits; a NETotic Neutrophil also lays a NET at the target.
+ * A target at or below the Engulf threshold (a higher one against an
+ * Opsonized Pathogen for the M1 Macrophage) that the hit would not destroy is
  * Engulfed instead (destroyed outright) and Digestion starts; a hit that
  * destroys the Pathogen anyway is a normal kill, without Digestion.
  */
@@ -699,32 +863,35 @@ function immuneCellsAttack(state: RunState, dt: number): void {
     }
     if (immuneCell.secondsUntilAttack > TIME_EPSILON) continue;
 
-    const typeConfig = state.config.immuneCellTypes[immuneCell.immuneCellTypeId];
-    const target = typeConfig.opsonization
-      ? (nearestPathogenInRange(state, immuneCell, immuneCell.range, (pathogen) => !opsonizedOrAbout(state, pathogen)) ??
-        nearestPathogenInRange(state, immuneCell, immuneCell.range))
-      : nearestPathogenInRange(state, immuneCell, immuneCell.range);
+    const typeConfig = governingConfig(state.config, immuneCell);
+    const source = immuneCellKind(immuneCell);
+    const damageType = damageSourceDamageType(state.config, source);
+    const targets = chooseTargets(state, immuneCell, typeConfig);
+    const target = targets[0];
     if (!target) continue;
     immuneCell.secondsUntilAttack += 1 / immuneCell.attacksPerSecond;
     if (typeConfig.projectileSpeed !== undefined) {
-      state.projectiles.push({
-        id: state.nextEntityId++,
-        x: immuneCell.x,
-        y: immuneCell.y,
-        targetId: target.id,
-        damage: immuneCell.damage,
-        damageType: typeConfig.damageType,
-        speed: typeConfig.projectileSpeed,
-        immuneCellTypeId: immuneCell.immuneCellTypeId,
-      });
+      for (const projectileTarget of targets) {
+        state.projectiles.push({
+          id: state.nextEntityId++,
+          x: immuneCell.x,
+          y: immuneCell.y,
+          targetId: projectileTarget.id,
+          damage: immuneCell.damage,
+          damageType,
+          speed: typeConfig.projectileSpeed,
+          immuneCellTypeId: immuneCell.immuneCellTypeId,
+          source,
+        });
+      }
       immuneCell.lastStrike = { x: target.x, y: target.y, engulf: false, atSeconds: state.elapsedSeconds };
       continue;
     }
     const { x, y } = target;
     const splash = typeConfig.splashRadius === undefined ? [] : pathogensWithin(state, target, typeConfig.splashRadius);
-    const hitDestroys = damageTaken(state, target, immuneCell.damage, typeConfig.damageType) >= target.hp;
-    const engulf = !hitDestroys && target.hp <= target.maxHp * (typeConfig.engulfThreshold ?? 0);
-    const source = immuneCell.immuneCellTypeId;
+    const hitDestroys = damageTaken(state, target, immuneCell.damage, damageType) >= target.hp;
+    const engulfThreshold = (target.opsonization ? typeConfig.opsonizedEngulfThreshold : undefined) ?? typeConfig.engulfThreshold ?? 0;
+    const engulf = !hitDestroys && target.hp <= target.maxHp * engulfThreshold;
     if (engulf) {
       recordDamage(state, source, target.hp);
       destroyPathogen(state, target);
@@ -733,8 +900,95 @@ function immuneCellsAttack(state: RunState, dt: number): void {
       damagePathogen(state, target, immuneCell.damage, source);
     }
     for (const pathogen of splash) damagePathogen(state, pathogen, immuneCell.damage, source);
-    for (const pathogen of [target, ...splash]) applyHitStatuses(pathogen, typeConfig);
+    for (const pathogen of [target, ...splash]) {
+      applyHitStatuses(pathogen, typeConfig);
+      applyDegranulation(pathogen, typeConfig, immuneCell.damage, source);
+    }
+    if (typeConfig.net) layNet(state, immuneCell, typeConfig.net, x, y);
     immuneCell.lastStrike = { x, y, engulf, atSeconds: state.elapsedSeconds };
+  }
+}
+
+/**
+ * The Pathogens an Immune Cell's attack aims at, main target first: the
+ * nearest in range; for a kind that Opsonizes, the nearest not yet Opsonized
+ * and without an Opsonizing projectile on its way, else the nearest; for the
+ * Memory B Cell, the one with the most HP. A kind with several antibodies
+ * per attack (Plasma Cell) applies its rule again for each, never choosing a
+ * Pathogen twice, and fires fewer with fewer Pathogens in range.
+ */
+function chooseTargets(state: RunState, immuneCell: ImmuneCellState, typeConfig: ImmuneCellStatsConfig): PathogenState[] {
+  const targets: PathogenState[] = [];
+  const count = typeConfig.antibodiesPerAttack ?? 1;
+  const notChosen = (pathogen: PathogenState) => !targets.includes(pathogen);
+  for (let i = 0; i < count; i++) {
+    let target: PathogenState | undefined;
+    if (typeConfig.targetPriority === 'mostHp') {
+      target = mostHpPathogenInRange(state, immuneCell, immuneCell.range, notChosen);
+    } else if (typeConfig.opsonization) {
+      target =
+        nearestPathogenInRange(state, immuneCell, immuneCell.range, (p) => notChosen(p) && !opsonizedOrAbout(state, p)) ??
+        nearestPathogenInRange(state, immuneCell, immuneCell.range, notChosen);
+    } else {
+      target = nearestPathogenInRange(state, immuneCell, immuneCell.range, notChosen);
+    }
+    if (!target) break;
+    targets.push(target);
+  }
+  return targets;
+}
+
+/** The living Pathogen within `range` of `origin` with the most current HP (ties: the earliest spawned). */
+function mostHpPathogenInRange(
+  state: RunState,
+  origin: { readonly x: number; readonly y: number },
+  range: number,
+  filter: (pathogen: PathogenState) => boolean,
+): PathogenState | undefined {
+  let best: PathogenState | undefined;
+  for (const pathogen of state.pathogens) {
+    if (pathogen.hp <= 0 || !filter(pathogen)) continue;
+    if (Math.hypot(pathogen.x - origin.x, pathogen.y - origin.y) > range) continue;
+    if (!best || pathogen.hp > best.hp) best = pathogen;
+  }
+  return best;
+}
+
+/** Lays a NET at (x, y) for an Immune Cell; at its NET limit, its oldest NET goes. */
+function layNet(state: RunState, immuneCell: ImmuneCell, net: NetConfig, x: number, y: number): void {
+  const own = state.nets.filter((existing) => existing.immuneCellId === immuneCell.id);
+  if (own.length >= net.maxPerImmuneCell) {
+    const removed = new Set(own.slice(0, own.length - net.maxPerImmuneCell + 1));
+    state.nets = state.nets.filter((existing) => !removed.has(existing));
+  }
+  state.nets.push({
+    id: state.nextEntityId++,
+    x,
+    y,
+    radius: net.radius,
+    secondsLeft: net.durationSeconds,
+    durationSeconds: net.durationSeconds,
+    immuneCellId: immuneCell.id,
+    slowStrength: net.slowStrength,
+    slowRefreshSeconds: net.slowRefreshSeconds,
+  });
+}
+
+/**
+ * Ages the NETs and removes expired ones, then slows every Pathogen whose
+ * centre is inside a NET. The NET's Slow is short and renewed every step, so
+ * it ends soon after the Pathogen leaves; the strongest Slow applies as usual.
+ */
+function trapInNets(state: RunState, dt: number): void {
+  for (const net of state.nets) net.secondsLeft -= dt;
+  state.nets = state.nets.filter((net) => net.secondsLeft > TIME_EPSILON);
+  if (state.nets.length === 0) return;
+  for (const pathogen of state.pathogens) {
+    if (pathogen.hp <= 0) continue;
+    for (const net of state.nets) {
+      if (Math.hypot(pathogen.x - net.x, pathogen.y - net.y) > net.radius) continue;
+      pathogen.slow = strongestStatus(pathogen.slow, net.slowStrength, net.slowRefreshSeconds);
+    }
   }
 }
 
@@ -756,8 +1010,8 @@ function opsonizedOrAbout(state: RunState, pathogen: Pathogen): boolean {
   return state.projectiles.some(
     (projectile) =>
       projectile.targetId === pathogen.id &&
-      projectile.immuneCellTypeId !== null &&
-      state.config.immuneCellTypes[projectile.immuneCellTypeId].opsonization !== undefined,
+      projectile.source !== 'lymphNode' &&
+      immuneCellKindConfig(state.config, projectile.source).opsonization !== undefined,
   );
 }
 
@@ -799,8 +1053,8 @@ function moveProjectiles(state: RunState, dt: number): void {
     const distance = Math.hypot(dx, dy);
     const travel = projectile.speed * dt;
     if (distance <= travel) {
-      damagePathogen(state, target, projectile.damage, projectile.immuneCellTypeId ?? 'lymphNode');
-      if (projectile.immuneCellTypeId) applyHitStatuses(target, state.config.immuneCellTypes[projectile.immuneCellTypeId]);
+      damagePathogen(state, target, projectile.damage, projectile.source);
+      if (projectile.source !== 'lymphNode') applyHitStatuses(target, immuneCellKindConfig(state.config, projectile.source));
       continue;
     }
     projectile.x += (dx / distance) * travel;
@@ -812,13 +1066,13 @@ function moveProjectiles(state: RunState, dt: number): void {
 }
 
 /**
- * Single entry point for damage to Pathogens; modifiers (Resistance,
+ * Single entry point for damage to Pathogens (hits, antibodies, Degranulation); modifiers (Resistance,
  * Opsonization) apply in `damageTaken` for the source's Damage Type. Records
  * the HP actually removed (without overkill) for the source.
  */
 function damagePathogen(state: RunState, pathogen: PathogenState, amount: number, source: DamageSource): void {
   if (pathogen.hp <= 0) return;
-  const taken = damageTaken(state, pathogen, amount, sourceDamageType(state.config, source));
+  const taken = damageTaken(state, pathogen, amount, damageSourceDamageType(state.config, source));
   recordDamage(state, source, Math.min(taken, pathogen.hp));
   pathogen.hp -= taken;
   if (pathogen.hp <= 0) destroyPathogen(state, pathogen);
@@ -873,6 +1127,7 @@ function addPathogen(state: RunState, pathogenTypeId: PathogenTypeId, x: number,
     inContact: false,
     slow: null,
     opsonization: null,
+    degranulation: null,
   });
 }
 
@@ -882,13 +1137,16 @@ function pathogenSpeed(state: RunState, pathogen: Pathogen): number {
   return pathogen.slow ? speed * (1 - pathogen.slow.strength) : speed;
 }
 
-/** The timed Pathogen statuses, by field. */
-const timedStatusKeys = ['slow', 'opsonization'] as const satisfies readonly (keyof Pathogen)[];
+/** The Pathogen statuses a hit applies as configured, by field. */
+const hitStatusKeys = ['slow', 'opsonization'] as const satisfies readonly (keyof Pathogen)[];
 
-/** Applies the statuses an Immune Cell Type's hit inflicts (slowing, Opsonization) to a Pathogen it hit. */
-function applyHitStatuses(pathogen: PathogenState, typeConfig: ImmuneCellTypeConfig): void {
+/** The timed Pathogen statuses, by field. */
+const timedStatusKeys = [...hitStatusKeys, 'degranulation'] as const satisfies readonly (keyof Pathogen)[];
+
+/** Applies the statuses an Immune Cell kind's hit inflicts (slowing, Opsonization) to a Pathogen it hit. */
+function applyHitStatuses(pathogen: PathogenState, typeConfig: ImmuneCellStatsConfig): void {
   if (pathogen.hp <= 0) return;
-  for (const key of timedStatusKeys) {
+  for (const key of hitStatusKeys) {
     const status = typeConfig[key];
     if (status) pathogen[key] = strongestStatus(pathogen[key], status.strength, status.durationSeconds);
   }
@@ -903,6 +1161,33 @@ function strongestStatus(current: TimedStatus | null, strength: number, duration
   if (current && current.strength > strength) return { ...current };
   const secondsLeft = current && current.strength === strength ? Math.max(current.secondsLeft, durationSeconds) : durationSeconds;
   return { strength, secondsLeft };
+}
+
+/**
+ * GLOSSARY: Degranulation. A hit of `damage` by a kind with Degranulation
+ * makes the Pathogen take a share of it per second. The strongest applies
+ * (a stronger hit takes over, with its source); an equally strong one refreshes it.
+ */
+function applyDegranulation(pathogen: PathogenState, typeConfig: ImmuneCellStatsConfig, damage: number, source: DamageSource): void {
+  const degranulation = typeConfig.degranulation;
+  if (!degranulation || pathogen.hp <= 0) return;
+  const strength = damage * degranulation.damageFractionPerSecond;
+  const current = pathogen.degranulation;
+  if (current && current.strength > strength) return;
+  const { secondsLeft } = strongestStatus(current, strength, degranulation.durationSeconds);
+  pathogen.degranulation = { strength, secondsLeft, source };
+}
+
+/**
+ * Deals each step's share of Degranulation damage through `damagePathogen`
+ * (Resistance and Opsonization apply), which may destroy the Pathogen.
+ * Pathogens split off in this step are left for the next.
+ */
+function degranulate(state: RunState, dt: number): void {
+  for (const pathogen of [...state.pathogens]) {
+    const degranulation = pathogen.degranulation;
+    if (degranulation) damagePathogen(state, pathogen, degranulation.strength * dt, degranulation.source);
+  }
 }
 
 /** Counts down timed Pathogen statuses after the Pathogens moved. */
@@ -926,9 +1211,19 @@ function dealContactDamage(state: RunState, dt: number): void {
   }
 }
 
+/** Regeneration (Run Upgrade and Adaptations) plus Tissue Repair, up to max HP. */
 function regenerate(state: RunState, dt: number): void {
   const lymphNode = state.lymphNode;
-  lymphNode.hp = Math.min(lymphNode.maxHp, lymphNode.hp + lymphNode.regenerationPerSecond * dt);
+  const healing = lymphNode.regenerationPerSecond + tissueRepair(state);
+  lymphNode.hp = Math.min(lymphNode.maxHp, lymphNode.hp + healing * dt);
+}
+
+/**
+ * GLOSSARY: Tissue Repair. HP per second all placed Immune Cells (M2
+ * Macrophages) add to the Lymph Node's regeneration now.
+ */
+export function tissueRepair(run: Pick<Run, 'slots'>): number {
+  return run.slots.reduce((sum, slot) => sum + (slot.immuneCell?.tissueRepairPerSecond ?? 0), 0);
 }
 
 function movePathogens(state: RunState, dt: number): void {

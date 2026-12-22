@@ -1,4 +1,11 @@
-import { adaptationIds, runUpgradeIds, type AdaptationId, type GameConfig, type ImmuneCellTypeId } from '../data/config';
+import {
+  adaptationIds,
+  runUpgradeIds,
+  type AdaptationId,
+  type DifferentiatedTypeId,
+  type GameConfig,
+  type ImmuneCellTypeId,
+} from '../data/config';
 import {
   adaptationCost,
   isAdaptationAvailable,
@@ -14,6 +21,8 @@ import {
 import {
   advanceRun,
   createRun,
+  differentiate,
+  canDifferentiate,
   placeImmuneCell,
   purchaseImmuneCellLevel,
   purchaseRunUpgrade,
@@ -36,30 +45,55 @@ interface Purchase {
   readonly buy: () => boolean;
 }
 
+/** The Differentiated Type the greedy strategy chooses for each Immune Cell Type. */
+export type DifferentiationChoices = Readonly<Record<ImmuneCellTypeId, DifferentiatedTypeId>>;
+
+/** DESIGN.md "Rozhodnutí M2c-2": the bot's default Differentiations. */
+export const defaultDifferentiationChoices: DifferentiationChoices = {
+  macrophage: 'm1Macrophage',
+  neutrophil: 'degranulatingNeutrophil',
+  bCell: 'plasmaCell',
+};
+
 /**
  * Each second: while a Slot is empty, save ATP to place an Immune Cell there
  * (Slots in unlock order, Immune Cell Type from `immuneCellTypeForSlot`).
  * With every unlocked Slot filled, repeatedly buy the cheapest affordable Run
- * Upgrade or Level.
+ * Upgrade or Level. An Immune Cell differentiates as soon as it can, into
+ * `choices[its Immune Cell Type]`.
  */
-export const greedyStrategy: Strategy = {
-  decisionIntervalSeconds: 1,
-  decide: (run: Run) => {
-    const types = run.unlockedImmuneCellTypes;
-    if (types.length > 0) {
-      for (const slot of run.slots) {
-        if (!slot.unlocked || slot.immuneCell) continue;
-        if (!placeImmuneCell(run, slot.index, immuneCellTypeForSlot(slot.index, types)).ok) return;
+export function greedyStrategyWith(choices: DifferentiationChoices): Strategy {
+  return {
+    decisionIntervalSeconds: 1,
+    decide: (run: Run) => {
+      const types = run.unlockedImmuneCellTypes;
+      if (types.length > 0) {
+        for (const slot of run.slots) {
+          if (!slot.unlocked || slot.immuneCell) continue;
+          if (!placeImmuneCell(run, slot.index, immuneCellTypeForSlot(slot.index, types)).ok) return;
+        }
       }
-    }
-    for (;;) {
-      const cheapest = purchases(run)
-        .filter((purchase) => purchase.cost <= run.atp)
-        .reduce<Purchase | undefined>((best, next) => (!best || next.cost < best.cost ? next : best), undefined);
-      if (!cheapest || !cheapest.buy()) return;
-    }
-  },
-};
+      differentiateReady(run, choices);
+      for (;;) {
+        const cheapest = purchases(run)
+          .filter((purchase) => purchase.cost <= run.atp)
+          .reduce<Purchase | undefined>((best, next) => (!best || next.cost < best.cost ? next : best), undefined);
+        if (!cheapest || !cheapest.buy()) return;
+        differentiateReady(run, choices);
+      }
+    },
+  };
+}
+
+/** The greedy strategy with the default Differentiations. */
+export const greedyStrategy: Strategy = greedyStrategyWith(defaultDifferentiationChoices);
+
+/** Differentiates every Immune Cell whose Differentiation choice is open, as soon as it opens. */
+function differentiateReady(run: Run, choices: DifferentiationChoices): void {
+  for (const { index, immuneCell } of run.slots) {
+    if (immuneCell && canDifferentiate(immuneCell, run.config)) differentiate(run, index, choices[immuneCell.immuneCellTypeId]);
+  }
+}
 
 /** Placement order of the first Slots; B Cell is left out so both Neutrophils keep their splash. */
 const openingSlotOrder: readonly ImmuneCellTypeId[] = ['macrophage', 'neutrophil', 'neutrophil'];

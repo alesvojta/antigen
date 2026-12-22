@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config, type GameConfig } from '../data/config';
+import { setLanguage } from '../i18n';
 import { createRun, type Run } from '../sim';
-import { affordableRunUpgradeCount } from './runUpgradeView';
+import { affordableRunUpgradeCount, regenerationValueText } from './runUpgradeView';
+
+beforeEach(() => setLanguage('en'));
+afterEach(() => setLanguage('en'));
 
 // Base costs: damage 5, maxHp 5, attackSpeed 8, regeneration 8, range 10, atpGain 15.
 const withAtp = (run: Run, atp: number): Run => ({ ...run, atp });
@@ -21,5 +25,14 @@ describe('affordableRunUpgradeCount', () => {
       runUpgrades: { ...config.runUpgrades, range: { ...config.runUpgrades.range, maxLevel: 0 } },
     };
     expect(affordableRunUpgradeCount(withAtp(createRun(rangeMaxed, 1), 1000))).toBe(5);
+  });
+});
+
+describe('regenerationValueText', () => {
+  it('shows the Regeneration alone, or with the Tissue Repair of M2 Macrophages added', () => {
+    expect(regenerationValueText(0.5, 0)).toBe('0.5 HP/s');
+    expect(regenerationValueText(0.5, 2.25)).toBe('0.5 HP/s + 2.3 Tissue Repair');
+    setLanguage('cs');
+    expect(regenerationValueText(0.5, 1)).toBe('0,5 HP/s + 1 oprava tkáně');
   });
 });

@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { adaptationIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig } from '../data/config';
-import { advanceRun, createRun } from './run';
+import { adaptationIds, config, immuneCellTypeIds, runUpgradeIds, type AdaptationConfig, type GameConfig } from '../data/config';
+import { advanceRun, createRun, differentiatedTypesOf } from './run';
 import {
   greedyStrategy as greedy,
+  defaultDifferentiationChoices,
+  greedyStrategyWith,
   simulateMetaProgression,
   simulateRun,
   spendMemoryGreedily,
@@ -187,6 +189,25 @@ describe('greedy strategy with Immune Cells', () => {
   });
 });
 
+describe('greedy strategy and Differentiation', () => {
+  const unlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, lymphVessel: 3 };
+  const rich: GameConfig = { ...config, startingAtp: 10_000 };
+  const kinds = (run: ReturnType<typeof createRun>) => run.slots.filter((s) => s.unlocked).map((s) => s.immuneCell?.differentiatedTypeId);
+
+  it('differentiates at the Differentiation Level into M1 Macrophage, Degranulating Neutrophil and Plasma Cell by default, and levels on', () => {
+    const run = createRun(rich, 1, unlocked);
+    greedy.decide(run);
+    expect(kinds(run)).toEqual(['m1Macrophage', 'degranulatingNeutrophil', 'degranulatingNeutrophil', 'plasmaCell']);
+    expect(run.slots.every((s) => !s.immuneCell || s.immuneCell.level > config.differentiationLevel)).toBe(true);
+  });
+
+  it('takes the Differentiated Type chosen per Immune Cell Type', () => {
+    const run = createRun(rich, 1, unlocked);
+    greedyStrategyWith({ macrophage: 'm2Macrophage', neutrophil: 'netoticNeutrophil', bCell: 'memoryBCell' }).decide(run);
+    expect(kinds(run)).toEqual(['m2Macrophage', 'netoticNeutrophil', 'netoticNeutrophil', 'memoryBCell']);
+  });
+});
+
 describe('meta progression (balancing)', () => {
   const runs = simulateMetaProgression(config, { runCount: 10, firstSeed: 1, strategy: greedy, maxSeconds: TEN_MINUTES });
 
@@ -208,6 +229,23 @@ describe('meta progression (balancing)', () => {
       `Average Resistance at Run End over the ${mutating.length} Runs with Mutation:`,
       resistanceColumns({ phagocytosis: average('phagocytosis'), chemical: average('chemical'), targeted: average('targeted') }),
     );
+    // DESIGN.md "Rozhodnutí M2c-2": Run 10 with the other Differentiated Type of each pair.
+    const variants = immuneCellTypeIds.flatMap((immuneCellTypeId) =>
+      differentiatedTypesOf(config, immuneCellTypeId).map((differentiatedTypeId) => {
+        const choices = { ...defaultDifferentiationChoices, [immuneCellTypeId]: differentiatedTypeId };
+        const isDefault = defaultDifferentiationChoices[immuneCellTypeId] === differentiatedTypeId;
+        const variantRuns = isDefault
+          ? runs
+          : simulateMetaProgression(config, { runCount: 10, firstSeed: 1, strategy: greedyStrategyWith(choices), maxSeconds: TEN_MINUTES });
+        return {
+          differentiatedType: differentiatedTypeId,
+          default: isDefault,
+          'run 10 wave': variantRuns[9]!.waveReached,
+          ...resistanceColumns(variantRuns[9]!.resistance),
+        };
+      }),
+    );
+    console.table(variants);
   }
 
   it('is deterministic', () => {

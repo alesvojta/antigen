@@ -46,6 +46,34 @@ _Avoid_: Specialization, Branch, Evolution
 Varianta Immune Cell Type vzniklá Differentiation (např. B Cell → Plasma Cell nebo Memory B Cell).
 _Avoid_: Subclass, Specialization
 
+**M1 Macrophage** (cz: Makrofág M1):
+Differentiated Type Macrophage zaměřený na zabíjení: pohlcuje dřív a tráví kratší dobu, Opsonized Pathogeny pohltí ještě dřív.
+_Avoid_: Killer Macrophage, Žrout
+
+**M2 Macrophage** (cz: Makrofág M2):
+Differentiated Type Macrophage zaměřený na Tissue Repair: méně poškozuje, bez Engulf, a léčí Lymph Node.
+_Avoid_: Healer, Support Macrophage, Prezentér
+
+**NETotic Neutrophil** (cz: NETotický neutrofil):
+Differentiated Type Neutrophilu, který kromě Oxidative Burst rozprostírá NETs.
+_Avoid_: Net Neutrophil, Trapper
+
+**Degranulating Neutrophil** (cz: Degranulující neutrofil):
+Differentiated Type Neutrophilu, jehož zásahy způsobují Degranulation.
+_Avoid_: Poison Neutrophil, DoT Neutrophil
+
+**Plasma Cell** (cz: Plazmatická buňka):
+Differentiated Type B Cell, který každým útokem vystřelí několik slabých protilátek na různé Pathogeny.
+_Avoid_: Plasmocyte, Antibody Factory
+
+**Memory B Cell** (cz: Paměťový B-lymfocyt):
+Differentiated Type B Cell s protilátkami vysoké afinity: silná a dlouhá Opsonization Pathogenu s nejvíc HP v dosahu.
+_Avoid_: Memory Cell (samostatně, koliduje s Memory)
+
+**Tissue Repair** (cz: Oprava tkáně):
+Regenerace Lymph Node, kterou přidává M2 Macrophage.
+_Avoid_: Heal, Healing (to je Adaptation)
+
 **Antigen Presentation** (cz: Prezentace antigenu):
 Podpůrný efekt Dendritic Cell, který posiluje Immune Cells v sousedních Slotech a zpomaluje Mutation.
 _Avoid_: Buff, Aura, Support
@@ -97,6 +125,14 @@ _Avoid_: Splash, Explosion, AoE
 **Slow** (cz: Zpomalení):
 Dočasný stav Pathogenu, který snižuje jeho rychlost. Nesčítá se: platí nejsilnější a opakované použití jen obnoví trvání.
 _Avoid_: Freeze, Snare, Stun
+
+**NET** (cz: Síť NET):
+Neutrophil Extracellular Trap. Dočasná oblast na bojišti, kterou rozprostře NETotic Neutrophil. Pathogeny uvnitř jsou silně zpomalené, NET sám nepoškozuje.
+_Avoid_: Web, Trap Zone, Pavučina
+
+**Degranulation** (cz: Degranulace):
+Poškození v čase, které zásah Degranulating Neutrophilu způsobí zasaženým Pathogenům. Nesčítá se: platí nejsilnější a opakovaný zásah obnoví trvání.
+_Avoid_: Poison, Burn, DoT, Bleed
 
 **Opsonization** (cz: Opsonizace):
 Označení Pathogenu protilátkami, díky kterému dostává zvýšené poškození ze všech zdrojů. Označený Pathogen je **Opsonized** (cz: Opsonizovaný).

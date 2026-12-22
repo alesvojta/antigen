@@ -1,9 +1,24 @@
 import { Circle, Container, Graphics } from 'pixi.js';
-import type { ImmuneCellTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
-import type { ImmuneCell, Run, Slot } from '../sim';
-import { idUnit, SLOT_HIT_RADIUS } from './geometry';
+import {
+  canDifferentiate,
+  governingConfig,
+  immuneCellKind,
+  type ImmuneCell,
+  type ImmuneCellKindId,
+  type Run,
+  type Slot,
+} from '../sim';
+import { createDifferentiationMarkers, type DifferentiationMarker } from './differentiationMarker';
+import { dashedCircleArcs, idUnit, SLOT_HIT_RADIUS } from './geometry';
 import { palette } from './palette';
+
+function drawDashedCircle(graphics: Graphics, x: number, y: number, radius: number): void {
+  for (const [start, end] of dashedCircleArcs(radius, 5, 7)) {
+    graphics.moveTo(x + Math.cos(start) * radius, y + Math.sin(start) * radius).arc(x, y, radius, start, end);
+  }
+  graphics.stroke({ color: palette.differentiationAvailable, alpha: 0.35, width: 1 });
+}
 
 /**
  * Slots and Immune Cells on the battlefield (in battlefield units). Redrawn
@@ -11,7 +26,8 @@ import { palette } from './palette';
  * constantly. Slots are the only interactive part of the battlefield: a tap
  * selects one and opens its Slot menu (an HTML overlay: placement or a quick
  * Level up; the panel shows the details), hovering shows the range (for an
- * empty Slot, of the Immune Cell Type hovered in its menu: `slotRangePreview`).
+ * empty Slot, of the Immune Cell Type hovered in its menu: `slotRangePreview`;
+ * a hovered Differentiated Type's new range dashed: `differentiationRangePreview`).
  */
 export interface ImmuneCellLayer {
   /** Drawn under the Pathogens: Slot markers, range, Immune Cells, strikes. */
@@ -38,15 +54,62 @@ const BURST_SECONDS = 0.35;
 const B_CELL_RADIUS = 11;
 /** How long a B Cell pulses after releasing an antibody, in game seconds. */
 const ANTIBODY_RELEASE_SECONDS = 0.25;
+/** One breath of the ring around an Immune Cell whose Differentiation choice just opened, in real seconds. */
+const DIFFERENTIATION_BREATH_SECONDS = 1;
+
+/** How a Macrophage or one of its Differentiated Types looks. */
+interface MacrophageLook {
+  readonly fill: number;
+  readonly membrane: number;
+  readonly pseudopodCount: number;
+  /** Angular width of a pseudopod (smaller = sharper). */
+  readonly pseudopodWidth: number;
+  /** How far the pseudopods reach, relative to the radius. */
+  readonly pseudopodReach: number;
+  /** How much the outline wobbles (1 = the Macrophage's). */
+  readonly ripple: number;
+}
+
+const macrophageLooks = {
+  macrophage: {
+    fill: palette.macrophage,
+    membrane: palette.macrophageMembrane,
+    pseudopodCount: PSEUDOPOD_COUNT,
+    pseudopodWidth: 0.3,
+    pseudopodReach: 1,
+    ripple: 1,
+  },
+  // M1: hunting, so more and sharper pseudopods, and a warmer stain.
+  m1Macrophage: {
+    fill: palette.m1Macrophage,
+    membrane: palette.m1MacrophageMembrane,
+    pseudopodCount: 7,
+    pseudopodWidth: 0.14,
+    pseudopodReach: 1.25,
+    ripple: 1,
+  },
+  // M2: repairing, so a smooth, round outline with only gentle bulges, and a cooler stain.
+  m2Macrophage: {
+    fill: palette.m2Macrophage,
+    membrane: palette.m2MacrophageMembrane,
+    pseudopodCount: 2,
+    pseudopodWidth: 0.55,
+    pseudopodReach: 0.35,
+    ripple: 0.4,
+  },
+} as const satisfies Record<string, MacrophageLook>;
 
 export function createImmuneCellLayer(controller: GameController): ImmuneCellLayer {
   const container = new Container();
+  const differentiationMarkers = createDifferentiationMarkers();
   const slotMarkers = new Graphics();
   const range = new Graphics();
   const bodies = new Graphics();
   const strikes = new Graphics();
   const hitAreas = new Container();
   container.addChild(slotMarkers, range, strikes, bodies, hitAreas);
+  // Visuals never take pointer events: only the Slot hit areas do (see createBattlefield).
+  for (const visual of [slotMarkers, range, strikes, bodies]) visual.eventMode = 'none';
 
   let hoveredSlotIndex: number | null = null;
   const hitTargets: Container[] = [];
@@ -70,6 +133,14 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
     container,
     update(run, visualTime) {
       ensureHitTargets(run.slots);
+      const markers = differentiationMarkers.update(
+        run.runEnd === null
+          ? run.slots.flatMap(({ immuneCell }) =>
+              immuneCell ? [{ id: immuneCell.id, canDifferentiate: canDifferentiate(immuneCell, run.config) }] : [],
+            )
+          : [],
+        run.elapsedSeconds,
+      );
       const anyUnlocked = run.slots.some((slot) => slot.unlocked);
       const selectedIndex = controller.selectedSlotIndex;
       slotMarkers.clear();
@@ -102,7 +173,14 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
               .stroke({ color: palette.immuneCellRange, alpha: selected ? 0.45 : 0.25, width: 1.2 });
           }
         }
-        if (slot.immuneCell) drawImmuneCell(bodies, strikes, slot.immuneCell, run, visualTime);
+        // The range a hovered Differentiated Type would have, dashed beside the current one.
+        const differentiationRange = controller.differentiationRangePreview(slot.index);
+        if (differentiationRange > 0) drawDashedCircle(range, slot.x, slot.y, differentiationRange);
+        if (slot.immuneCell) {
+          drawImmuneCell(bodies, strikes, slot.immuneCell, run, visualTime);
+          const marker = markers.get(slot.immuneCell.id);
+          if (marker) drawDifferentiationMarker(slotMarkers, slot, marker, visualTime);
+        }
       }
     },
     destroy() {
@@ -112,19 +190,52 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
 }
 
 function drawImmuneCell(bodies: Graphics, strikes: Graphics, immuneCell: ImmuneCell, run: Run, visualTime: number): void {
-  const typeConfig = run.config.immuneCellTypes[immuneCell.immuneCellTypeId];
-  const immuneCellTypeId: ImmuneCellTypeId = immuneCell.immuneCellTypeId;
-  switch (immuneCellTypeId) {
+  const kindConfig = governingConfig(run.config, immuneCell);
+  const kind: ImmuneCellKindId = immuneCellKind(immuneCell);
+  const runSeconds = run.elapsedSeconds;
+  switch (kind) {
     case 'macrophage':
-      drawMacrophage(bodies, strikes, immuneCell, run.elapsedSeconds, visualTime, typeConfig.digestionSeconds ?? 0);
+    case 'm1Macrophage':
+    case 'm2Macrophage':
+      drawMacrophage(bodies, strikes, immuneCell, runSeconds, visualTime, kindConfig.digestionSeconds ?? 0, macrophageLooks[kind]);
       return;
     case 'neutrophil':
-      drawNeutrophil(bodies, strikes, immuneCell, run.elapsedSeconds, visualTime, typeConfig.splashRadius ?? 0);
+    case 'netoticNeutrophil':
+    case 'degranulatingNeutrophil':
+      drawNeutrophil(bodies, strikes, immuneCell, runSeconds, visualTime, kindConfig.splashRadius ?? 0, kind);
       return;
     case 'bCell':
-      drawBCell(bodies, immuneCell, run.elapsedSeconds, visualTime);
+      drawBCell(bodies, immuneCell, runSeconds, visualTime);
+      return;
+    case 'plasmaCell':
+      drawPlasmaCell(bodies, immuneCell, runSeconds, visualTime);
+      return;
+    case 'memoryBCell':
+      drawMemoryBCell(bodies, immuneCell, runSeconds, visualTime);
       return;
   }
+}
+
+/**
+ * An Immune Cell whose Differentiation choice is open: a small, quiet diamond
+ * badge (the same mark as in the UI) for as long as the choice stays open,
+ * and for a few seconds after it opens a breathing ring that fades out.
+ */
+function drawDifferentiationMarker(graphics: Graphics, slot: Slot, marker: DifferentiationMarker, time: number): void {
+  if (marker.ring > 0) {
+    const breath = 0.5 + 0.5 * Math.sin((time / DIFFERENTIATION_BREATH_SECONDS) * Math.PI * 2);
+    graphics
+      .circle(slot.x, slot.y, IMMUNE_CELL_RING_RADIUS * (0.94 + 0.08 * breath))
+      .stroke({ color: palette.differentiationAvailable, alpha: marker.ring * (0.35 + 0.45 * breath), width: 1.6 });
+  }
+  // Diamond badge at the upper right of the ring.
+  const bx = slot.x + IMMUNE_CELL_RING_RADIUS * Math.SQRT1_2;
+  const by = slot.y - IMMUNE_CELL_RING_RADIUS * Math.SQRT1_2;
+  const size = 3.4;
+  graphics
+    .poly([bx, by - size, bx + size, by, bx, by + size, bx - size, by])
+    .fill({ color: palette.differentiationAvailable, alpha: 0.45 })
+    .stroke({ color: palette.differentiationAvailable, alpha: 0.85, width: 1 });
 }
 
 function drawSlotMarker(graphics: Graphics, slot: Slot, selected: boolean, hovered: boolean): void {
@@ -162,6 +273,7 @@ function drawMacrophage(
   runSeconds: number,
   time: number,
   digestionTotal: number,
+  look: MacrophageLook,
 ): void {
   const seed = immuneCell.id;
   const radius = MACROPHAGE_RADIUS * (1 + 0.03 * Math.min(immuneCell.level - 1, 10));
@@ -176,22 +288,28 @@ function drawMacrophage(
   // 0 → 1 → 0 over the strike: the pseudopod shoots out, then retracts.
   const lunge = striking ? Math.sin((strikeAge / STRIKE_SECONDS) * Math.PI) : 0;
 
-  const pseudopods: { angle: number; extension: number }[] = [];
-  for (let k = 0; k < PSEUDOPOD_COUNT; k++) {
+  const pseudopods: { angle: number; extension: number; width: number }[] = [];
+  for (let k = 0; k < look.pseudopodCount; k++) {
+    // Spread around the cell with some jitter, so many pseudopods don't bunch up.
+    const base = ((k + idUnit(seed, 20 + k) * 0.7) / look.pseudopodCount) * Math.PI * 2;
     pseudopods.push({
-      angle: idUnit(seed, 20 + k) * Math.PI * 2 + 0.35 * Math.sin(time * 0.23 + k * 1.7),
-      extension: 0.3 + 0.2 * Math.sin(time * 0.6 + k * 2.1 + seed),
+      angle: base + 0.35 * Math.sin(time * 0.23 + k * 1.7),
+      extension: look.pseudopodReach * (0.3 + 0.2 * Math.sin(time * 0.6 + k * 2.1 + seed)),
+      width: look.pseudopodWidth,
     });
   }
-  if (striking) pseudopods.push({ angle: strikeAngle, extension: 0.55 * lunge });
+  if (striking) pseudopods.push({ angle: strikeAngle, extension: 0.55 * lunge, width: 0.3 });
 
   const points: number[] = [];
-  for (let i = 0; i < OUTLINE_POINTS; i++) {
-    const angle = (i / OUTLINE_POINTS) * Math.PI * 2;
-    let r = 1 + 0.06 * Math.sin(3 * angle + time * 0.9 + seed) + 0.04 * Math.sin(5 * angle - time * 1.3 + seed * 2);
+  // Pointier outlines need more points to stay smooth.
+  const outlinePoints = OUTLINE_POINTS * 2;
+  for (let i = 0; i < outlinePoints; i++) {
+    const angle = (i / outlinePoints) * Math.PI * 2;
+    let r =
+      1 + look.ripple * (0.06 * Math.sin(3 * angle + time * 0.9 + seed) + 0.04 * Math.sin(5 * angle - time * 1.3 + seed * 2));
     for (const pseudopod of pseudopods) {
       const delta = Math.atan2(Math.sin(angle - pseudopod.angle), Math.cos(angle - pseudopod.angle));
-      r += pseudopod.extension * Math.exp(-(delta * delta) / (2 * 0.3 * 0.3));
+      r += pseudopod.extension * Math.exp(-(delta * delta) / (2 * pseudopod.width * pseudopod.width));
     }
     points.push(cx + Math.cos(angle) * r * radius, cy + Math.sin(angle) * r * radius);
   }
@@ -207,7 +325,7 @@ function drawMacrophage(
     strikes
       .moveTo(startX, startY)
       .lineTo(endX, endY)
-      .stroke({ color: palette.macrophageMembrane, alpha: 0.55 * fade, width: 2.5, cap: 'round' });
+      .stroke({ color: look.membrane, alpha: 0.55 * fade, width: 2.5, cap: 'round' });
     if (strike.engulf) {
       // Engulf: the pseudopods close around the Pathogen.
       strikes
@@ -218,10 +336,10 @@ function drawMacrophage(
 
   bodies
     .circle(cx, cy, radius * 1.55)
-    .fill({ color: palette.macrophage, alpha: 0.05 })
+    .fill({ color: look.fill, alpha: 0.05 })
     .poly(points)
-    .fill({ color: palette.macrophage, alpha: 0.3 })
-    .stroke({ color: palette.macrophageMembrane, alpha: 0.8, width: 1.5 });
+    .fill({ color: look.fill, alpha: 0.3 })
+    .stroke({ color: look.membrane, alpha: 0.8, width: 1.5 });
 
   // Kidney-like nucleus, off centre.
   const nucleusX = cx - radius * 0.28;
@@ -230,7 +348,7 @@ function drawMacrophage(
     .ellipse(nucleusX, nucleusY, radius * 0.4, radius * 0.28)
     .fill({ color: palette.macrophageNucleus, alpha: 0.5 })
     .circle(nucleusX + radius * 0.12, nucleusY - radius * 0.2, radius * 0.14)
-    .fill({ color: palette.macrophage, alpha: 0.35 });
+    .fill({ color: look.fill, alpha: 0.35 });
 
   for (let i = 0; i < LYSOSOME_COUNT; i++) {
     const angle = idUnit(seed * 7 + i, 30) * Math.PI * 2 + Math.sin(time * 0.4 + i) * 0.3;
@@ -248,7 +366,7 @@ function drawMacrophage(
     bodies
       .circle(vacuoleX, vacuoleY, radius * (0.25 + 0.2 * remaining))
       .fill({ color: palette.phagosome, alpha: 0.65 })
-      .stroke({ color: palette.macrophageMembrane, alpha: 0.5, width: 1 })
+      .stroke({ color: look.membrane, alpha: 0.5, width: 1 })
       .circle(vacuoleX, vacuoleY, radius * 0.2 * remaining)
       .fill({ color: palette.streptococcus, alpha: 0.7 * remaining });
   }
@@ -267,6 +385,7 @@ function drawNeutrophil(
   runSeconds: number,
   time: number,
   splashRadius: number,
+  kind: 'neutrophil' | 'netoticNeutrophil' | 'degranulatingNeutrophil',
 ): void {
   const seed = immuneCell.id;
   const radius = NEUTROPHIL_RADIUS * (1 + 0.03 * Math.min(immuneCell.level - 1, 10));
@@ -296,6 +415,8 @@ function drawNeutrophil(
     }
   }
 
+  if (kind === 'netoticNeutrophil') drawTrailingFibres(bodies, cx, cy, radius, seed, time);
+
   // A round cell whose membrane ripples only slightly; it swells a little as it bursts.
   const swell = bursting ? 0.06 * Math.sin((burstAge / BURST_SECONDS) * Math.PI) : 0;
   const points: number[] = [];
@@ -311,12 +432,20 @@ function drawNeutrophil(
     .fill({ color: palette.neutrophil, alpha: 0.3 })
     .stroke({ color: palette.neutrophilMembrane, alpha: 0.8, width: 1.3 });
 
-  for (let i = 0; i < NEUTROPHIL_GRANULE_COUNT; i++) {
+  // A Degranulating Neutrophil is packed with more, larger and brighter granules.
+  const degranulating = kind === 'degranulatingNeutrophil';
+  const granuleCount = degranulating ? NEUTROPHIL_GRANULE_COUNT * 2 : NEUTROPHIL_GRANULE_COUNT;
+  for (let i = 0; i < granuleCount; i++) {
     const angle = idUnit(seed * 11 + i, 40) * Math.PI * 2 + Math.sin(time * 0.5 + i) * 0.15;
-    const distance = (0.2 + idUnit(seed * 11 + i, 41) * 0.65) * radius;
+    const distance = (0.2 + idUnit(seed * 11 + i, 41) * 0.7) * radius;
+    const size = (0.55 + idUnit(i, 42) * 0.35) * (degranulating ? 1.35 : 1);
     bodies
-      .circle(cx + Math.cos(angle) * distance, cy + Math.sin(angle) * distance, 0.55 + idUnit(i, 42) * 0.35)
-      .fill({ color: palette.neutrophilGranule, alpha: 0.6 });
+      .circle(cx + Math.cos(angle) * distance, cy + Math.sin(angle) * distance, size)
+      .fill(
+        degranulating
+          ? { color: palette.degranulationGranule, alpha: 0.85 }
+          : { color: palette.neutrophilGranule, alpha: 0.6 },
+      );
   }
 
   // Three distinct nucleus lobes on a C-shaped arc, joined by thin strands.
@@ -335,6 +464,32 @@ function drawNeutrophil(
     .stroke({ color: palette.neutrophilNucleus, alpha: 0.6, width: radius * 0.07, cap: 'round', join: 'round' });
   for (const [x, y] of lobes) {
     bodies.circle(x, y, radius * 0.2).fill({ color: palette.neutrophilNucleus, alpha: 0.6 });
+  }
+}
+
+/**
+ * A NETotic Neutrophil trails a few loose chromatin fibres from its body,
+ * slowly swaying, like the strands of the NETs it lays.
+ */
+function drawTrailingFibres(bodies: Graphics, cx: number, cy: number, radius: number, seed: number, time: number): void {
+  const fibreCount = 4;
+  for (let i = 0; i < fibreCount; i++) {
+    const angle = ((i + idUnit(seed, 70 + i) * 0.6) / fibreCount) * Math.PI * 2 + Math.sin(time * 0.3 + i) * 0.15;
+    const length = radius * (0.9 + 0.5 * idUnit(seed, 75 + i));
+    const sway = Math.sin(time * 0.9 + i * 1.9 + seed) * 0.35;
+    const startX = cx + Math.cos(angle) * radius * 0.85;
+    const startY = cy + Math.sin(angle) * radius * 0.85;
+    const endAngle = angle + sway;
+    const endX = startX + Math.cos(endAngle) * length;
+    const endY = startY + Math.sin(endAngle) * length;
+    const bend = angle + Math.PI / 2;
+    const controlX = (startX + endX) / 2 + Math.cos(bend) * length * 0.25 * Math.sin(time * 0.7 + i);
+    const controlY = (startY + endY) / 2 + Math.sin(bend) * length * 0.25 * Math.sin(time * 0.7 + i);
+    bodies
+      .moveTo(startX, startY)
+      .quadraticCurveTo(controlX, controlY, endX, endY)
+      .stroke({ color: palette.netFibre, alpha: 0.55, width: 0.8, cap: 'round' });
+    bodies.circle(endX, endY, 0.8).fill({ color: palette.netFibre, alpha: 0.6 });
   }
 }
 
@@ -383,5 +538,99 @@ function drawBCell(bodies: Graphics, immuneCell: ImmuneCell, runSeconds: number,
   }
   bodies
     .circle(nucleusX - nucleusRadius * 0.35, nucleusY - nucleusRadius * 0.35, nucleusRadius * 0.22)
+    .fill({ color: 0xffffff, alpha: 0.12 });
+}
+
+/** Plasma Cells are larger than B Cells: an oval body full of antibody-making cytoplasm. */
+const PLASMA_CELL_RADIUS = 13;
+/** Memory B Cells are small, dense resting lymphocytes. */
+const MEMORY_B_CELL_RADIUS = 9;
+
+/** How much a B Cell kind pulses right after releasing antibodies (0–1). */
+function antibodyReleasePulse(immuneCell: ImmuneCell, runSeconds: number): number {
+  const strike = immuneCell.lastStrike;
+  const age = strike ? runSeconds - strike.atSeconds : Infinity;
+  return age >= 0 && age < ANTIBODY_RELEASE_SECONDS ? Math.sin((age / ANTIBODY_RELEASE_SECONDS) * Math.PI) : 0;
+}
+
+/**
+ * Plasma Cell by its real morphology: a larger, oval cell with an eccentric
+ * round nucleus at one end whose chromatin sits in clumps around its rim (the
+ * "cartwheel" or clock-face pattern), and a pale halo (the Golgi) beside it.
+ */
+function drawPlasmaCell(bodies: Graphics, immuneCell: ImmuneCell, runSeconds: number, time: number): void {
+  const seed = immuneCell.id;
+  const radius = PLASMA_CELL_RADIUS * (1 + 0.03 * Math.min(immuneCell.level - 1, 10));
+  const cx = immuneCell.x + Math.sin(time * 0.35 + seed) * 0.9;
+  const cy = immuneCell.y + Math.cos(time * 0.31 + seed * 5) * 0.9;
+  const pulse = antibodyReleasePulse(immuneCell, runSeconds);
+  // The long axis of the oval, slowly turning a little.
+  const axis = idUnit(seed, 54) * Math.PI * 2 + Math.sin(time * 0.15 + seed) * 0.15;
+  const cos = Math.cos(axis);
+  const sin = Math.sin(axis);
+  const at = (along: number, across: number): [number, number] => [cx + cos * along - sin * across, cy + sin * along + cos * across];
+
+  const points: number[] = [];
+  for (let i = 0; i < OUTLINE_POINTS; i++) {
+    const angle = (i / OUTLINE_POINTS) * Math.PI * 2;
+    const r = 1 + 0.05 * pulse + 0.02 * Math.sin(3 * angle + time * 1.1 + seed);
+    points.push(...at(Math.cos(angle) * radius * 1.3 * r, Math.sin(angle) * radius * 0.92 * r));
+  }
+  const [glowX, glowY] = at(0, 0);
+  bodies
+    .ellipse(glowX, glowY, radius * 1.7, radius * 1.7)
+    .fill({ color: palette.plasmaCell, alpha: 0.04 + 0.08 * pulse })
+    .poly(points)
+    .fill({ color: palette.plasmaCell, alpha: 0.35 })
+    .stroke({ color: palette.bCellMembrane, alpha: 0.8, width: 1.2 });
+
+  // Golgi halo towards the middle, then the eccentric nucleus at one end.
+  const [haloX, haloY] = at(radius * 0.05, 0);
+  bodies.circle(haloX, haloY, radius * 0.42).fill({ color: palette.plasmaCellHalo, alpha: 0.25 });
+  const [nucleusX, nucleusY] = at(radius * 0.62, 0);
+  const nucleusRadius = radius * 0.5;
+  bodies
+    .circle(nucleusX, nucleusY, nucleusRadius)
+    .fill({ color: palette.bCellNucleus, alpha: 0.22 })
+    .stroke({ color: palette.bCellNucleus, alpha: 0.8, width: 0.9 });
+  // Cartwheel: chromatin clumps evenly around the rim, one in the middle.
+  const spokes = 7;
+  for (let i = 0; i < spokes; i++) {
+    const angle = (i / spokes) * Math.PI * 2 + axis;
+    bodies
+      .circle(nucleusX + Math.cos(angle) * nucleusRadius * 0.66, nucleusY + Math.sin(angle) * nucleusRadius * 0.66, nucleusRadius * 0.15)
+      .fill({ color: palette.bCellNucleus, alpha: 0.95 });
+  }
+  bodies.circle(nucleusX, nucleusY, nucleusRadius * 0.17).fill({ color: palette.bCellNucleus, alpha: 0.95 });
+}
+
+/**
+ * Memory B Cell: a small, dense resting lymphocyte, its nucleus filling almost
+ * all of it, with a thin ring around it (the long-lived cell standing by).
+ */
+function drawMemoryBCell(bodies: Graphics, immuneCell: ImmuneCell, runSeconds: number, time: number): void {
+  const seed = immuneCell.id;
+  const radius = MEMORY_B_CELL_RADIUS * (1 + 0.03 * Math.min(immuneCell.level - 1, 10));
+  const cx = immuneCell.x + Math.sin(time * 0.33 + seed) * 0.6;
+  const cy = immuneCell.y + Math.cos(time * 0.29 + seed * 5) * 0.6;
+  const pulse = antibodyReleasePulse(immuneCell, runSeconds);
+
+  bodies
+    .circle(cx, cy, radius * 1.7)
+    .stroke({ color: palette.bCellMembrane, alpha: 0.35 + 0.3 * pulse, width: 0.8 })
+    .circle(cx, cy, radius * (1 + 0.05 * pulse))
+    .fill({ color: palette.memoryBCell, alpha: 0.55 })
+    .stroke({ color: palette.bCellMembrane, alpha: 0.9, width: 1.2 });
+  const nucleusRadius = radius * 0.82;
+  bodies.circle(cx, cy, nucleusRadius).fill({ color: palette.bCellNucleus, alpha: 0.85 });
+  for (let i = 0; i < 6; i++) {
+    const angle = idUnit(seed * 17 + i, 55) * Math.PI * 2;
+    const distance = idUnit(seed * 17 + i, 56) * nucleusRadius * 0.6;
+    bodies
+      .circle(cx + Math.cos(angle) * distance, cy + Math.sin(angle) * distance, nucleusRadius * 0.16)
+      .fill({ color: palette.memoryBCellChromatin, alpha: 0.6 });
+  }
+  bodies
+    .circle(cx - nucleusRadius * 0.35, cy - nucleusRadius * 0.35, nucleusRadius * 0.2)
     .fill({ color: 0xffffff, alpha: 0.12 });
 }

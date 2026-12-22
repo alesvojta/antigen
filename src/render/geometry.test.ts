@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { battlefieldToScreen, battlefieldTransform, cocciChainLength, fitScale, idUnit, lerpColor } from './geometry';
+import {
+  battlefieldToScreen,
+  battlefieldTransform,
+  cocciChainLength,
+  dashedCircleArcs,
+  fitScale,
+  idUnit,
+  lerpColor,
+  netOpacity,
+  netStrands,
+} from './geometry';
 
 describe('fitScale', () => {
   it('fits the battlefield circle into the smaller canvas side', () => {
@@ -59,5 +69,56 @@ describe('lerpColor', () => {
     expect(lerpColor(0x000000, 0xffffff, 0.5)).toBe(0x808080);
     expect(lerpColor(0x102030, 0xffffff, 0)).toBe(0x102030);
     expect(lerpColor(0x102030, 0xffffff, 2)).toBe(0xffffff);
+  });
+});
+
+describe('netStrands', () => {
+  const crosses = ([a, b, c, d]: readonly number[], [e, f, g, h]: readonly number[]) => {
+    const side = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) =>
+      Math.sign((qx - px) * (ry - py) - (qy - py) * (rx - px));
+    return side(a!, b!, c!, d!, e!, f!) !== side(a!, b!, c!, d!, g!, h!) && side(e!, f!, g!, h!, a!, b!) !== side(e!, f!, g!, h!, c!, d!);
+  };
+
+  it('draws irregular strands that stay inside the NET and cross each other', () => {
+    const strands = netStrands(7, 40);
+    expect(strands.length).toBeGreaterThanOrEqual(6);
+    for (const [x1, y1, x2, y2] of strands) {
+      expect(Math.hypot(x1, y1)).toBeLessThanOrEqual(40 + 1e-9);
+      expect(Math.hypot(x2, y2)).toBeLessThanOrEqual(40 + 1e-9);
+    }
+    const crossings = strands.flatMap((a, i) => strands.slice(i + 1).filter((b) => crosses(a, b))).length;
+    expect(crossings).toBeGreaterThanOrEqual(strands.length);
+  });
+
+  it('is stable per NET and differs between NETs', () => {
+    expect(netStrands(7, 40)).toEqual(netStrands(7, 40));
+    expect(netStrands(8, 40)).not.toEqual(netStrands(7, 40));
+  });
+});
+
+describe('netOpacity', () => {
+  it('is full while the NET lasts, fades in briefly and fades out over its last second', () => {
+    expect(netOpacity({ secondsLeft: 2, durationSeconds: 4 })).toBe(1);
+    expect(netOpacity({ secondsLeft: 0.5, durationSeconds: 4 })).toBeCloseTo(0.5);
+    expect(netOpacity({ secondsLeft: 0, durationSeconds: 4 })).toBe(0);
+    expect(netOpacity({ secondsLeft: 4, durationSeconds: 4 })).toBe(0);
+    expect(netOpacity({ secondsLeft: 3.9, durationSeconds: 4 })).toBeGreaterThan(0.5);
+  });
+});
+
+describe('dashedCircleArcs', () => {
+  it('splits the circle into evenly spaced dashes, each a dash-to-period share of its step', () => {
+    // Circumference 28 with 8 + 6 px periods: exactly two dashes.
+    const arcs = dashedCircleArcs(28 / (2 * Math.PI), 8, 6);
+    expect(arcs).toHaveLength(2);
+    expect(arcs[0]![0]).toBeCloseTo(0);
+    expect(arcs[0]![1]).toBeCloseTo((8 / 14) * Math.PI);
+    expect(arcs[1]![0]).toBeCloseTo(Math.PI);
+    expect(arcs[1]![1]).toBeCloseTo(Math.PI + (8 / 14) * Math.PI);
+  });
+
+  it('rounds to a whole number of periods so the dashes close up evenly', () => {
+    expect(dashedCircleArcs(200, 8, 6)).toHaveLength(90); // 1256.6 px / 14 px = 89.76
+    expect(dashedCircleArcs(0.5, 8, 6)).toHaveLength(1);
   });
 });

@@ -1,6 +1,15 @@
-import type { GameConfig, ImmuneCellTypeId } from '../data/config';
+import type { GameConfig } from '../data/config';
+import { differentiatedTypeRole } from './differentiationView';
 import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
-import { immuneCellLevelStats, nextMilestoneLevel, type ImmuneCell } from '../sim';
+import {
+  governingConfig,
+  immuneCellKind,
+  immuneCellLevelStats,
+  immuneCellTypeOf,
+  nextMilestoneLevel,
+  type ImmuneCell,
+  type ImmuneCellKindId,
+} from '../sim';
 
 /** Attack speed shows two decimals, so its small per-Level gains stay visible. */
 const attackSpeedFormat: FormatStatOptions = { smallValueDecimals: 2 };
@@ -22,10 +31,10 @@ export interface NextLevelPreview {
 }
 
 /** Damage now and after buying the next Level, calling out a milestone. */
-export function nextLevelPreview(config: GameConfig, immuneCellTypeId: ImmuneCellTypeId, level: number): NextLevelPreview {
+export function nextLevelPreview(config: GameConfig, kind: ImmuneCellKindId, level: number): NextLevelPreview {
   const language = getLanguage();
-  const current = formatStat(immuneCellLevelStats(config, immuneCellTypeId, level).damage, language);
-  const next = formatStat(immuneCellLevelStats(config, immuneCellTypeId, level + 1).damage, language);
+  const current = formatStat(immuneCellLevelStats(config, kind, level).damage, language);
+  const next = formatStat(immuneCellLevelStats(config, kind, level + 1).damage, language);
   const milestone = nextMilestoneLevel(config, level) === level + 1;
   const text = milestone
     ? t('immuneCells.values.nextLevelMilestone', { current, next, multiplier: config.immuneCellLevels.milestoneDamageMultiplier })
@@ -44,26 +53,38 @@ export interface ImmuneCellStatRow {
   readonly milestone?: boolean;
 }
 
+/** What the stat rows read from an Immune Cell. */
+export type ImmuneCellStatsInput = Pick<
+  ImmuneCell,
+  | 'immuneCellTypeId'
+  | 'differentiatedTypeId'
+  | 'level'
+  | 'damage'
+  | 'damageMultiplier'
+  | 'attacksPerSecond'
+  | 'range'
+  | 'tissueRepairPerSecond'
+>;
+
 /**
  * The stats the Immune Cell panel lists for an Immune Cell: the shared ones
- * (damage, Level, attack speed, range), then one row per mechanic its Immune
- * Cell Type has (Engulf and Digestion, splash, slow, Opsonization), each with a hint.
+ * (damage, Level, attack speed, range), then one row per mechanic its kind
+ * (Immune Cell Type, or Differentiated Type once differentiated) has, each with a hint.
  */
-export function immuneCellStatRows(
-  config: GameConfig,
-  immuneCell: Pick<ImmuneCell, 'immuneCellTypeId' | 'level' | 'damage' | 'damageMultiplier' | 'attacksPerSecond' | 'range'>,
-): ImmuneCellStatRow[] {
+export function immuneCellStatRows(config: GameConfig, immuneCell: ImmuneCellStatsInput): ImmuneCellStatRow[] {
   const language = getLanguage();
   const stat = (value: number) => formatStat(value, language);
-  const typeConfig = config.immuneCellTypes[immuneCell.immuneCellTypeId];
-  const preview = nextLevelPreview(config, immuneCell.immuneCellTypeId, immuneCell.level);
+  const kind = immuneCellKind(immuneCell);
+  const typeConfig = governingConfig(config, immuneCell);
+  const damageType = config.immuneCellTypes[immuneCellTypeOf(config, kind)].damageType;
+  const preview = nextLevelPreview(config, kind, immuneCell.level);
   const rows: ImmuneCellStatRow[] = [
     {
       key: 'damage',
       label: t('immuneCells.stats.damage'),
       value: t('immuneCells.values.damage', {
         value: stat(immuneCell.damage),
-        damageType: t(`immuneCells.damageTypes.${typeConfig.damageType}`),
+        damageType: t(`immuneCells.damageTypes.${damageType}`),
       }),
     },
   ];
@@ -84,11 +105,15 @@ export function immuneCellStatRows(
     { key: 'range', label: t('immuneCells.stats.range'), value: t('immuneCells.values.range', { value: stat(immuneCell.range) }) },
   );
   if ((typeConfig.engulfThreshold ?? 0) > 0) {
+    const engulf = stat((typeConfig.engulfThreshold ?? 0) * 100);
     rows.push(
       {
         key: 'engulf',
         label: t('immuneCells.stats.engulf'),
-        value: t('immuneCells.values.engulf', { value: stat((typeConfig.engulfThreshold ?? 0) * 100) }),
+        value:
+          typeConfig.opsonizedEngulfThreshold === undefined
+            ? t('immuneCells.values.engulf', { value: engulf })
+            : t('immuneCells.values.engulfOpsonized', { value: engulf, opsonized: stat(typeConfig.opsonizedEngulfThreshold * 100) }),
         hint: t('immuneCells.hints.engulf'),
       },
       {
@@ -129,6 +154,53 @@ export function immuneCellStatRows(
       hint: t('immuneCells.hints.opsonization'),
     });
   }
+  if (typeConfig.net) {
+    rows.push({
+      key: 'net',
+      label: t('immuneCells.stats.net'),
+      value: t('immuneCells.values.net', {
+        value: stat(typeConfig.net.slowStrength * 100),
+        radius: stat(typeConfig.net.radius),
+        seconds: stat(typeConfig.net.durationSeconds),
+      }),
+      hint: t('immuneCells.hints.net', { count: typeConfig.net.maxPerImmuneCell }),
+    });
+  }
+  if (typeConfig.degranulation) {
+    rows.push({
+      key: 'degranulation',
+      label: t('immuneCells.stats.degranulation'),
+      value: t('immuneCells.values.degranulation', {
+        value: stat(immuneCell.damage * typeConfig.degranulation.damageFractionPerSecond),
+        seconds: stat(typeConfig.degranulation.durationSeconds),
+      }),
+      hint: t('immuneCells.hints.degranulation'),
+    });
+  }
+  if ((typeConfig.antibodiesPerAttack ?? 1) > 1) {
+    rows.push({
+      key: 'antibodiesPerAttack',
+      label: t('immuneCells.stats.antibodiesPerAttack'),
+      value: t('immuneCells.values.antibodiesPerAttack', { count: typeConfig.antibodiesPerAttack ?? 1 }),
+      hint: t('immuneCells.hints.antibodiesPerAttack'),
+    });
+  }
+  if (typeConfig.targetPriority === 'mostHp') {
+    rows.push({
+      key: 'targetPriority',
+      label: t('immuneCells.stats.targetPriority'),
+      value: t('immuneCells.values.targetMostHp'),
+      hint: t('immuneCells.hints.targetMostHp'),
+    });
+  }
+  if (immuneCell.tissueRepairPerSecond > 0) {
+    rows.push({
+      key: 'tissueRepair',
+      label: t('immuneCells.stats.tissueRepair'),
+      value: t('immuneCells.values.tissueRepair', { value: stat(immuneCell.tissueRepairPerSecond) }),
+      hint: t('immuneCells.hints.tissueRepair'),
+    });
+  }
   return rows;
 }
 
@@ -148,4 +220,11 @@ export function apoptosisButtonText(config: GameConfig, refund: number, confirmi
       : t('immuneCells.apoptosis'),
     hint: t('immuneCells.apoptosisHint', { percent: formatStat(config.apoptosis.refundFraction * 100, language) }),
   };
+}
+
+/** The short role line of a differentiated Immune Cell, or null before Differentiation. */
+export function immuneCellRole(
+  immuneCell: Pick<ImmuneCell, 'differentiatedTypeId'>,
+): string | null {
+  return immuneCell.differentiatedTypeId === null ? null : differentiatedTypeRole(immuneCell.differentiatedTypeId);
 }

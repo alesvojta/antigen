@@ -40,7 +40,7 @@ export function Battlefield({ controller }: { controller: GameController }) {
   return (
     <>
       <div class="battlefield-canvas" ref={container} />
-      <SlotMenu controller={controller} transform={transform} canvasHost={container} />
+      <SlotMenu controller={controller} transform={transform} area={size} canvasHost={container} />
     </>
   );
 }

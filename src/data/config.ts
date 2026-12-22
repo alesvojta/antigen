@@ -22,6 +22,25 @@ export type ImmuneCellTypeId = 'macrophage' | 'neutrophil' | 'bCell';
 
 export const immuneCellTypeIds: readonly ImmuneCellTypeId[] = ['macrophage', 'neutrophil', 'bCell'];
 
+/** Differentiated Types (GLOSSARY: Differentiated Type), two per Immune Cell Type. */
+export type DifferentiatedTypeId =
+  | 'm1Macrophage'
+  | 'm2Macrophage'
+  | 'netoticNeutrophil'
+  | 'degranulatingNeutrophil'
+  | 'plasmaCell'
+  | 'memoryBCell';
+
+/** In pairs, in the order of their Immune Cell Types. */
+export const differentiatedTypeIds: readonly DifferentiatedTypeId[] = [
+  'm1Macrophage',
+  'm2Macrophage',
+  'netoticNeutrophil',
+  'degranulatingNeutrophil',
+  'plasmaCell',
+  'memoryBCell',
+];
+
 export type RunUpgradeId =
   | 'damage'
   | 'attackSpeed'
@@ -104,10 +123,12 @@ export interface SlotConfig {
   readonly ringRadius: number;
 }
 
-export interface ImmuneCellTypeConfig {
-  readonly damageType: DamageType;
-  /** ATP to place this Immune Cell Type into an empty Slot during a Run. */
-  readonly placementCost: number;
+/**
+ * Level 1 stats and effects of an Immune Cell Type or a Differentiated Type
+ * (everything that governs how an Immune Cell fights). Effects marked "does
+ * not grow with Level" stay as configured at every Level.
+ */
+export interface ImmuneCellStatsConfig {
   /** Damage per attack at Level 1. */
   readonly damage: number;
   /** Attacks per second at Level 1. */
@@ -117,13 +138,15 @@ export interface ImmuneCellTypeConfig {
   /**
    * Engulf: an attack on a Pathogen at or below this fraction of its max HP
    * destroys it outright, unless the normal hit would destroy it anyway
-   * (then it is a normal kill, without Digestion). 0 or absent = this Immune Cell Type never Engulfs.
+   * (then it is a normal kill, without Digestion). 0 or absent = never Engulfs.
    */
   readonly engulfThreshold?: number;
+  /** Engulf threshold against an Opsonized Pathogen (M1 Macrophage); absent = `engulfThreshold`. */
+  readonly opsonizedEngulfThreshold?: number;
   /** Digestion after an Engulf: seconds without attacking. */
   readonly digestionSeconds?: number;
   /**
-   * Splash (the Neutrophil's oxidative burst): an attack also hits every
+   * Splash (the Neutrophil's Oxidative Burst): an attack also hits every
    * Pathogen within this distance of the target's centre. Does not grow with Level.
    */
   readonly splashRadius?: number;
@@ -135,10 +158,65 @@ export interface ImmuneCellTypeConfig {
    */
   readonly projectileSpeed?: number;
   /**
-   * Every Pathogen an attack hits is Opsonized (the B Cell's antibodies), and
-   * the Immune Cell prefers targets not yet Opsonized. Does not grow with Level.
+   * Every Pathogen an attack hits is Opsonized (antibodies), and the Immune
+   * Cell prefers targets not yet Opsonized. Does not grow with Level.
    */
   readonly opsonization?: OpsonizationConfig;
+  /**
+   * Antibodies per attack (Plasma Cell), each at a different Pathogen chosen
+   * by the usual target rule; absent = 1.
+   */
+  readonly antibodiesPerAttack?: number;
+  /** 'mostHp': aims at the Pathogen in range with the most current HP (Memory B Cell); absent = the usual rule. */
+  readonly targetPriority?: 'mostHp';
+  /** Every attack lays a NET at its target (NETotic Neutrophil). Does not grow with Level. */
+  readonly net?: NetConfig;
+  /** Every Pathogen an attack hits suffers Degranulation (Degranulating Neutrophil). */
+  readonly degranulation?: DegranulationConfig;
+  /**
+   * Tissue Repair (M2 Macrophage): Lymph Node HP healed per second at Level 1,
+   * growing with Level like damage (milestones included).
+   */
+  readonly tissueRepairPerSecond?: number;
+}
+
+/** GLOSSARY: Immune Cell Type. */
+export interface ImmuneCellTypeConfig extends ImmuneCellStatsConfig {
+  /** Its Differentiated Types keep it too. */
+  readonly damageType: DamageType;
+  /** ATP to place this Immune Cell Type into an empty Slot during a Run. */
+  readonly placementCost: number;
+}
+
+/**
+ * GLOSSARY: Differentiated Type. Its own Level 1 stats replace those of its
+ * Immune Cell Type; the Damage Type stays that of the Immune Cell Type.
+ */
+export interface DifferentiatedTypeConfig extends ImmuneCellStatsConfig {
+  /** The Immune Cell Type that can differentiate into it. */
+  readonly from: ImmuneCellTypeId;
+}
+
+/** GLOSSARY: NET. A temporary area that strongly slows the Pathogens inside; it deals no damage. */
+export interface NetConfig {
+  readonly radius: number;
+  readonly durationSeconds: number;
+  /** Slow of every Pathogen whose centre is inside (0.7 = 70 % slower); the strongest Slow applies. */
+  readonly slowStrength: number;
+  /**
+   * The NET re-applies its Slow every step for this long, so it ends this
+   * soon after the Pathogen leaves the NET (or the NET expires).
+   */
+  readonly slowRefreshSeconds: number;
+  /** NETs per Immune Cell; a new one replaces its oldest. */
+  readonly maxPerImmuneCell: number;
+}
+
+/** GLOSSARY: Degranulation. Damage over time; the strongest applies, a repeat hit refreshes it. */
+export interface DegranulationConfig {
+  /** Damage per second as a fraction of the hit's damage (the Immune Cell's damage before modifiers). */
+  readonly damageFractionPerSecond: number;
+  readonly durationSeconds: number;
 }
 
 export interface SlowConfig {
@@ -293,6 +371,9 @@ export interface GameConfig {
   readonly slots: SlotConfig;
   readonly immuneCellTypes: Readonly<Record<ImmuneCellTypeId, ImmuneCellTypeConfig>>;
   readonly immuneCellLevels: ImmuneCellLevelConfig;
+  /** Level at which an Immune Cell chooses its Differentiated Type; no further Level until it has. */
+  readonly differentiationLevel: number;
+  readonly differentiatedTypes: Readonly<Record<DifferentiatedTypeId, DifferentiatedTypeConfig>>;
   readonly apoptosis: ApoptosisConfig;
   readonly pathogenTypes: Readonly<Record<PathogenTypeId, PathogenTypeConfig>>;
   readonly waves: WaveConfig;
@@ -368,6 +449,67 @@ export const config: GameConfig = {
     attackSpeedPerLevel: 0.05,
     milestoneInterval: 10,
     milestoneDamageMultiplier: 2,
+  },
+  // DESIGN.md "Rozhodnutí M2c-2 (Differentiation)".
+  differentiationLevel: 5,
+  differentiatedTypes: {
+    // Kills: less damage per hit than Macrophage, but Engulfs earlier and digests faster, Opsonized Pathogens earlier still.
+    m1Macrophage: {
+      from: 'macrophage',
+      damage: 19,
+      attacksPerSecond: 0.8,
+      range: 90,
+      engulfThreshold: 0.6,
+      opsonizedEngulfThreshold: 0.8,
+      digestionSeconds: 0.5,
+    },
+    // Repairs tissue: half the damage, no Engulf, heals the Lymph Node.
+    m2Macrophage: {
+      from: 'macrophage',
+      damage: 12.5,
+      attacksPerSecond: 0.8,
+      range: 90,
+      tissueRepairPerSecond: 0.5,
+    },
+    // Crowd control: slower bursts, each laying a NET.
+    netoticNeutrophil: {
+      from: 'neutrophil',
+      damage: 10,
+      attacksPerSecond: 0.7,
+      range: 80,
+      splashRadius: 35,
+      slow: { strength: 0.4, durationSeconds: 1.5 },
+      net: { radius: 40, durationSeconds: 4, slowStrength: 0.7, slowRefreshSeconds: 0.1, maxPerImmuneCell: 2 },
+    },
+    // Damage over time instead of the Slow.
+    degranulatingNeutrophil: {
+      from: 'neutrophil',
+      damage: 10,
+      attacksPerSecond: 1,
+      range: 80,
+      splashRadius: 35,
+      degranulation: { damageFractionPerSecond: 0.6, durationSeconds: 3 },
+    },
+    // Antibody factory: three weak antibodies at three Pathogens per attack.
+    plasmaCell: {
+      from: 'bCell',
+      damage: 2,
+      attacksPerSecond: 1.25,
+      range: 170,
+      projectileSpeed: 400,
+      opsonization: { strength: 0.75, durationSeconds: 4 },
+      antibodiesPerAttack: 3,
+    },
+    // High affinity: strong, long Opsonization of the toughest Pathogen in range.
+    memoryBCell: {
+      from: 'bCell',
+      damage: 12,
+      attacksPerSecond: 0.6,
+      range: 200,
+      projectileSpeed: 400,
+      opsonization: { strength: 1, durationSeconds: 8 },
+      targetPriority: 'mostHp',
+    },
   },
   // DESIGN.md "Rozhodnutí M2c-1": losing half the investment keeps a lineup change a decision.
   apoptosis: { refundFraction: 0.5 },

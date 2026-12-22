@@ -221,6 +221,22 @@ describe('GameController', () => {
       expect(listener).toHaveBeenCalledTimes(1);
     });
 
+    it('differentiates an Immune Cell at the Differentiation Level, notifying the UI', () => {
+      const controller = createController({ progress: macrophageUnlocked, config: richConfig });
+      controller.placeImmuneCell(1, 'macrophage');
+      const listener = vi.fn();
+      controller.subscribe(listener);
+
+      expect(controller.differentiate(1, 'm1Macrophage')).toEqual({ ok: false, reason: 'levelTooLow' });
+      expect(listener).not.toHaveBeenCalled();
+
+      while (controller.run.slots[1]!.immuneCell!.level < config.differentiationLevel) controller.purchaseImmuneCellLevel(1);
+      listener.mockClear();
+      expect(controller.differentiate(1, 'm2Macrophage')).toEqual({ ok: true });
+      expect(controller.run.slots[1]!.immuneCell?.differentiatedTypeId).toBe('m2Macrophage');
+      expect(listener).toHaveBeenCalledTimes(1);
+    });
+
     it('selects a Slot (for the panel and the range shown on the battlefield), only an unlocked one', () => {
       const controller = createController({ progress: macrophageUnlocked });
       const listener = vi.fn();
@@ -375,6 +391,68 @@ describe('GameController', () => {
         controller.retreat();
         controller.newRun();
         expect(controller.previewedImmuneCellTypeId).toBeNull();
+      });
+    });
+
+    describe('Differentiation range preview', () => {
+      const bCellUnlocked: MetaProgress = {
+        ...newMetaProgress(),
+        adaptations: { ...noAdaptations, macrophage: 1, lymphVessel: 1, neutrophil: 1, bCell: 1, atpReserve: 10 },
+      };
+      const bCellAtDifferentiationLevel = () => {
+        const controller = createController({ progress: bCellUnlocked, config: richConfig });
+        controller.placeImmuneCell(1, 'bCell');
+        while (controller.run.slots[1]!.immuneCell!.level < config.differentiationLevel) controller.purchaseImmuneCellLevel(1);
+        return controller;
+      };
+
+      it('shows the range a hovered Differentiated Type would have, only when it differs from now', () => {
+        const controller = bCellAtDifferentiationLevel();
+        expect(controller.differentiationRangePreview(1)).toBe(0);
+        controller.previewDifferentiation(1, 'memoryBCell');
+        expect(controller.differentiationRangePreview(1)).toBe(200);
+        expect(controller.differentiationRangePreview(0)).toBe(0);
+        controller.previewDifferentiation(1, 'plasmaCell'); // same range as the B Cell: nothing new to show
+        expect(controller.differentiationRangePreview(1)).toBe(0);
+        controller.previewDifferentiation(1, 'memoryBCell');
+        controller.previewDifferentiation(null);
+        expect(controller.differentiationRangePreview(1)).toBe(0);
+      });
+
+      it('ends with the choice, a closed or moved Slot menu, another selection and a new Run', () => {
+        const controller = bCellAtDifferentiationLevel();
+        controller.previewDifferentiation(1, 'memoryBCell');
+        controller.differentiate(1, 'memoryBCell');
+        expect(controller.differentiationRangePreview(1)).toBe(0);
+
+        const menu = bCellAtDifferentiationLevel();
+        menu.tapSlot(1);
+        menu.previewDifferentiation(1, 'memoryBCell');
+        menu.closeSlotMenu();
+        expect(menu.differentiationRangePreview(1)).toBe(0);
+
+        menu.tapSlot(1);
+        menu.previewDifferentiation(1, 'memoryBCell');
+        menu.tapSlot(0);
+        expect(menu.differentiationRangePreview(1)).toBe(0);
+
+        menu.selectSlot(1);
+        menu.previewDifferentiation(1, 'memoryBCell');
+        menu.selectSlot(null);
+        expect(menu.differentiationRangePreview(1)).toBe(0);
+
+        menu.previewDifferentiation(1, 'memoryBCell');
+        menu.retreat();
+        menu.newRun();
+        expect(menu.differentiationRangePreview(1)).toBe(0);
+      });
+
+      it('ignores a Differentiated Type the Immune Cell cannot become', () => {
+        const controller = bCellAtDifferentiationLevel();
+        controller.previewDifferentiation(1, 'm1Macrophage');
+        expect(controller.differentiationRangePreview(1)).toBe(0);
+        controller.previewDifferentiation(0, 'memoryBCell'); // empty Slot
+        expect(controller.differentiationRangePreview(0)).toBe(0);
       });
     });
 

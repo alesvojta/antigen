@@ -1,7 +1,11 @@
-import type { AdaptationId, GameConfig, ImmuneCellTypeId, RunUpgradeId } from '../data/config';
+import type { AdaptationId, DifferentiatedTypeId, GameConfig, ImmuneCellTypeId, RunUpgradeId } from '../data/config';
 import {
   advanceRun,
   createRun,
+  canDifferentiate,
+  differentiate,
+  differentiatedTypesOf,
+  immuneCellLevelStats,
   maxGameSpeed,
   newMetaProgress,
   placeImmuneCell,
@@ -13,6 +17,7 @@ import {
   triggerApoptosis,
   type AdaptationPurchaseResult,
   type ApoptosisResult,
+  type DifferentiationResult,
   type LevelPurchaseResult,
   type MetaProgress,
   type PlacementResult,
@@ -83,6 +88,10 @@ export class GameController {
   private currentSelectedSlotIndex: number | null = null;
   private currentSlotMenuSlotIndex: number | null = null;
   private currentPreviewedImmuneCellTypeId: ImmuneCellTypeId | null = null;
+  private currentPreviewedDifferentiation: {
+    readonly slotIndex: number;
+    readonly differentiatedTypeId: DifferentiatedTypeId;
+  } | null = null;
   private readonly onProgressChange: (progress: MetaProgress) => void;
 
   constructor(options: GameControllerOptions) {
@@ -153,6 +162,34 @@ export class GameController {
     const types = this.currentRun.unlockedImmuneCellTypes;
     const immuneCellTypeId = previewed ?? (types.length === 1 ? types[0]! : null);
     return immuneCellTypeId ? this.config.immuneCellTypes[immuneCellTypeId].range : 0;
+  }
+
+  /**
+   * Previews a Differentiated Type of the Immune Cell in a Slot while its
+   * choice button (Slot menu or panel card) is hovered or focused; null ends
+   * the preview. It also ends with the choice, when the Slot menu closes or
+   * moves, when the selection changes and with a new Run. The renderer reads
+   * it every frame, so UI listeners are not notified.
+   */
+  previewDifferentiation(slotIndex: number | null, differentiatedTypeId?: DifferentiatedTypeId): void {
+    this.currentPreviewedDifferentiation =
+      slotIndex === null || differentiatedTypeId === undefined ? null : { slotIndex, differentiatedTypeId };
+  }
+
+  /**
+   * Range the Immune Cell in a Slot would have as the previewed Differentiated
+   * Type at its current Level, shown as a dashed circle beside its current
+   * range; 0 when nothing is previewed there, the type is not one it can
+   * become now, or the range would not change.
+   */
+  differentiationRangePreview(slotIndex: number): number {
+    const preview = this.currentPreviewedDifferentiation;
+    if (!preview || preview.slotIndex !== slotIndex) return 0;
+    const immuneCell = this.currentRun.slots[slotIndex]?.immuneCell;
+    if (!immuneCell || !canDifferentiate(immuneCell, this.config)) return 0;
+    if (!differentiatedTypesOf(this.config, immuneCell.immuneCellTypeId).includes(preview.differentiatedTypeId)) return 0;
+    const range = immuneCellLevelStats(this.config, preview.differentiatedTypeId, immuneCell.level).range;
+    return range === immuneCell.range ? 0 : range;
   }
 
   get speed(): GameSpeed {
@@ -231,6 +268,16 @@ export class GameController {
     return result;
   }
 
+  /** Differentiation of the Immune Cell in a Slot into one of its Differentiated Types (once, free). */
+  differentiate(slotIndex: number, differentiatedTypeId: DifferentiatedTypeId): DifferentiationResult {
+    const result = differentiate(this.currentRun, slotIndex, differentiatedTypeId);
+    if (result.ok) {
+      this.currentPreviewedDifferentiation = null;
+      this.notify();
+    }
+    return result;
+  }
+
   /** Apoptosis of the Immune Cell in a Slot: the Slot is freed and part of the ATP invested comes back. */
   triggerApoptosis(slotIndex: number): ApoptosisResult {
     const result = triggerApoptosis(this.currentRun, slotIndex);
@@ -246,6 +293,7 @@ export class GameController {
     if (slotIndex !== null && !this.currentRun.slots[slotIndex]?.unlocked) return;
     if (this.currentSelectedSlotIndex === slotIndex) return;
     this.currentSelectedSlotIndex = slotIndex;
+    this.currentPreviewedDifferentiation = null;
     if (this.currentSlotMenuSlotIndex !== slotIndex) this.setSlotMenuSlotIndex(null);
     this.notify();
   }
@@ -298,6 +346,7 @@ export class GameController {
     this.currentRun = this.createRun();
     this.currentRunEndRecord = null;
     this.currentSelectedSlotIndex = null;
+    this.currentPreviewedDifferentiation = null;
     this.setSlotMenuSlotIndex(null);
     this.isPaused = false;
     this.notify();
@@ -319,9 +368,12 @@ export class GameController {
     return createRun(this.config, this.nextSeed(), this.currentProgress.adaptations);
   }
 
-  /** Opens, moves or closes (null) the Slot menu; a range preview belongs to the menu, so it ends with it. */
+  /** Opens, moves or closes (null) the Slot menu; a range preview belongs to the menu, so it ends with it (the Differentiation preview too). */
   private setSlotMenuSlotIndex(slotIndex: number | null): void {
-    if (this.currentSlotMenuSlotIndex !== slotIndex) this.currentPreviewedImmuneCellTypeId = null;
+    if (this.currentSlotMenuSlotIndex !== slotIndex) {
+      this.currentPreviewedImmuneCellTypeId = null;
+      this.currentPreviewedDifferentiation = null;
+    }
     this.currentSlotMenuSlotIndex = slotIndex;
   }
 

@@ -1,8 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { config, type GameConfig, type ImmuneCellTypeId } from '../data/config';
+import { config, type DifferentiatedTypeId, type GameConfig } from '../data/config';
 import { setLanguage } from '../i18n';
-import { immuneCellLevelStats } from '../sim';
-import { apoptosisButtonText, immuneCellStatRows, milestoneProgressText, nextLevelPreview } from './immuneCellView';
+import { immuneCellLevelStats, immuneCellTypeOf, tissueRepairAtLevel, type ImmuneCellKindId } from '../sim';
+import {
+  apoptosisButtonText,
+  immuneCellRole,
+  immuneCellStatRows,
+  milestoneProgressText,
+  nextLevelPreview,
+} from './immuneCellView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
@@ -47,10 +53,12 @@ describe('nextLevelPreview', () => {
 });
 
 describe('immuneCellStatRows', () => {
-  const at = (immuneCellTypeId: ImmuneCellTypeId, level: number) => ({
-    immuneCellTypeId,
+  const at = (kind: ImmuneCellKindId, level: number) => ({
+    immuneCellTypeId: immuneCellTypeOf(config, kind),
+    differentiatedTypeId: kind === immuneCellTypeOf(config, kind) ? null : (kind as DifferentiatedTypeId),
     level,
-    ...immuneCellLevelStats(config, immuneCellTypeId, level),
+    ...immuneCellLevelStats(config, kind, level),
+    tissueRepairPerSecond: tissueRepairAtLevel(config, kind, level),
   });
   const labelsAndValues = (rows: ReturnType<typeof immuneCellStatRows>) => rows.map((row) => [row.label, row.value]);
 
@@ -99,7 +107,86 @@ describe('immuneCellStatRows', () => {
   it('shows the milestone bonus once a milestone Level is reached, and flags a milestone next Level', () => {
     const rows = immuneCellStatRows(config, at('neutrophil', 10));
     expect(rows.find((row) => row.label === 'Milestone bonus')?.value).toBe('×2 damage');
-    expect(immuneCellStatRows(config, at('neutrophil', 9)).find((row) => row.label === 'Next Level')?.milestone).toBe(true);
+    expect(immuneCellStatRows(config, at('degranulatingNeutrophil', 9)).find((row) => row.label === 'Next Level')?.milestone).toBe(true);
+  });
+});
+
+describe('immuneCellStatRows of a Differentiated Type', () => {
+  const at = (kind: DifferentiatedTypeId, level: number) => ({
+    immuneCellTypeId: immuneCellTypeOf(config, kind),
+    differentiatedTypeId: kind,
+    level,
+    ...immuneCellLevelStats(config, kind, level),
+    tissueRepairPerSecond: tissueRepairAtLevel(config, kind, level),
+  });
+  const rows = (kind: DifferentiatedTypeId, level = 6) =>
+    immuneCellStatRows(config, at(kind, level)).map((row) => [row.label, row.value]);
+
+  it('reads its own config: an M1 Macrophage Engulfs earlier (more so when Opsonized) and digests faster', () => {
+    // Level 6: 19 × (1 + 5 × 0.25) = 42.75; Level 7: 19 × 2.5 = 47.5
+    expect(rows('m1Macrophage')).toEqual([
+      ['Damage', '43 (Phagocytosis)'],
+      ['Next Level', '43 → 48 damage'],
+      ['Attack Speed', '1/s'],
+      ['Range', '90'],
+      ['Engulf', 'at most 60% HP (80% if Opsonized)'],
+      ['Digestion', '0.5 s'],
+    ]);
+  });
+
+  it('shows the Tissue Repair of an M2 Macrophage and no Engulf', () => {
+    // Level 6: 0.5 × 2.25 = 1.125 HP/s
+    expect(rows('m2Macrophage').slice(-2)).toEqual([
+      ['Range', '90'],
+      ['Tissue Repair', '+1.1 HP/s'],
+    ]);
+    setLanguage('cs');
+    expect(rows('m2Macrophage').at(-1)).toEqual(['Oprava tkáně', '+1,1 HP/s']);
+  });
+
+  it('shows the NETs of a NETotic Neutrophil next to its Slow', () => {
+    expect(rows('netoticNeutrophil').slice(-2)).toEqual([
+      ['Slow', '−40% for 1.5 s'],
+      ['NET', '−70% inside, radius 40, for 4 s'],
+    ]);
+  });
+
+  it('shows the Degranulation of a Degranulating Neutrophil as damage per second', () => {
+    // Level 6: 10 × 2.25 = 22.5 damage per hit, 60 % of it per second = 13.5
+    expect(rows('degranulatingNeutrophil').slice(-2)).toEqual([
+      ['Splash Radius', '35'],
+      ['Degranulation', '14 damage/s for 3 s'],
+    ]);
+  });
+
+  it('shows the antibodies per attack of a Plasma Cell and the target of a Memory B Cell', () => {
+    expect(rows('plasmaCell').at(-1)).toEqual(['Antibodies', '3 per attack, each at another Pathogen']);
+    expect(rows('memoryBCell').slice(-2)).toEqual([
+      ['Opsonization', '+100% damage for 8 s'],
+      ['Target', 'The Pathogen with the most HP'],
+    ]);
+  });
+
+  it('explains every new mechanic row with a hint', () => {
+    const kinds: DifferentiatedTypeId[] = ['m1Macrophage', 'm2Macrophage', 'netoticNeutrophil', 'degranulatingNeutrophil', 'plasmaCell', 'memoryBCell'];
+    for (const kind of kinds) {
+      const unhinted = immuneCellStatRows(config, at(kind, 6))
+        .filter((row) => !row.hint)
+        .map((row) => row.key);
+      expect(unhinted.every((key) => ['damage', 'damageMultiplier', 'nextLevel', 'attackSpeed', 'range'].includes(key))).toBe(true);
+    }
+  });
+
+  it('previews the next Level as usual while the Differentiation choice is open', () => {
+    // Macrophage, Level 5: 25 × 2 = 50; Level 6: 25 × 2.25 = 56.25.
+    const available = {
+      immuneCellTypeId: 'macrophage' as const,
+      differentiatedTypeId: null,
+      level: 5,
+      ...immuneCellLevelStats(config, 'macrophage', 5),
+      tissueRepairPerSecond: 0,
+    };
+    expect(immuneCellStatRows(config, available).find((row) => row.key === 'nextLevel')?.value).toBe('50 → 56 damage');
   });
 });
 
@@ -116,5 +203,12 @@ describe('apoptosisButtonText', () => {
       hint: 'Imunitní buňka zanikne a uvolní svou Pozici. Vrátí 50 % vložených ATP.',
     });
     expect(apoptosisButtonText(cfg, 23, false).label).toBe('Apoptóza');
+  });
+});
+
+describe('immuneCellRole', () => {
+  it('gives a differentiated Immune Cell its short role, and nothing to an undifferentiated one', () => {
+    expect(immuneCellRole({ differentiatedTypeId: 'm2Macrophage' })).toBe('Heals the Lymph Node');
+    expect(immuneCellRole({ differentiatedTypeId: null })).toBeNull();
   });
 });

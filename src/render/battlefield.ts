@@ -1,9 +1,9 @@
 import { Application, Container, Graphics, GraphicsContext } from 'pixi.js';
 import type { PathogenTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
-import type { LymphNode, Pathogen, Projectile, Run } from '../sim';
+import { tissueRepair, type LymphNode, type Net, type Pathogen, type Projectile, type Run } from '../sim';
 import { createImmuneCellLayer } from './immuneCells';
-import { battlefieldTransform, cocciChainLength, idUnit, lerpColor } from './geometry';
+import { battlefieldTransform, cocciChainLength, idUnit, lerpColor, netOpacity, netStrands } from './geometry';
 import { cocciChainLengths, pathogenShape, type PathogenShape } from './pathogenShapes';
 import { palette } from './palette';
 
@@ -34,6 +34,16 @@ const OPSONIZATION_MARK_COUNT = 5;
 const OPSONIZATION_FADE_SECONDS = 0.5;
 /** Tiny Pathogens (Influenza) get marks no smaller than for this radius, so the Ys stay legible. */
 const MIN_MARKED_RADIUS = 7.5;
+/** The Degranulation droplets are drawn around a rim of this radius and scaled to each Pathogen Type. */
+const DEGRANULATION_RIM_RADIUS = 10;
+const DEGRANULATION_DROPLET_COUNT = 4;
+/** The Degranulation droplets fade out over its last this many seconds. */
+const DEGRANULATION_FADE_SECONDS = 0.4;
+/** Memory B Cell antibodies (high affinity) fly a little larger than other antibodies. */
+const MEMORY_B_CELL_ANTIBODY_SCALE = 1.4;
+/** Tissue Repair: "+" particles rising around the Lymph Node, each living this long (real seconds). */
+const TISSUE_REPAIR_PARTICLE_SECONDS = 2.4;
+const TISSUE_REPAIR_PARTICLE_COUNT = 3;
 
 interface PathogenDisplay {
   readonly root: Container;
@@ -43,6 +53,8 @@ interface PathogenDisplay {
   readonly slowNet: Graphics;
   /** Small antibody Ys on the rim while the Pathogen is Opsonized (shares one context). */
   readonly opsonizationMarks: Graphics;
+  /** Small droplets just off the rim while the Pathogen suffers Degranulation (shares one context). */
+  readonly degranulationDroplets: Graphics;
   id: number;
   lastHp: number;
   lastMaxHp: number;
@@ -80,12 +92,30 @@ export async function createBattlefield(
   const slide = drawSlide(controller.run.config.battlefield.radius);
   const rangeRing = new Graphics();
   const lymphNodeBody = new Graphics();
+  const tissueRepairCue = new Graphics();
   const hpRing = new Graphics();
   const immuneCellLayer = createImmuneCellLayer(controller);
+  const netLayer = new Graphics();
   const pathogenLayer = new Container();
   const projectileLayer = new Container();
-  world.addChild(slide, rangeRing, lymphNodeBody, hpRing, immuneCellLayer.container, pathogenLayer, projectileLayer);
+  world.addChild(
+    slide,
+    rangeRing,
+    lymphNodeBody,
+    tissueRepairCue,
+    hpRing,
+    immuneCellLayer.container,
+    netLayer,
+    pathogenLayer,
+    projectileLayer,
+  );
   app.stage.addChild(background, world);
+  // Only the Slot hit areas take pointer events. The stage is 'static', and Pixi
+  // hit-tests every descendant of an interactive parent, so a visual drawn over a
+  // Slot (a NET, a Pathogen, a projectile) would otherwise win the hit test and
+  // turn a tap on the Immune Cell under it into a tap on the empty battlefield.
+  const decorations = [background, slide, rangeRing, lymphNodeBody, tissueRepairCue, hpRing, netLayer, pathogenLayer, projectileLayer];
+  for (const decoration of decorations) decoration.eventMode = 'none';
   // A tap on the battlefield outside any Slot clears the selection and closes the Slot menu (Slot taps bubble here too).
   app.stage.eventMode = 'static';
   app.stage.hitArea = app.screen;
@@ -97,6 +127,7 @@ export async function createBattlefield(
   const projectileContexts = createProjectileContexts();
   const slowNetContext = createSlowNetContext();
   const opsonizationContext = createOpsonizationContext();
+  const degranulationContext = createDegranulationContext();
 
   const pathogenDisplays = new Map<number, PathogenDisplay>();
   const pathogenPool: PathogenDisplay[] = [];
@@ -142,10 +173,11 @@ export async function createBattlefield(
   };
 
   const acquirePathogenDisplay = (pathogen: Pathogen): PathogenDisplay => {
-    const display = pathogenPool.pop() ?? createPathogenDisplay(slowNetContext, opsonizationContext);
+    const display = pathogenPool.pop() ?? createPathogenDisplay(slowNetContext, opsonizationContext, degranulationContext);
     display.id = pathogen.id;
     display.slowNet.visible = false;
     display.opsonizationMarks.visible = false;
+    display.degranulationDroplets.visible = false;
     display.body.context = shapeFor(pathogen, pathogenContexts);
     display.body.tint = 0xffffff;
     display.hpBar.clear();
@@ -172,6 +204,7 @@ export async function createBattlefield(
       display.body.rotation = display.baseRotation + Math.sin(visualTime * 0.8 + display.wobblePhase) * wobble;
       updateSlowNet(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
       updateOpsonizationMarks(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
+      updateDegranulationDroplets(display, pathogen, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
 
       if (pathogen.hp !== display.lastHp || pathogen.maxHp !== display.lastMaxHp) {
         display.lastHp = pathogen.hp;
@@ -197,6 +230,7 @@ export async function createBattlefield(
       if (!display) {
         display = projectilePool.pop() ?? { graphics: new Graphics(), seenFrame: 0 };
         display.graphics.context = projectileShapeFor(projectile, projectileContexts);
+        display.graphics.scale.set(projectile.source === 'memoryBCell' ? MEMORY_B_CELL_ANTIBODY_SCALE : 1);
         projectileLayer.addChild(display.graphics);
         projectileDisplays.set(projectile.id, display);
       }
@@ -230,7 +264,9 @@ export async function createBattlefield(
     visualTime += realSeconds;
     layout(run);
     updateLymphNode(run.lymphNode);
+    drawTissueRepairCue(tissueRepairCue, run.lymphNode.radius, tissueRepair(run) > 0 && run.runEnd === null, visualTime);
     immuneCellLayer.update(run, visualTime);
+    drawNets(netLayer, run.nets);
     updatePathogens(run.pathogens, run.config.pathogenTypes);
     updateProjectiles(run.projectiles);
     app.render();
@@ -253,13 +289,18 @@ export async function createBattlefield(
       projectileContexts.antibody.destroy();
       slowNetContext.destroy();
       opsonizationContext.destroy();
+      degranulationContext.destroy();
       immuneCellLayer.destroy();
       app.destroy(true, { children: true });
     },
   };
 }
 
-function createPathogenDisplay(slowNetContext: GraphicsContext, opsonizationContext: GraphicsContext): PathogenDisplay {
+function createPathogenDisplay(
+  slowNetContext: GraphicsContext,
+  opsonizationContext: GraphicsContext,
+  degranulationContext: GraphicsContext,
+): PathogenDisplay {
   const root = new Container();
   const body = new Graphics();
   const hpBar = new Graphics();
@@ -267,13 +308,16 @@ function createPathogenDisplay(slowNetContext: GraphicsContext, opsonizationCont
   slowNet.visible = false;
   const opsonizationMarks = new Graphics(opsonizationContext);
   opsonizationMarks.visible = false;
-  root.addChild(body, slowNet, opsonizationMarks, hpBar);
+  const degranulationDroplets = new Graphics(degranulationContext);
+  degranulationDroplets.visible = false;
+  root.addChild(body, slowNet, degranulationDroplets, opsonizationMarks, hpBar);
   return {
     root,
     body,
     hpBar,
     slowNet,
     opsonizationMarks,
+    degranulationDroplets,
     id: 0,
     lastHp: 0,
     lastMaxHp: 0,
@@ -470,6 +514,100 @@ function createOpsonizationContext(): GraphicsContext {
     drawY(context, ux * fork, uy * fork, -ux, -uy, 3.6, 1);
   }
   return context;
+}
+
+/**
+ * A Pathogen suffering Degranulation sheds a few small droplets just off its
+ * rim, between where the Opsonization Ys sit: round dots, unlike the Ys and the
+ * slow net, so all three read by shape. They drift in and out slightly and
+ * fade out as the Degranulation runs out.
+ */
+function updateDegranulationDroplets(display: PathogenDisplay, pathogen: Pathogen, pathogenRadius: number, time: number): void {
+  const degranulation = pathogen.degranulation;
+  display.degranulationDroplets.visible = degranulation !== null;
+  if (!degranulation) return;
+  const breathe = 1 + 0.06 * Math.sin(time * 4 + display.wobblePhase);
+  display.degranulationDroplets.scale.set((Math.max(pathogenRadius, MIN_MARKED_RADIUS) / DEGRANULATION_RIM_RADIUS) * breathe);
+  display.degranulationDroplets.rotation = display.baseRotation + time * 0.5;
+  display.degranulationDroplets.alpha = Math.min(1, degranulation.secondsLeft / DEGRANULATION_FADE_SECONDS);
+}
+
+/** Droplets (a dot with a smaller one trailing outward) on a rim, offset from the Opsonization Ys. */
+function createDegranulationContext(): GraphicsContext {
+  const context = new GraphicsContext();
+  for (let i = 0; i < DEGRANULATION_DROPLET_COUNT; i++) {
+    const angle = ((i + 0.5) / DEGRANULATION_DROPLET_COUNT) * Math.PI * 2;
+    const ux = Math.cos(angle);
+    const uy = Math.sin(angle);
+    const r = DEGRANULATION_RIM_RADIUS + 1.6;
+    context
+      .circle(ux * r, uy * r, 1.8)
+      .fill({ color: palette.degranulation, alpha: 0.95 })
+      .circle(ux * (r + 2.6), uy * (r + 2.6), 0.85)
+      .fill({ color: palette.degranulation, alpha: 0.7 });
+  }
+  return context;
+}
+
+/**
+ * NETs as translucent fibrous meshes on the battlefield (under the
+ * Pathogens): irregular, slightly sagging strands crossing within the NET's
+ * radius, with a faint fill, fading in when laid and out over the last second.
+ */
+function drawNets(graphics: Graphics, nets: readonly Net[]): void {
+  graphics.clear();
+  for (const net of nets) {
+    const opacity = netOpacity(net);
+    if (opacity <= 0) continue;
+    graphics.circle(net.x, net.y, net.radius).fill({ color: palette.netFibre, alpha: 0.05 * opacity });
+    for (const [index, [x1, y1, x2, y2]] of netStrands(net.id, net.radius).entries()) {
+      // Each strand wavers sideways in a loose S, so the mesh looks like fibres, not sticks.
+      const sag = (0.5 + idUnit(net.id, 140 + index)) * net.radius * 0.22 * (index % 2 === 0 ? 1 : -1);
+      const length = Math.hypot(x2 - x1, y2 - y1) || 1;
+      const nx = (-(y2 - y1) / length) * sag;
+      const ny = ((x2 - x1) / length) * sag;
+      graphics
+        .moveTo(net.x + x1, net.y + y1)
+        .bezierCurveTo(
+          net.x + x1 + (x2 - x1) / 3 + nx,
+          net.y + y1 + (y2 - y1) / 3 + ny,
+          net.x + x1 + ((x2 - x1) * 2) / 3 - nx,
+          net.y + y1 + ((y2 - y1) * 2) / 3 - ny,
+          net.x + x2,
+          net.y + y2,
+        )
+        .stroke({ color: palette.netFibre, alpha: 0.38 * opacity, width: 0.8, cap: 'round' });
+    }
+  }
+}
+
+/**
+ * Tissue Repair: while any M2 Macrophage heals the Lymph Node, a faint green
+ * rim pulses and a few soft "+" marks rise from its edge and fade.
+ */
+function drawTissueRepairCue(graphics: Graphics, radius: number, active: boolean, time: number): void {
+  graphics.clear();
+  if (!active) return;
+  const pulse = 0.5 + 0.5 * Math.sin(time * 1.6);
+  graphics.circle(0, 0, radius * 1.08).stroke({ color: palette.tissueRepair, alpha: 0.12 + 0.12 * pulse, width: 2 });
+  for (let i = 0; i < TISSUE_REPAIR_PARTICLE_COUNT; i++) {
+    const phase = time / TISSUE_REPAIR_PARTICLE_SECONDS + i / TISSUE_REPAIR_PARTICLE_COUNT;
+    const cycle = Math.floor(phase);
+    const progress = phase - cycle;
+    // Each cycle a particle appears at another place along the rim.
+    const angle = idUnit(cycle * TISSUE_REPAIR_PARTICLE_COUNT + i, 150) * Math.PI * 2;
+    const distance = radius * (0.75 + 0.35 * progress);
+    const x = Math.cos(angle) * distance;
+    const y = Math.sin(angle) * distance - progress * 6;
+    const alpha = 0.55 * Math.sin(progress * Math.PI);
+    const arm = 2.4;
+    graphics
+      .moveTo(x - arm, y)
+      .lineTo(x + arm, y)
+      .moveTo(x, y - arm)
+      .lineTo(x, y + arm)
+      .stroke({ color: palette.tissueRepair, alpha, width: 1.2, cap: 'round' });
+  }
 }
 
 function drawPathogenHpBar(graphics: Graphics, pathogenRadius: number, fraction: number): void {

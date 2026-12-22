@@ -1,7 +1,9 @@
-import type { ImmuneCellTypeId } from '../data/config';
+import type { DifferentiatedTypeId, ImmuneCellTypeId } from '../data/config';
 import { formatNumber, formatStat, getLanguage, t } from '../i18n';
 import {
+  damageSourceDamageType,
   damageSources,
+  immuneCellKind,
   mutationShares,
   resistanceGrows,
   type DamageRecord,
@@ -42,9 +44,14 @@ export interface DamageOverview {
   readonly growthLegend: string | null;
 }
 
-/** What the overview reads from a Run: only placed Immune Cell Types matter from the Slots. */
+/** What the overview reads from a Run: only the kinds of the placed Immune Cells matter from the Slots. */
 export type DamageOverviewInput = Pick<Run, 'config' | 'mutationEnabled' | 'damageThisRun' | 'damageLastWave'> & {
-  readonly slots: readonly { readonly immuneCell: { readonly immuneCellTypeId: ImmuneCellTypeId } | null }[];
+  readonly slots: readonly {
+    readonly immuneCell: {
+      readonly immuneCellTypeId: ImmuneCellTypeId;
+      readonly differentiatedTypeId?: DifferentiatedTypeId | null;
+    } | null;
+  }[];
 };
 
 /** A fraction as a percentage, e.g. 0.425 → "43%". */
@@ -54,8 +61,9 @@ function percent(fraction: number): string {
 
 /**
  * The damage overview for the whole Run or the previous Wave (null before the
- * first Wave is completed): a row per Immune Cell Type placed now or with
- * damage in that period, and one for the Lymph Node.
+ * first Wave is completed): a row per Immune Cell kind (Immune Cell Type or
+ * Differentiated Type) placed now or with damage in that period, and one for
+ * the Lymph Node.
  */
 export function damageOverview(run: DamageOverviewInput, period: DamagePeriod): DamageOverview | null {
   const record: DamageRecord | null = period === 'run' ? run.damageThisRun : run.damageLastWave;
@@ -64,7 +72,10 @@ export function damageOverview(run: DamageOverviewInput, period: DamagePeriod): 
   const total = damageSources.reduce((sum, source) => sum + record.bySource[source], 0);
   const shares = period === 'lastWave' && run.mutationEnabled ? mutationShares(run.config, record) : null;
   const threshold = percent(run.config.mutation.decayBelowShare);
-  const placed = (source: DamageSource) => run.slots.filter((slot) => slot.immuneCell?.immuneCellTypeId === source).length;
+  const placed = (source: DamageSource) =>
+    run.slots.filter(
+      (slot) => slot.immuneCell && immuneCellKind({ differentiatedTypeId: null, ...slot.immuneCell }) === source,
+    ).length;
 
   const rows = damageSources
     .filter((source) => source === 'lymphNode' || placed(source) > 0 || record.bySource[source] > 0)
@@ -74,7 +85,7 @@ export function damageOverview(run: DamageOverviewInput, period: DamagePeriod): 
       if (source === 'lymphNode') {
         return { source, damageType: 'neutral', name: t('damage.lymphNode'), value: formatNumber(Math.round(damage), language), percent: percent(share), share, growth: null };
       }
-      const damageType = run.config.immuneCellTypes[source].damageType;
+      const damageType = damageSourceDamageType(run.config, source);
       const count = placed(source);
       const typeName = t(`immuneCells.names.${source}`);
       const name = count > 0 ? t('damage.immuneCellCount', { name: typeName, count }) : typeName;

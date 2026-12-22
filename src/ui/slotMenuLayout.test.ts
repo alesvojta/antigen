@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { slotMenuPlacement } from './slotMenuLayout';
+
+const area = { width: 1000, height: 900 };
+const base = { anchor: { x: 500, y: 400 }, side: 'right' as const, offset: 20, menuHeight: 200, area, margin: 8 };
+
+describe('slotMenuPlacement', () => {
+  it('centres the menu on the Slot when it fits, with the rest of the battlefield below it to grow into', () => {
+    expect(slotMenuPlacement(base)).toEqual({ side: 'right', x: 520, top: 300, maxHeight: 592 });
+  });
+
+  it('opens to the left with its right edge beside the Slot, so a wider menu grows away from it', () => {
+    expect(slotMenuPlacement({ ...base, side: 'left' })).toEqual({ side: 'left', x: 480, top: 300, maxHeight: 592 });
+  });
+
+  it('stays inside the battlefield near its top and bottom edges', () => {
+    expect(slotMenuPlacement({ ...base, anchor: { x: 500, y: 40 } }).top).toBe(8);
+    const nearBottom = slotMenuPlacement({ ...base, anchor: { x: 500, y: 860 } });
+    expect(nearBottom.top).toBe(692);
+    expect(nearBottom.maxHeight).toBe(200);
+  });
+
+  it('a menu taller than the battlefield starts at the top and scrolls', () => {
+    expect(slotMenuPlacement({ ...base, menuHeight: 1200 })).toEqual({ side: 'right', x: 520, top: 8, maxHeight: 884 });
+  });
+});

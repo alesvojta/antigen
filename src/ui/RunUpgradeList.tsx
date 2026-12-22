@@ -1,9 +1,9 @@
 import { runUpgradeIds, type RunUpgradeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
-import { runUpgradeStat } from '../sim';
+import { runUpgradeStat, tissueRepair } from '../sim';
 import { CollapsibleSection } from './CollapsibleSection';
-import { affordableRunUpgradeCount } from './runUpgradeView';
+import { affordableRunUpgradeCount, regenerationValueText } from './runUpgradeView';
 
 /**
  * Attack speed and the ATP Gain multiplier show two decimals, so their small
@@ -56,9 +56,9 @@ export function RunUpgradeList({
                 <span class="run-upgrade-name">{t(`runUpgrades.names.${id}`)}</span>
                 <span class="run-upgrade-level">{t('runUpgrades.level', { level: upgrade.level })}</span>
                 <span class="run-upgrade-value">
-                  {t(`runUpgrades.values.${id}`, {
-                    value: formatStat(value, language, statFormat[id]),
-                  })}
+                  {id === 'regeneration'
+                    ? regenerationValueText(value, tissueRepair(run))
+                    : t(`runUpgrades.values.${id}`, { value: formatStat(value, language, statFormat[id]) })}
                 </span>
                 <span class="run-upgrade-cost">
                   {maxed ? t('runUpgrades.maxLevel') : t('runUpgrades.cost', { cost: formatNumber(upgrade.cost, language) })}

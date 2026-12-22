@@ -1,14 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config, type ImmuneCellTypeId } from '../data/config';
 import { setLanguage } from '../i18n';
-import type { DamageRecord } from '../sim';
+import { damageSources, type DamageRecord } from '../sim';
 import { damageOverview, type DamageOverviewInput } from './damageView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
 
 const record = (bySource: Partial<DamageRecord['bySource']>, pathogensDestroyed = 0): DamageRecord => ({
-  bySource: { macrophage: 0, neutrophil: 0, bCell: 0, lymphNode: 0, ...bySource },
+  bySource: { ...(Object.fromEntries(damageSources.map((source) => [source, 0])) as DamageRecord['bySource']), ...bySource },
   pathogensDestroyed,
 });
 
