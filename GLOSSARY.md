@@ -222,9 +222,17 @@ _Avoid_: Memory Upgrade, Upgrade (samostatně), Perk, Research
 Nejvyšší Wave dosažená v kterémkoli Runu.
 _Avoid_: Highscore, Record
 
+**Best Memory per Minute** (cz: Rekordní paměť za minutu):
+Nejvyšší Memory Payout na minutu Runu ze všech Runů. Každá dosažená Wave se počítá celá, takže se nevyplatí brzký Retreat. Je základem pro Offline Gain.
+_Avoid_: Income Rate, Idle Rate, DPS
+
 **Offline Gain** (cz: Offline zisk):
-Memory získaná za dobu, kdy hra neběžela. Odvozuje se z nejlepšího Runu a je omezená časovým limitem.
+Memory získaná za dobu, kdy hra neběžela. Odvozuje se z Best Memory per Minute a je omezená časovým limitem.
 _Avoid_: Idle Income, AFK Reward
+
+**Save** (cz: Uložená hra):
+Trvalý záznam všeho, co přetrvává mezi Runy (Memory, Adaptations, Best Wave…), a UI preferencí. Rozehraný Run se neukládá. Hráč ho může exportovat a importovat jako text v sekci Záloha na obrazovce Memory Tree.
+_Avoid_: Savegame, Profile, Save Slot (koliduje se Slot)
 
 **Habit** (cz: Návyk):
 Pasivní modifikátor založený na skutečném faktoru ovlivňujícím imunitu (např. spánek, strava, pohyb). Hráč si jich před Runem vybírá omezený počet.

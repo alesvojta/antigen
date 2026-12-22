@@ -14,7 +14,7 @@
 | Boss Wave a Schistosoma | [boss-wave.md](docs/design/boss-wave.md) |
 | Slot Sites | [slot-sites.md](docs/design/slot-sites.md) |
 | Zvuk (tenký řez): signály, limiter, ovládání | [audio.md](docs/design/audio.md) |
-| Offline Gain, export a import savu | [offline-gain.md](docs/design/offline-gain.md) |
+| Offline Gain, export a import uložené hry | [offline-gain.md](docs/design/offline-gain.md) |
 
 ## Vize
 
@@ -170,14 +170,14 @@ Podrobnosti: [docs/design/pathogens.md](docs/design/pathogens.md), [docs/design/
 - **Procentní Adaptations:** statistiky Lymph Node (poškození, max. HP) posilují Adaptations procentem, které se s každou úrovní násobí, a ne pevnou hodnotou. Procento se uplatní až na součet základu a Run Upgrades, takže Adaptations neztrácejí váhu ani v pozdní části Runu, kdy většinu síly tvoří Run Upgrades. Pevný bonus by se vedle rostoucích Run Upgrades brzy ztratil.
 - **Tempo odemykání:** první Run je jen Lymph Node. Hned po něm jde levně odemknout Macrophage a první Slot. Další Slots (maximálně 8) mají exponenciálně rostoucí cenu.
 - **Pořadí odhalování:** statistiky a Immune Cell Types → Slots → Habits.
-- (M2c-1) **Počítadlo Runů:** meta progrese počítá dokončené Runy (`runsCompleted`). Počet se ukazuje jen na obrazovce Memory Tree („Odehrané runy“), ne během Runu ani v souhrnu Run End. Save přechází na verzi 2 a migrace nastaví 0.
+- (M2c-1) **Počítadlo Runů:** meta progrese počítá dokončené Runy (`runsCompleted`). Počet se ukazuje jen na obrazovce Memory Tree („Odehrané runy“), ne během Runu ani v souhrnu Run End. Uložená hra přechází na verzi 2 a migrace nastaví 0.
 
 ### Offline Gain
 
 - Hráč dostává Memory i za dobu, kdy hra neběžela. Výše je procento Memory za minutu jeho nejlepšího Runu a započítává se nejvýš 8 hodin.
 - Vazba na nejlepší výkon motivuje k aktivnímu hraní a nedá se zneužít.
 - Plná automatizace (auto-restart Runů, auto-buy) je pozdější Adaptation.
-- (M3) Zisk je 5 % tempa nejlepšího Runu (Memory za minutu, každá dosažená Wave počítaná celá, aby se nevyplatil rychlý Retreat) za každou minutu pryč, nejvýš 8 h, pod 1 min nic. Čas drží save (`lastSeenAt`), simulace dostává dobu nepřítomnosti v parametru. Po návratu karta „Vítej zpět“. Save verze 4. Viz [offline-gain.md](docs/design/offline-gain.md).
+- (M3) Zisk je 5 % tempa nejlepšího Runu (Memory za minutu, každá dosažená Wave počítaná celá, aby se nevyplatil rychlý Retreat) za každou minutu pryč, nejvýš 8 h, pod 1 min nic. Čas drží uložená hra (`lastSeenAt`), simulace dostává dobu nepřítomnosti v parametru. Po návratu karta „Vítej zpět“. Uložená hra verze 4. Viz [offline-gain.md](docs/design/offline-gain.md).
 
 ### Habits (po MVP)
 
@@ -201,7 +201,7 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 - **Přístupnost:** Damage Types se rozlišují barvou i tvarem a ikonou. Paleta je ověřená na deuteranopii, UI má minimální velikost písma.
 - **Čísla:** suffixy K/M/B/T, potom vědecký zápis, s přepínačem v nastavení. Lokalizuje se jen desetinný oddělovač.
 - **Zvuk (konec MVP):** procedurální SFX a ambientní „mikroskopický“ loop. Globální limiter souběžných zvuků je nutnost.
-  - **Tenký řez (před M5):** 10 signálů s největší zpětnou vazbou (zničení Pathogenu, umístění, Level a milník, Differentiation, Apoptosis, Mutation, Boss Wave, poražený boss, Collapse jako flatline) a srdeční tep Lymph Node, který s klesajícím HP zrychluje. Vlastní syntéza ve Web Audio (organické, mokré a čvachtavé zvuky, alien ve smyslu biologického hororu), zvuková vrstva čte diff stavu Runu jako render, limiter na reálném čase. Ztlumení a hlasitost v savu. Viz [audio.md](docs/design/audio.md).
+  - **Tenký řez (před M5):** 10 signálů s největší zpětnou vazbou (zničení Pathogenu, umístění, Level a milník, Differentiation, Apoptosis, Mutation, Boss Wave, poražený boss, Collapse jako flatline) a srdeční tep Lymph Node, který s klesajícím HP zrychluje. Vlastní syntéza ve Web Audio (organické, mokré a čvachtavé zvuky, alien ve smyslu biologického hororu), zvuková vrstva čte diff stavu Runu jako render, limiter na reálném čase. Ztlumení a hlasitost v uložené hře. Viz [audio.md](docs/design/audio.md).
 
 ## Technika
 
@@ -210,7 +210,7 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 - **Čísla:** běžné JS `number` ([ADR 0002](./docs/adr/0002-bezne-js-number-misto-knihovny-pro-velka-cisla.md)).
 - **Balancování:** všechna čísla v datových konfiguracích, žádná natvrdo v kódu. Headless simulace odehraje Run s jednoduchou strategií a vypíše, na které Wave skončil a kolik Memory vydělal.
 - **i18n:** vlastní typovaný slovník. EN je zdroj pravdy a build selže, pokud CS nemá všechny klíče. Plurály přes `Intl.PluralRules`, čísla přes `Intl.NumberFormat`. Jazyk se bere z prohlížeče a jde přepnout v nastavení. Texty Immunopedie jsou v samostatných souborech na jazyk.
-- **Save:** localStorage s číslem verze a řetězem migrací od první verze. Export a import jako base64 string v sekci „Záloha“ na obrazovce Memory Tree, import prochází stejnými migracemi a validací jako načtení ([offline-gain.md](docs/design/offline-gain.md)).
+- **Uložená hra (Save):** localStorage s číslem verze a řetězem migrací od první verze. Export a import jako base64 string v sekci „Záloha“ na obrazovce Memory Tree, import prochází stejnými migracemi a validací jako načtení ([offline-gain.md](docs/design/offline-gain.md)).
 - **Distribuce:** HTML5 zip na itch.io, průběžné buildy na GitHub Pages pro playtestery.
 
 ### Zásady balancu
@@ -222,7 +222,7 @@ Platí pro všechny systémy (stanoveno v M2b). Soubory v [docs/design/](docs/de
 
 ## Rozsah MVP
 
-**V MVP:** Lymph Node, 4 Immune Cell Types s Differentiation, 3 Pathogen Types a boss, Resistance a Mutation, 3 Abilities (bez auto-castu), Memory Tree s odemykáním Immune Cell Types a Slots, Offline Gain, save, export a migrace, postupné odhalování UI, Immunopedia a Facts, EN + CS.
+**V MVP:** Lymph Node, 4 Immune Cell Types s Differentiation, 3 Pathogen Types a boss, Resistance a Mutation, 3 Abilities (bez auto-castu), Memory Tree s odemykáním Immune Cell Types a Slots, Offline Gain, uložená hra s exportem a migracemi, postupné odhalování UI, Immunopedia a Facts, EN + CS.
 
 **Po MVP:** Habits (první na řadě), Evolution a DNA, auto-cast a automatizace, další Immune Cell Types a Pathogen Types, zvuk (pokud se nevejde do MVP), kvízy.
 
@@ -230,7 +230,7 @@ Platí pro všechny systémy (stanoveno v M2b). Soubory v [docs/design/](docs/de
 
 1. **M1 – Prototyp smyčky:** Lymph Node střílí, Streptococcus leze, Run Upgrades za ATP, Collapse a nový Run. Ověřit, že je to „na dotek“ zábavné. i18n a datové konfigurace už od začátku.
 2. **M2 – Immune Cells a Resistance:** Slots, 4 Immune Cell Types, Differentiation, 3 Pathogen Types a boss, Resistance a Mutation.
-3. **M3 – Meta:** Memory Tree, odemykání, Offline Gain, save a migrace, headless simulace pro balancování.
+3. **M3 – Meta:** Memory Tree, odemykání, Offline Gain, uložená hra a migrace, headless simulace pro balancování.
 4. **M4 – Obsah a učení:** Immunopedia, Facts, kompletní čeština, postupné odhalování UI, Abilities.
 5. **M5 – Polish a vydání:** vizuální efekty, zvuk, přístupnost, playtest, kontrola faktů odborníkem, vydání na itch.io.
 
@@ -242,4 +242,4 @@ M2 se dělí na kroky. Po každém se hraje a commituje.
 
 ### Stav M3
 
-Hotovo: Memory Tree, odemykání, save a migrace, headless simulace, Offline Gain, export a import savu. Navíc tenký řez zvuku. Na řadě je M4.
+Hotovo: Memory Tree, odemykání, uložená hra a migrace, headless simulace, Offline Gain, export a import uložené hry. Navíc tenký řez zvuku. Na řadě je M4.

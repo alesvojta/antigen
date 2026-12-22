@@ -56,7 +56,7 @@ Lymph Node má souvislý srdeční tep („lub-dub“) místo signálu pro jedno
 ### Ovládání
 
 - Tlačítko ztlumení a posuvník hlasitosti v ovládání vedle pauzy.
-- Uloženo v savu jako UI preference `audio: { muted, volume }`. Chybějící nebo nečitelná sekce dostane výchozí hodnotu, verze savu zůstává 3 (stejně jako `floatingWindows`).
+- Je součástí uložené hry jako UI preference `audio: { muted, volume }`. Chybějící nebo nečitelná sekce dostane výchozí hodnotu, verze uložené hry zůstává 3 (stejně jako `floatingWindows`).
 - Výchozí: zvuk zapnutý, hlasitost 50 %. Prohlížeč ho stejně pustí až po první interakci.
 
 ### Charakter (rozhodnutí uživatele)

@@ -45,6 +45,6 @@ Podrobnosti o Boss Wave a bossovi Schistosoma (vlastnosti, Memory Payout, hláš
     - Plasmacytoid Dendritic Cell zůstává nejslabší i do Runu 15. Sledovat při hraní.
 - **Dojmy z hraní (po M2d-1):** boss se pohybuje i vypadá dobře a je rozeznatelný od všech ostatních Pathogenů. Hráč porazil dva bosse a netrvalo to dlouho, celkově „docela dost dobrý“. Regeneraci skoro neviděl, protože ji B Cell hned zastavila (Opsonization). Hláška nahoře nevadí, i když bosse na chvíli zakryje. Úpravy podle dojmů:
   - Pruh HP běžných Pathogenů zůstává přechodem ze zelené do červené (hráč to zvážil a detail se mu líbí). Boss má svůj červený pruh.
-  - Obrazovka Memory Tree ukazuje celkový počet poražených bossů (nové pole v MetaProgress a v savu).
+  - Obrazovka Memory Tree ukazuje celkový počet poražených bossů (nové pole v MetaProgress a v uložené hře).
   - Hláška porážky: „Boss Schistosoma byl poražen“ (EN „Boss Schistosoma defeated“), aby čeština nezávisela na rodu jména bosse.
   - Sledovat: pokud B Cell zastaví regeneraci vždy hned, regenerace nic neznamená. Zatím se nemění, protože bez B Cell regenerace boss prodlužuje. Ověřit, až budou hráči hrát i bez B Cell.
