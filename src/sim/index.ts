@@ -67,6 +67,10 @@ export {
   type Strike,
   type SupportImmuneCellKindId,
   type TimedStatus,
+  immuneCellStatsInSlot,
+  slotSiteBonus,
+  type ImmuneCellStats,
+  type SlotSiteBonus,
 } from './run';
 export {
   adaptationCost,

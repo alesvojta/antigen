@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { config as balanceConfig, type ImmuneCellTypeId } from '../data/config';
+import { config as balanceConfig, type ImmuneCellTypeId, type SlotSiteId } from '../data/config';
+import { pinSlotSites } from '../test/pinnedSlotSites';
 import { pinAntigenPresentation } from '../test/pinnedAntigenPresentation';
 import { setLanguage } from '../i18n';
 import { differentiationChoices, immuneCellSynergies, synergyLines } from './differentiationView';
@@ -214,5 +215,20 @@ describe('immuneCellSynergies', () => {
     } as const;
     expect(immuneCellSynergies(run, run.slots[1].immuneCell).map((line) => line.active)).toEqual([true]);
     expect(immuneCellSynergies(run, run.slots[0].immuneCell).map((line) => line.active)).toEqual([true]);
+  });
+});
+
+describe('differentiationChoices in a Slot of a Slot Site', () => {
+  const sited = pinSlotSites(config);
+  const changesIn = (immuneCellTypeId: ImmuneCellTypeId, slotSite: SlotSiteId) =>
+    differentiationChoices(sited, availableAt(immuneCellTypeId), undefined, slotSite).map((choice) =>
+      choice.changes.map((change) => [change.stat, change.kind, change.value]),
+    );
+
+  it('compares the stats as they would be in this Slot, its bonus included', () => {
+    // Memory B Cell: range 200, +20 % in a Blood Vessel = 240 (the B Cell's 170 → 204).
+    expect(changesIn('bCell', 'bloodVessel')[1]).toContainEqual(['range', 'better', '240']);
+    // Plasmacytoid: 10 % × 1.48 = 14.8 %, +15 % in a Lymphoid Follicle = 17 %.
+    expect(changesIn('dendriticCell', 'lymphoidFollicle')[1]![0]).toEqual(['damageBonus', 'worse', '+17%']);
   });
 });

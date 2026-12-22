@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { config as balanceConfig, type DifferentiatedTypeId, type GameConfig, type ImmuneCellTypeId } from '../data/config';
+import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { pinAntigenPresentation } from '../test/pinnedAntigenPresentation';
 import { noAdaptations } from './metaProgress';
 import {
@@ -17,7 +18,8 @@ import {
 } from './run';
 
 /** Antigen Presentation at its design defaults, independent of balancing. */
-const config = pinAntigenPresentation(balanceConfig);
+// Slot Site bonuses off, so the numbers do not depend on the random Slot Site layout.
+const config = pinAntigenPresentation(withoutSlotSiteBonuses(balanceConfig));
 
 const allUnlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, dendriticCell: 1, lymphVessel: 7 };
 

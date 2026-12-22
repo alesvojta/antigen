@@ -9,6 +9,8 @@ import { DifferentiationChoice } from './DifferentiationChoice';
 import { ApoptosisButton } from './ApoptosisButton';
 import { LevelUpButton } from './LevelUpButton';
 import { slotMenuPlacement, type SlotMenuPlacement } from './slotMenuLayout';
+import { placementOption, slotMenuStats, slotSiteHeading, type SlotMenuStat } from './slotSiteView';
+import { slotSiteBonus } from '../sim';
 
 /** Gap between a Slot's hit circle and its menu, in CSS pixels. */
 const MENU_GAP_PX = 6;
@@ -23,6 +25,9 @@ const MENU_MARGIN_PX = 8;
  * choice is open, or trigger its Apoptosis (the menu stays open on the freed
  * Slot). Hovering or focusing a placement option previews that Immune Cell
  * Type's range on the battlefield. Escape or a click elsewhere closes it.
+ * Under the header it names the Slot Site and its bonus (for the Immune Cell
+ * in the Slot, or for fighting Immune Cells); each placement option and the
+ * Immune Cell in the Slot show short stats with that bonus included.
  *
  * It is fitted to the battlefield once, when it opens (or its Slot or the
  * battlefield size changes), then stays put: content that appears while it is
@@ -106,9 +111,13 @@ export function SlotMenu({
       }
     : { left: '0px', top: '0px', visibility: 'hidden' };
   const { immuneCell } = slot;
+  const { config } = run;
+  const kind = immuneCell ? immuneCellKind(immuneCell) : null;
+  const siteBonus = kind ? slotSiteBonus(config, slot.slotSite, kind) : null;
   // A fighting Immune Cell boosted by a Dendritic Cell nearby says so (the panel card shows the boosted damage).
   const badge =
     immuneCell && !isSupportKind(immuneCellKind(immuneCell)) ? presentationBadge(antigenPresentationBonus(run, slot.index)) : null;
+  const presentationBonus = immuneCell ? antigenPresentationBonus(run, slot.index) : 0;
   const title = t('immuneCells.slot', { number: slot.index + 1 });
   // Leaving one option may follow entering the next; only end the preview this option started.
   const endPreview = (immuneCellTypeId: ImmuneCellTypeId) => {
@@ -137,15 +146,19 @@ export function SlotMenu({
           ×
         </button>
       </header>
+      <p class="slot-site-heading">
+        {siteBonus ? slotSiteHeading(config, slot.slotSite, siteBonus) : slotSiteHeading(config, slot.slotSite)}
+      </p>
 
       {!immuneCell &&
         run.unlockedImmuneCellTypes.map((immuneCellTypeId) => {
-          const cost = run.config.immuneCellTypes[immuneCellTypeId].placementCost;
+          const cost = config.immuneCellTypes[immuneCellTypeId].placementCost;
+          const option = placementOption(config, immuneCellTypeId, slot.slotSite);
           return (
             <button
               key={immuneCellTypeId}
               type="button"
-              class="slot-action"
+              class="slot-action slot-option"
               disabled={run.atp < cost}
               onPointerEnter={() => controller.previewImmuneCellType(immuneCellTypeId)}
               onPointerLeave={() => endPreview(immuneCellTypeId)}
@@ -157,12 +170,14 @@ export function SlotMenu({
             >
               <span>{t(`immuneCells.names.${immuneCellTypeId}`)}</span>
               <span class="slot-cost">{t('immuneCells.cost', { cost: formatNumber(cost, language) })}</span>
+              <SlotMenuStatLine stats={option.stats} note={option.stats.some((item) => item.boosted) ? null : option.bonus} />
             </button>
           );
         })}
 
-      {immuneCell && (
+      {immuneCell && kind && siteBonus && (
         <>
+          <SlotMenuStatLine stats={slotMenuStats(kind, immuneCell, siteBonus, presentationBonus)} note={null} />
           <p class="milestone-progress">
             {milestoneProgressText(run.config, immuneCell.level, immuneCellKind(immuneCell))}
             {badge && (
@@ -177,5 +192,25 @@ export function SlotMenu({
         </>
       )}
     </div>
+  );
+}
+
+/**
+ * Short stats of an Immune Cell in this Slot (Slot Site bonus included), the
+ * boosted one highlighted; `note` follows them (e.g. "no effect" for a
+ * Dendritic Cell on a Slot Site that does nothing for it).
+ */
+function SlotMenuStatLine({ stats, note }: { stats: readonly SlotMenuStat[]; note: string | null }) {
+  return (
+    <span class="slot-menu-stats">
+      {stats.map((item, i) => (
+        <span key={item.key} class={item.boosted ? 'slot-menu-stat boosted' : 'slot-menu-stat'}>
+          {i > 0 && ' · '}
+          {item.text}
+          {item.boosted && <span aria-hidden="true"> ▲</span>}
+        </span>
+      ))}
+      {note && <span class="slot-menu-stat-note"> · {note}</span>}
+    </span>
   );
 }

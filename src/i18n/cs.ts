@@ -149,6 +149,29 @@ export const cs: Dictionary = {
     },
     regenerationWithTissueRepair: '{value} HP/s + {repair} oprava tkáně',
   },
+  slotSites: {
+    label: 'Lokalita',
+    heading: '{site} · {bonus}',
+    forKind: '{name}: {bonus}',
+    noEffect: 'bez účinku',
+    bonusSeparator: ', ',
+    names: {
+      bloodVessel: 'Krevní céva',
+      lymphDuct: 'Mízní céva',
+      lymphoidFollicle: 'Lymfatický folikul',
+    },
+    /** Short stats beside an Immune Cell in the Slot menu, e.g. "25 damage · 0.80/s · range 120". */
+    stats: {
+      damage: '{value} poškození',
+      range: 'dosah {value}',
+    },
+    bonuses: {
+      range: '+{value} % dosah',
+      attackSpeed: '+{value} % rychlost útoku',
+      damage: '+{value} % poškození',
+      antigenPresentation: '+{value} % prezentace antigenu',
+    },
+  },
   immuneCells: {
     title: 'Imunitní buňky',
     hint: 'Klikni na pozici na bojišti a umísti do ní imunitní buňku, nebo pozici vyber tady.',

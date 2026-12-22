@@ -3,10 +3,11 @@ import type { GameController } from '../game/controller';
 import { createBattlefield } from '../render/battlefield';
 import { battlefieldTransform } from '../render/geometry';
 import { SlotMenu } from './SlotMenu';
+import { SlotSiteBubble } from './SlotSiteBubble';
 
 /**
  * Hosts the PixiJS canvas (the renderer owns everything inside its container)
- * and the HTML overlays positioned over it, such as the Slot menu.
+ * and the HTML overlays positioned over it: the Slot menu and the Slot Site bubble.
  */
 export function Battlefield({ controller }: { controller: GameController }) {
   const container = useRef<HTMLDivElement>(null);
@@ -40,6 +41,7 @@ export function Battlefield({ controller }: { controller: GameController }) {
   return (
     <>
       <div class="battlefield-canvas" ref={container} />
+      <SlotSiteBubble controller={controller} transform={transform} />
       <SlotMenu controller={controller} transform={transform} area={size} canvasHost={container} />
     </>
   );

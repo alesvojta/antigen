@@ -146,6 +146,32 @@ export const en = {
     },
     regenerationWithTissueRepair: '{value} HP/s + {repair} Tissue Repair',
   },
+  slotSites: {
+    /** GLOSSARY: Slot Site; the row label on the Immune Cell card. */
+    label: 'Slot Site',
+    /** e.g. "Blood Vessel · +20% range". */
+    heading: '{site} · {bonus}',
+    /** The bonus for one Immune Cell kind, e.g. "Dendritic Cell: no effect". */
+    forKind: '{name}: {bonus}',
+    noEffect: 'no effect',
+    bonusSeparator: ', ',
+    names: {
+      bloodVessel: 'Blood Vessel',
+      lymphDuct: 'Lymph Duct',
+      lymphoidFollicle: 'Lymphoid Follicle',
+    },
+    /** Short stats beside an Immune Cell in the Slot menu, e.g. "25 damage · 0.80/s · range 120". */
+    stats: {
+      damage: '{value} damage',
+      range: 'range {value}',
+    },
+    bonuses: {
+      range: '+{value}% range',
+      attackSpeed: '+{value}% attack speed',
+      damage: '+{value}% damage',
+      antigenPresentation: '+{value}% Antigen Presentation',
+    },
+  },
   immuneCells: {
     title: 'Immune Cells',
     hint: 'Click a Slot on the battlefield to place an Immune Cell there, or select a Slot here.',

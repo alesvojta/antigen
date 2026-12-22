@@ -28,7 +28,9 @@ export function DifferentiationChoice({
   // that opens while the menu or card is already showing that Immune Cell (the
   // Level up from 4 to 5) arms with a delay; one already open when shown does not.
   const lastWithoutChoice = useRef<number | null>(null);
-  const choices = differentiationChoices(controller.run.config, immuneCell, synergyContext(controller.run));
+  const run = controller.run;
+  const slotSite = run.slots[immuneCell.slotIndex]?.slotSite;
+  const choices = differentiationChoices(run.config, immuneCell, synergyContext(run), slotSite);
   if (choices.length === 0) {
     lastWithoutChoice.current = immuneCell.id;
     return null;

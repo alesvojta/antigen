@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { config, type GameConfig } from '../data/config';
+import { config as balanceConfig, type GameConfig } from '../data/config';
 import { createRun, memoryPayout, newMetaProgress, noAdaptations, type MetaProgress } from '../sim';
+import { pinSlotSites, withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { GameController, MAX_FRAME_SECONDS, type FrameScheduler } from './controller';
+
+// Without Slot Site bonuses, so range previews do not depend on the random Slot Site layout;
+// the Slot Site tests pin their own numbers.
+const config = withoutSlotSiteBonuses(balanceConfig);
 
 const manualScheduler = (): FrameScheduler & { fire(timeMs: number): void } => {
   let pending: ((timeMs: number) => void) | null = null;
@@ -391,6 +396,41 @@ describe('GameController', () => {
         controller.retreat();
         controller.newRun();
         expect(controller.previewedImmuneCellTypeId).toBeNull();
+      });
+    });
+
+    it('previews the range an Immune Cell Type would have in this Slot, its Slot Site bonus included', () => {
+      const sited = pinSlotSites(config);
+      const controller = createController({ progress: macrophageUnlocked, config: sited });
+      // Every layout has each Slot Site (the preview reads locked Slots too).
+      const vessel = controller.run.slots.find((slot) => slot.slotSite === 'bloodVessel')!;
+      const other = controller.run.slots.find((slot) => slot.slotSite !== 'bloodVessel')!;
+      // Macrophage range 90, +20 % in a Blood Vessel.
+      expect(controller.slotRangePreview(vessel.index)).toBeCloseTo(108);
+      expect(controller.slotRangePreview(other.index)).toBe(90);
+    });
+
+    describe('hovered Slot', () => {
+      it('tracks the Slot under the pointer, locked ones included, and notifies the UI on change', () => {
+        const controller = createController({ progress: macrophageUnlocked });
+        const listener = vi.fn();
+        controller.subscribe(listener);
+        const locked = controller.run.slots.find((slot) => !slot.unlocked)!;
+        controller.hoverSlot(locked.index);
+        expect(controller.hoveredSlotIndex).toBe(locked.index);
+        controller.hoverSlot(locked.index);
+        expect(listener).toHaveBeenCalledTimes(1);
+        controller.hoverSlot(null);
+        expect(controller.hoveredSlotIndex).toBeNull();
+        expect(listener).toHaveBeenCalledTimes(2);
+      });
+
+      it('forgets the hovered Slot with a new Run', () => {
+        const controller = createController({ progress: macrophageUnlocked });
+        controller.hoverSlot(0);
+        controller.retreat();
+        controller.newRun();
+        expect(controller.hoveredSlotIndex).toBeNull();
       });
     });
 

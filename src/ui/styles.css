@@ -597,6 +597,61 @@ button:focus-visible {
   box-shadow: 0 4px 16px rgb(0 0 0 / 45%);
 }
 
+/* The Slot Site and its bonus, under the Slot menu header. */
+.slot-site-heading {
+  margin: 0;
+  padding: 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+/* A placement option: name and cost, then its stats in this Slot on a second line. */
+.slot-option {
+  flex-wrap: wrap;
+  row-gap: 0.1rem;
+}
+
+.slot-menu-stats {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.slot-menu-occupied > .slot-menu-stats {
+  padding: 0 0.35rem;
+}
+
+/* The stat the Slot Site raises (▲, so it is not told by colour alone). */
+.slot-menu-stat.boosted {
+  color: #5cc98a;
+}
+
+/* Bubble over a hovered Slot on the battlefield: its Slot Site and bonus. */
+.slot-site-bubble {
+  position: absolute;
+  z-index: 2;
+  transform: translate(-50%, -100%);
+  pointer-events: none;
+  /* As wide as its longest line (not squeezed by the battlefield edge), wrapping only past the cap. */
+  width: max-content;
+  max-width: 22rem;
+  padding: 0.3rem 0.5rem;
+  border-radius: 6px;
+  background: rgb(21 27 38 / 94%);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 10px rgb(0 0 0 / 40%);
+  font-size: 0.8rem;
+}
+
+.slot-site-bubble-title {
+  font-weight: 600;
+}
+
+.slot-site-bubble-line {
+  color: var(--muted);
+}
+
 .slot-menu-header {
   display: flex;
   align-items: center;

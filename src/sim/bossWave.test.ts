@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { config as realConfig, type GameConfig, type ImmuneCellStatsConfig } from '../data/config';
 import { noAdaptations } from './metaProgress';
+import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { pinBoss } from '../test/pinnedBoss';
 import { advanceRun, createRun, newPathogenTypes, placeImmuneCell, retreat, wavePathogenTypes, type Run } from './run';
 
 /** Design numbers of the boss (M2d-1), independent of balancing. */
-const config = pinBoss(realConfig);
+// Slot Site bonuses off, so the numbers do not depend on the random Slot Site layout.
+const config = pinBoss(withoutSlotSiteBonuses(realConfig));
 
 /** Macrophage, Neutrophil and B Cell unlocked, 4 Slots. */
 const unlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, lymphVessel: 3 };

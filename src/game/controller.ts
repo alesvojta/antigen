@@ -5,9 +5,7 @@ import {
   canDifferentiate,
   differentiate,
   differentiatedTypesOf,
-  antigenPresentationAtLevel,
   immuneCellKind,
-  immuneCellLevelStats,
   isSupportKind,
   maxGameSpeed,
   newMetaProgress,
@@ -29,6 +27,7 @@ import {
   type Run,
   type RunEndRecord,
 } from '../sim';
+import { immuneCellStatsInSlot } from '../sim';
 
 /** Game speed multipliers the player can pick; 2× needs the Acceleration Adaptation. */
 export type GameSpeed = 1 | 2;
@@ -92,6 +91,7 @@ export class GameController {
   private currentSelectedSlotIndex: number | null = null;
   private currentSlotMenuSlotIndex: number | null = null;
   private currentPreviewedImmuneCellTypeId: ImmuneCellTypeId | null = null;
+  private currentHoveredSlotIndex: number | null = null;
   private currentPreviewedDifferentiation: {
     readonly slotIndex: number;
     readonly differentiatedTypeId: DifferentiatedTypeId;
@@ -136,6 +136,18 @@ export class GameController {
     return this.currentSlotMenuSlotIndex;
   }
 
+  /** The Slot under the pointer on the battlefield (locked ones included), or null: its Slot Site bubble shows. */
+  get hoveredSlotIndex(): number | null {
+    return this.currentHoveredSlotIndex;
+  }
+
+  /** The renderer reports the Slot under the pointer (null when none); the UI is notified on change. */
+  hoverSlot(slotIndex: number | null): void {
+    if (this.currentHoveredSlotIndex === slotIndex) return;
+    this.currentHoveredSlotIndex = slotIndex;
+    this.notify();
+  }
+
   /** The Immune Cell Type the player is hovering or focusing in the open Slot menu, or null. */
   get previewedImmuneCellTypeId(): ImmuneCellTypeId | null {
     return this.currentPreviewedImmuneCellTypeId;
@@ -154,7 +166,8 @@ export class GameController {
 
   /**
    * Range to show around a Slot on the battlefield (0 = none): its Immune
-   * Cell's range; for an empty Slot, the range of the Immune Cell Type previewed
+   * Cell's range; for an empty Slot, the range (in this Slot, its Slot Site
+   * bonus included) of the Immune Cell Type previewed
    * in its open Slot menu, else of the only unlocked Immune Cell Type. With
    * several unlocked and none previewed nothing is shown, as any single range would be a guess.
    * A Dendritic Cell never attacks: its reach is `presentationRangePreview`.
@@ -165,7 +178,7 @@ export class GameController {
     if (slot.immuneCell) return isSupportKind(immuneCellKind(slot.immuneCell)) ? 0 : slot.immuneCell.range;
     const immuneCellTypeId = this.previewedOrOnlyImmuneCellTypeId(slotIndex);
     if (!immuneCellTypeId || isSupportKind(immuneCellTypeId)) return 0;
-    return immuneCellLevelStats(this.config, immuneCellTypeId, 1).range;
+    return immuneCellStatsInSlot(this.config, immuneCellTypeId, 1, slot.slotSite).range;
   }
 
   /**
@@ -180,7 +193,7 @@ export class GameController {
     if (slot.immuneCell) return slot.immuneCell.antigenPresentation?.range ?? 0;
     const immuneCellTypeId = this.previewedOrOnlyImmuneCellTypeId(slotIndex);
     if (!immuneCellTypeId || !isSupportKind(immuneCellTypeId)) return 0;
-    return antigenPresentationAtLevel(this.config, immuneCellTypeId, 1)?.range ?? 0;
+    return immuneCellStatsInSlot(this.config, immuneCellTypeId, 1, slot.slotSite).antigenPresentation?.range ?? 0;
   }
 
   /**
@@ -220,10 +233,11 @@ export class GameController {
   differentiationRangePreview(slotIndex: number): number {
     const preview = this.currentPreviewedDifferentiation;
     if (!preview || preview.slotIndex !== slotIndex) return 0;
-    const immuneCell = this.currentRun.slots[slotIndex]?.immuneCell;
-    if (!immuneCell || !canDifferentiate(immuneCell, this.config)) return 0;
+    const slot = this.currentRun.slots[slotIndex];
+    const immuneCell = slot?.immuneCell;
+    if (!slot || !immuneCell || !canDifferentiate(immuneCell, this.config)) return 0;
     if (!differentiatedTypesOf(this.config, immuneCell.immuneCellTypeId).includes(preview.differentiatedTypeId)) return 0;
-    const range = immuneCellLevelStats(this.config, preview.differentiatedTypeId, immuneCell.level).range;
+    const range = immuneCellStatsInSlot(this.config, preview.differentiatedTypeId, immuneCell.level, slot.slotSite).range;
     return range === immuneCell.range ? 0 : range;
   }
 
@@ -381,6 +395,7 @@ export class GameController {
     this.currentRun = this.createRun();
     this.currentRunEndRecord = null;
     this.currentSelectedSlotIndex = null;
+    this.currentHoveredSlotIndex = null;
     this.currentPreviewedDifferentiation = null;
     this.setSlotMenuSlotIndex(null);
     this.isPaused = false;

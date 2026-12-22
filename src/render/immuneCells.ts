@@ -13,6 +13,7 @@ import { dendrites, presentationLinkPoints, presentationLinks, type DendriticCel
 import { createDifferentiationMarkers, type DifferentiationMarker } from './differentiationMarker';
 import { dashedCircleArcs, idUnit, SLOT_HIT_RADIUS } from './geometry';
 import { palette } from './palette';
+import { slotSiteMotif, type SlotSiteMotif } from './slotSiteMotif';
 
 function drawDashedCircle(graphics: Graphics, x: number, y: number, radius: number): void {
   for (const [start, end] of dashedCircleArcs(radius, 5, 7)) {
@@ -107,15 +108,18 @@ const macrophageLooks = {
 export function createImmuneCellLayer(controller: GameController): ImmuneCellLayer {
   const container = new Container();
   const differentiationMarkers = createDifferentiationMarkers();
+  const motifs = new Graphics();
   const slotMarkers = new Graphics();
   const range = new Graphics();
   const presentation = new Graphics();
   const bodies = new Graphics();
   const strikes = new Graphics();
   const hitAreas = new Container();
-  container.addChild(slotMarkers, range, presentation, strikes, bodies, hitAreas);
+  container.addChild(motifs, slotMarkers, range, presentation, strikes, bodies, hitAreas);
   // Visuals never take pointer events: only the Slot hit areas do (see createBattlefield).
-  for (const visual of [slotMarkers, range, presentation, strikes, bodies]) visual.eventMode = 'none';
+  for (const visual of [motifs, slotMarkers, range, presentation, strikes, bodies]) visual.eventMode = 'none';
+  // The Slot Site motifs only change with the Run (its layout) or the first unlocked Slot.
+  let motifsDrawnFor: { run: Run; anyUnlocked: boolean } | null = null;
 
   let hoveredSlotIndex: number | null = null;
   const hitTargets: Container[] = [];
@@ -125,10 +129,18 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
       const index = hitTargets.length;
       const target = new Container();
       target.hitArea = new Circle(0, 0, SLOT_HIT_RADIUS);
-      target.on('pointertap', () => controller.tapSlot(index));
-      target.on('pointerover', () => (hoveredSlotIndex = index));
+      // A locked Slot only shows its Slot Site bubble; a tap on it acts like one on the empty battlefield.
+      target.on('pointertap', () => {
+        if (controller.run.slots[index]?.unlocked) controller.tapSlot(index);
+        else controller.tapBattlefield();
+      });
+      target.on('pointerover', () => {
+        hoveredSlotIndex = index;
+        controller.hoverSlot(index);
+      });
       target.on('pointerout', () => {
         if (hoveredSlotIndex === index) hoveredSlotIndex = null;
+        if (controller.hoveredSlotIndex === index) controller.hoverSlot(null);
       });
       hitAreas.addChild(target);
       hitTargets.push(target);
@@ -149,6 +161,12 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
       );
       const anyUnlocked = run.slots.some((slot) => slot.unlocked);
       const selectedIndex = controller.selectedSlotIndex;
+      if (motifsDrawnFor?.run !== run || motifsDrawnFor.anyUnlocked !== anyUnlocked) {
+        motifs.clear();
+        // Like the hints of locked Slots, the motifs appear with the first Slot.
+        if (anyUnlocked) for (const slot of run.slots) drawSlotSiteMotif(motifs, slotSiteMotif(slot, slot.slotSite), slot.unlocked);
+        motifsDrawnFor = { run, anyUnlocked };
+      }
       slotMarkers.clear();
       range.clear();
       presentation.clear();
@@ -159,13 +177,17 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
       for (const slot of run.slots) {
         const target = hitTargets[slot.index]!;
         target.position.set(slot.x, slot.y);
-        const interactive = slot.unlocked && run.runEnd === null;
+        // Locked Slots take the pointer too, for their Slot Site bubble (no cursor change, no menu).
+        const interactive = anyUnlocked && run.runEnd === null;
         target.eventMode = interactive ? 'static' : 'none';
-        target.cursor = 'pointer';
-        if (!interactive && hoveredSlotIndex === slot.index) hoveredSlotIndex = null;
+        target.cursor = slot.unlocked ? 'pointer' : 'default';
+        if (!interactive && hoveredSlotIndex === slot.index) {
+          hoveredSlotIndex = null;
+          if (controller.hoveredSlotIndex === slot.index) controller.hoverSlot(null);
+        }
 
         const selected = selectedIndex === slot.index;
-        const hovered = hoveredSlotIndex === slot.index;
+        const hovered = hoveredSlotIndex === slot.index && slot.unlocked;
         if (!slot.unlocked) {
           // A faint hint of the Slots still to unlock, once the first one exists.
           if (anyUnlocked) slotMarkers.circle(slot.x, slot.y, 3).fill({ color: palette.slotMarker, alpha: 0.12 });
@@ -419,6 +441,56 @@ function drawDifferentiationMarker(graphics: Graphics, slot: Slot, marker: Diffe
     .poly([bx, by - size, bx + size, by, bx, by + size, bx - size, by])
     .fill({ color: palette.differentiationAvailable, alpha: 0.45 })
     .stroke({ color: palette.differentiationAvailable, alpha: 0.85, width: 1 });
+}
+
+/** Half the width of a Slot Site vessel (Blood Vessel, Lymph Duct). */
+const VESSEL_HALF_WIDTH = 3.6;
+
+/**
+ * A Slot Site motif, faint enough to stay behind Immune Cells and Antigen
+ * Presentation links; dimmer still under a locked Slot. A vessel is a band
+ * between two thin walls (a Lymph Duct paler, more translucent, with valves);
+ * a Lymphoid Follicle a ring of dots.
+ */
+function drawSlotSiteMotif(graphics: Graphics, motif: SlotSiteMotif, unlocked: boolean): void {
+  const dim = unlocked ? 1 : 0.55;
+  if (motif.shape === 'dots') {
+    for (const dot of motif.dots) graphics.circle(dot.x, dot.y, dot.radius).fill({ color: palette.lymphoidFollicle, alpha: 0.2 * dim });
+    return;
+  }
+  const duct = motif.valves.length > 0;
+  const color = duct ? palette.lymphDuct : palette.bloodVessel;
+  const line = motif.centreline;
+  const polyline = (points: readonly { x: number; y: number }[]) => {
+    graphics.moveTo(points[0]!.x, points[0]!.y);
+    for (const point of points.slice(1)) graphics.lineTo(point.x, point.y);
+  };
+  polyline(line);
+  graphics.stroke({ color, alpha: (duct ? 0.05 : 0.1) * dim, width: VESSEL_HALF_WIDTH * 2, cap: 'round', join: 'round' });
+  // The walls: the centreline moved sideways by half the width, along its normal at each point.
+  for (const side of [-1, 1]) {
+    polyline(
+      line.map((point, i) => {
+        const prev = line[Math.max(0, i - 1)]!;
+        const next = line[Math.min(line.length - 1, i + 1)]!;
+        const angle = Math.atan2(next.y - prev.y, next.x - prev.x);
+        return { x: point.x - Math.sin(angle) * VESSEL_HALF_WIDTH * side, y: point.y + Math.cos(angle) * VESSEL_HALF_WIDTH * side };
+      }),
+    );
+    graphics.stroke({ color, alpha: (duct ? 0.2 : 0.22) * dim, width: 0.9, cap: 'round', join: 'round' });
+  }
+  // Valves: two flaps from the walls meeting downstream, like a "V" inside the duct.
+  for (const valve of motif.valves) {
+    const ax = Math.cos(valve.angle);
+    const ay = Math.sin(valve.angle);
+    const tip = { x: valve.x + ax * 2.4, y: valve.y + ay * 2.4 };
+    for (const side of [-1, 1]) {
+      graphics
+        .moveTo(valve.x - ay * VESSEL_HALF_WIDTH * side - ax * 1.6, valve.y + ax * VESSEL_HALF_WIDTH * side - ay * 1.6)
+        .lineTo(tip.x, tip.y);
+    }
+    graphics.stroke({ color: palette.lymphDuctValve, alpha: 0.32 * dim, width: 0.9, cap: 'round' });
+  }
 }
 
 function drawSlotMarker(graphics: Graphics, slot: Slot, selected: boolean, hovered: boolean): void {

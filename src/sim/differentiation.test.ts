@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { config, type DifferentiatedTypeId, type GameConfig, type ImmuneCellTypeId } from '../data/config';
+import { config as balanceConfig, type DifferentiatedTypeId, type GameConfig, type ImmuneCellTypeId } from '../data/config';
 import { noAdaptations } from './metaProgress';
 import {
   advanceRun,
@@ -14,6 +14,10 @@ import {
   triggerApoptosis,
   type Run,
 } from './run';
+import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
+
+/** Slot Site bonuses off: these tests pin numbers that must not depend on the random Slot Site layout. */
+const config = withoutSlotSiteBonuses(balanceConfig);
 
 const allUnlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, lymphVessel: 7 };
 

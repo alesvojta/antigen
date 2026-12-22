@@ -74,6 +74,11 @@ export const differentiatedTypeIds: readonly DifferentiatedTypeId[] = [
   ...supportDifferentiatedTypeIds,
 ];
 
+/** GLOSSARY: Slot Site. */
+export type SlotSiteId = 'bloodVessel' | 'lymphDuct' | 'lymphoidFollicle';
+
+export const slotSiteIds: readonly SlotSiteId[] = ['bloodVessel', 'lymphDuct', 'lymphoidFollicle'];
+
 export type RunUpgradeId =
   | 'damage'
   | 'attackSpeed'
@@ -157,6 +162,33 @@ export interface SlotConfig {
   readonly count: number;
   /** Slots sit on this circle around the Lymph Node centre. */
   readonly ringRadius: number;
+}
+
+/**
+ * Passive bonus of a Slot Site to the Immune Cell in its Slot, as fractions
+ * (0.2 = +20 %) of its final stats (after Level, milestones and
+ * Differentiation). Omitted = no bonus. It never changes Engulf, Slow,
+ * Opsonization or splash.
+ */
+export interface SlotSiteBonusConfig {
+  /** Attack range of a combat Immune Cell. */
+  readonly rangeBonus?: number;
+  /** Attack speed of a combat Immune Cell. */
+  readonly attackSpeedBonus?: number;
+  /** All damage of a combat Immune Cell: hits, Degranulation and Tissue Repair. */
+  readonly damageBonus?: number;
+  /** Relative raise of a Dendritic Cell's Antigen Presentation bonus (0.15: +30 % → +34.5 %); its reach stays. */
+  readonly antigenPresentationBonus?: number;
+}
+
+export interface SlotSiteConfig {
+  readonly bonuses: Readonly<Record<SlotSiteId, SlotSiteBonusConfig>>;
+  /**
+   * The first this many Slots in unlock order hold every Slot Site at least
+   * once. All Slots split among the Slot Sites as evenly as possible (8 Slots:
+   * 3/3/2), which Slot Sites get fewer is random per Run.
+   */
+  readonly everySiteWithinFirstSlots: number;
 }
 
 /**
@@ -358,7 +390,7 @@ export interface PathogenTypeConfig {
   readonly spawnGroup?: SpawnGroupConfig;
   /** On destruction (by any means), the Pathogen splits into Pathogens of another Pathogen Type. */
   readonly split?: SplitConfig;
-  /** Marks a boss (DESIGN.md "Rozhodnutí M2d-1"): spawned only at the start of a Boss Wave, see `bossWave`. */
+  /** Marks a boss (docs/design/boss-wave.md): spawned only at the start of a Boss Wave, see `bossWave`. */
   readonly boss?: BossConfig;
 }
 
@@ -481,6 +513,8 @@ export interface GameConfig {
   readonly battlefield: BattlefieldConfig;
   readonly lymphNode: LymphNodeConfig;
   readonly slots: SlotConfig;
+  /** GLOSSARY: Slot Site. Laid out randomly per Run (docs/design/slot-sites.md). */
+  readonly slotSites: SlotSiteConfig;
   readonly immuneCellTypes: Readonly<Record<CombatImmuneCellTypeId, CombatImmuneCellTypeConfig>> &
     Readonly<Record<SupportImmuneCellTypeId, SupportImmuneCellTypeConfig>>;
   readonly immuneCellLevels: ImmuneCellLevelConfig;
@@ -525,6 +559,14 @@ export const config: GameConfig = {
     // Macrophage range it reaches the Lymph Node, so Pathogens in contact are covered too.
     ringRadius: 90,
   },
+  slotSites: {
+    bonuses: {
+      bloodVessel: { rangeBonus: 0.2 },
+      lymphDuct: { attackSpeedBonus: 0.15 },
+      lymphoidFollicle: { damageBonus: 0.15, antigenPresentationBonus: 0.15 },
+    },
+    everySiteWithinFirstSlots: 5,
+  },
   immuneCellTypes: {
     macrophage: {
       damageType: 'phagocytosis',
@@ -535,7 +577,7 @@ export const config: GameConfig = {
       engulfThreshold: 0.5,
       digestionSeconds: 1,
     },
-    // M2b (DESIGN.md "Rozhodnutí M2b"): an oxidative burst that hits a small area and slows.
+    // M2b (docs/design/immune-cells.md): an oxidative burst that hits a small area and slows.
     neutrophil: {
       damageType: 'chemical',
       placementCost: 30,
@@ -553,10 +595,10 @@ export const config: GameConfig = {
       attacksPerSecond: 1.25,
       range: 170,
       projectileSpeed: 400,
-      // Balanced up from +30 % (DESIGN.md "Rozhodnutí M2b").
+      // Balanced up from +30 % (docs/design/immune-cells.md).
       opsonization: { strength: 0.75, durationSeconds: 4 },
     },
-    // M2c-3 (DESIGN.md "Rozhodnutí M2c-3"): support only; 130 reaches the Slots 45° and 90° away.
+    // M2c-3 (docs/design/dendritic-cell.md): support only; 130 reaches the Slots 45° and 90° away.
     dendriticCell: {
       placementCost: 40,
       antigenPresentation: { damageBonus: 0.3, range: 130, mutationSlowdown: 0.3 },
@@ -571,7 +613,7 @@ export const config: GameConfig = {
     milestoneInterval: 10,
     milestoneDamageMultiplier: 2,
   },
-  // DESIGN.md "Rozhodnutí M2c-2 (Differentiation)".
+  // docs/design/differentiation.md.
   differentiationLevel: 5,
   differentiatedTypes: {
     // Kills: less damage per hit than Macrophage, but Engulfs earlier and digests faster, Opsonized Pathogens earlier still.
@@ -644,7 +686,7 @@ export const config: GameConfig = {
   },
   // The Dendritic Cell (+25 % at Level 1) presents +67 % at Level 10 and +112 % at Level 20.
   antigenPresentationLevels: { growthPerLevel: 0.12, growthPerMilestone: 0.6 },
-  // DESIGN.md "Rozhodnutí M2c-1": losing half the investment keeps a lineup change a decision.
+  // docs/design/immune-cells.md: losing half the investment keeps a lineup change a decision.
   apoptosis: { refundFraction: 0.5 },
   pathogenTypes: {
     streptococcus: {
@@ -655,7 +697,7 @@ export const config: GameConfig = {
       atpReward: 2,
       spawnWeight: 1,
     },
-    // M2b (DESIGN.md "Rozhodnutí M2b"): a swarm of small, fast, fragile Pathogens.
+    // M2b (docs/design/pathogens.md): a swarm of small, fast, fragile Pathogens.
     influenza: {
       radius: 6,
       hp: 3,
@@ -684,7 +726,7 @@ export const config: GameConfig = {
       atpReward: 1,
       spawnWeight: 1,
     },
-    // M2d-1 (DESIGN.md "Rozhodnutí M2d-1"): the boss, a big slow larva that regenerates.
+    // M2d-1 (docs/design/boss-wave.md): the boss, a big slow larva that regenerates.
     // Only spawned at the start of a Boss Wave (its spawn weight is unused).
     schistosoma: {
       radius: 26,

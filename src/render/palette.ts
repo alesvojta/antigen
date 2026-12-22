@@ -19,6 +19,14 @@ export const palette = {
   /** Tissue Repair: soft "+" particles and a rim pulse on the Lymph Node. */
   tissueRepair: 0x9ee6b8,
 
+  /**
+   * Slot Site motifs, faint under every Slot (apart from the Damage Type and Immune Cell colours):
+   * a muted red Blood Vessel, a milky pale yellow Lymph Duct with paler valves, dusty lavender dots of a Lymphoid Follicle.
+   */
+  bloodVessel: 0xb04a52,
+  lymphDuct: 0xf0d98a,
+  lymphDuctValve: 0xf8ecc0,
+  lymphoidFollicle: 0xa99cc9,
   /** Slot markers (empty and locked) and the selected Slot. */
   slotMarker: 0x8fb8de,
   slotSelected: 0xe3b77f,

@@ -5,6 +5,7 @@ import {
   type DifferentiatedTypeId,
   type GameConfig,
   type ImmuneCellTypeId,
+  type SlotSiteId,
 } from '../data/config';
 import {
   adaptationCost,
@@ -49,7 +50,7 @@ interface Purchase {
 /** The Differentiated Type the greedy strategy chooses for each Immune Cell Type; null = never differentiates. */
 export type DifferentiationChoices = Readonly<Record<ImmuneCellTypeId, DifferentiatedTypeId | null>>;
 
-/** DESIGN.md "Rozhodnutí M2c-2" and "M2c-3": the bot's default Differentiations. */
+/** docs/design/differentiation.md and dendritic-cell.md: the bot's default Differentiations. */
 export const defaultDifferentiationChoices: DifferentiationChoices = {
   macrophage: 'm1Macrophage',
   neutrophil: 'degranulatingNeutrophil',
@@ -57,22 +58,30 @@ export const defaultDifferentiationChoices: DifferentiationChoices = {
   dendriticCell: 'conventionalDendriticCell',
 };
 
+/** Which empty unlocked Slot gets which Immune Cell Type next; null when nothing is left to place. */
+type Placement = (run: Run, types: readonly ImmuneCellTypeId[]) => { slotIndex: number; immuneCellTypeId: ImmuneCellTypeId } | null;
+
+/** Default placement: the first empty Slot in unlock order, with its Immune Cell Type from `immuneCellTypeForSlot` (Slot Sites ignored). */
+const placeInUnlockOrder: Placement = (run, types) => {
+  const slot = run.slots.find((s) => s.unlocked && !s.immuneCell);
+  return slot ? { slotIndex: slot.index, immuneCellTypeId: immuneCellTypeForSlot(slot.index, types) } : null;
+};
+
 /**
  * Each second: while a Slot is empty, save ATP to place an Immune Cell there
- * (Slots in unlock order, Immune Cell Type from `immuneCellTypeForSlot`).
- * With every unlocked Slot filled, repeatedly buy the cheapest affordable Run
- * Upgrade or Level. An Immune Cell differentiates as soon as it can, into
- * `choices[its Immune Cell Type]`.
+ * (by `placement`; by default Slots in unlock order, Immune Cell Type from
+ * `immuneCellTypeForSlot`). With every unlocked Slot filled, repeatedly buy
+ * the cheapest affordable Run Upgrade or Level. An Immune Cell differentiates
+ * as soon as it can, into `choices[its Immune Cell Type]`.
  */
-export function greedyStrategyWith(choices: DifferentiationChoices): Strategy {
+export function greedyStrategyWith(choices: DifferentiationChoices, placement: Placement = placeInUnlockOrder): Strategy {
   return {
     decisionIntervalSeconds: 1,
     decide: (run: Run) => {
       const types = run.unlockedImmuneCellTypes;
       if (types.length > 0) {
-        for (const slot of run.slots) {
-          if (!slot.unlocked || slot.immuneCell) continue;
-          if (!placeImmuneCell(run, slot.index, immuneCellTypeForSlot(slot.index, types)).ok) return;
+        for (let next = placement(run, types); next; next = placement(run, types)) {
+          if (!placeImmuneCell(run, next.slotIndex, next.immuneCellTypeId).ok) return;
         }
       }
       differentiateReady(run, choices);
@@ -90,6 +99,40 @@ export function greedyStrategyWith(choices: DifferentiationChoices): Strategy {
 /** The greedy strategy with the default Differentiations. */
 export const greedyStrategy: Strategy = greedyStrategyWith(defaultDifferentiationChoices);
 
+/** docs/design/slot-sites.md: the Slot Site the strategy by Slot Sites prefers for each Immune Cell Type. */
+export const preferredSlotSites: Readonly<Record<ImmuneCellTypeId, SlotSiteId>> = {
+  macrophage: 'lymphoidFollicle',
+  neutrophil: 'lymphDuct',
+  bCell: 'bloodVessel',
+  dendriticCell: 'lymphoidFollicle',
+};
+
+/**
+ * Placement by Slot Sites: the same Immune Cell Types the default placement
+ * puts in the unlocked Slots, in the same order, but each into an empty Slot
+ * of its preferred Slot Site if there is one; otherwise into a Slot whose
+ * Slot Site no Immune Cell still to come needs, so the most preferences hold.
+ */
+const placeBySlotSite: Placement = (run, types) => {
+  const unlocked = run.slots.filter((s) => s.unlocked);
+  const toPlace = unlocked.map((s) => immuneCellTypeForSlot(s.index, types));
+  for (const { immuneCell } of unlocked) {
+    const i = immuneCell ? toPlace.indexOf(immuneCell.immuneCellTypeId) : -1;
+    if (i >= 0) toPlace.splice(i, 1);
+  }
+  const empty = unlocked.filter((s) => !s.immuneCell);
+  const [immuneCellTypeId, ...later] = toPlace;
+  if (immuneCellTypeId === undefined || empty.length === 0) return null;
+  const spare = (site: SlotSiteId) =>
+    empty.filter((s) => s.slotSite === site).length > later.filter((type) => preferredSlotSites[type] === site).length;
+  const slot =
+    empty.find((s) => s.slotSite === preferredSlotSites[immuneCellTypeId]) ?? empty.find((s) => spare(s.slotSite)) ?? empty[0]!;
+  return { slotIndex: slot.index, immuneCellTypeId };
+};
+
+/** The greedy strategy with the default Differentiations, placing by Slot Sites (docs/design/slot-sites.md). */
+export const slotSiteStrategy: Strategy = greedyStrategyWith(defaultDifferentiationChoices, placeBySlotSite);
+
 /** Differentiates every Immune Cell whose Differentiation choice is open, as soon as it opens (unless its choice is null). */
 function differentiateReady(run: Run, choices: DifferentiationChoices): void {
   for (const { index, immuneCell } of run.slots) {
@@ -100,7 +143,7 @@ function differentiateReady(run: Run, choices: DifferentiationChoices): void {
 
 /** Placement order of the first Slots; B Cell and Dendritic Cell are left out so both Neutrophils keep their splash. */
 const openingSlotOrder: readonly ImmuneCellTypeId[] = ['macrophage', 'neutrophil', 'neutrophil'];
-/** Placement order from the 4th Slot on, repeated (DESIGN.md "Rozhodnutí M2c-3"). */
+/** Placement order from the 4th Slot on, repeated (docs/design/dendritic-cell.md). */
 const laterSlotOrder: readonly ImmuneCellTypeId[] = ['bCell', 'dendriticCell', 'macrophage', 'neutrophil'];
 
 /**

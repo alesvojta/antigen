@@ -9,12 +9,14 @@ import { immuneCellSynergies } from './differentiationView';
 import { SynergyLineItem } from './StatIcons';
 import { ApoptosisButton } from './ApoptosisButton';
 import { LevelUpButton } from './LevelUpButton';
+import { placementOption, slotSiteHeading, slotSiteName } from './slotSiteView';
 
 /**
  * Slots and their Immune Cells during a Run. Appears only once an Immune Cell
  * Type is unlocked (progressive reveal). Selecting a Slot here or on the
- * battlefield expands it: place an Immune Cell into an empty Slot, or see the
- * Immune Cell's stats, buy its next Level or trigger its Apoptosis. The heading collapses the whole
+ * battlefield expands it: place an Immune Cell into an empty Slot (each option
+ * with its stats there and the Slot Site bonus), or see the Immune Cell's
+ * stats (Slot Site and bonus first, included in the stats), buy its next Level or trigger its Apoptosis. The heading collapses the whole
  * section (a saved UI preference, collapsed by default) to keep the panel short.
  */
 export function ImmuneCellPanel({
@@ -83,7 +85,9 @@ function SlotItem({
         aria-pressed={selected}
         onClick={() => controller.selectSlot(selected ? null : slot.index)}
       >
-        <span class="slot-name">{t('immuneCells.slot', { number: slot.index + 1 })}</span>
+        <span class="slot-name" title={slotSiteHeading(run.config, slot.slotSite)}>
+          {t('immuneCells.slot', { number: slot.index + 1 })} · {slotSiteName(slot.slotSite)}
+        </span>
         <span class="slot-content">
           {immuneCell
             ? `${t(`immuneCells.names.${immuneCellKind(immuneCell)}`)} · ${t('immuneCells.level', { level: immuneCell.level })}`
@@ -103,11 +107,12 @@ function SlotItem({
       {!immuneCell &&
         run.unlockedImmuneCellTypes.map((immuneCellTypeId) => {
           const cost = run.config.immuneCellTypes[immuneCellTypeId].placementCost;
+          const option = placementOption(run.config, immuneCellTypeId, slot.slotSite);
           return (
             <button
               key={immuneCellTypeId}
               type="button"
-              class="slot-action"
+              class="slot-action slot-option"
               disabled={ended || run.atp < cost}
               onClick={() => {
                 if (controller.placeImmuneCell(slot.index, immuneCellTypeId).ok) controller.selectSlot(slot.index);
@@ -115,6 +120,9 @@ function SlotItem({
             >
               <span>{t('immuneCells.place', { name: t(`immuneCells.names.${immuneCellTypeId}`) })}</span>
               <span class="slot-cost">{t('immuneCells.cost', { cost: formatNumber(cost, language) })}</span>
+              <span class="slot-menu-stats">
+                {option.stats.map((item) => item.text).join(' · ')} · {option.bonus}
+              </span>
             </button>
           );
         })}
@@ -150,7 +158,12 @@ function ImmuneCellStats({ controller, immuneCell }: { controller: GameControlle
       )}
       <p class="milestone-progress">{milestoneProgressText(config, immuneCell.level, immuneCellKind(immuneCell))}</p>
       <dl class="immune-cell-stats">
-        {immuneCellStatRows(config, immuneCell, antigenPresentationBonus(run, immuneCell.slotIndex)).map((row) => (
+        {immuneCellStatRows(
+          config,
+          immuneCell,
+          antigenPresentationBonus(run, immuneCell.slotIndex),
+          run.slots[immuneCell.slotIndex]?.slotSite,
+        ).map((row) => (
           <Fragment key={row.key}>
             <dt class={row.hint ? 'has-hint' : undefined} title={row.hint}>
               {row.label}

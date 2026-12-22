@@ -19,6 +19,9 @@ import {
   type PathogenTypeId,
   type RunUpgradeConfig,
   type RunUpgradeId,
+  slotSiteIds,
+  type SlotSiteBonusConfig,
+  type SlotSiteId,
 } from '../data/config';
 import { resistedDamageTypes, type DamageType, type ResistanceValues, type ResistedDamageType } from './damage';
 import { noAdaptations, runModifiers, type AdaptationLevels, type LymphNodeMultipliers } from './metaProgress';
@@ -151,6 +154,8 @@ export interface Slot {
   readonly x: number;
   readonly y: number;
   readonly unlocked: boolean;
+  /** GLOSSARY: Slot Site. Set at `createRun`, locked Slots included; see `slotSiteBonus`. */
+  readonly slotSite: SlotSiteId;
   readonly immuneCell: ImmuneCell | null;
 }
 
@@ -452,7 +457,7 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     pathogens: [],
     projectiles: [],
     nets: [],
-    slots: createSlots(config, modifiers.unlockedSlotCount),
+    slots: createSlots(config, modifiers.unlockedSlotCount, slotSiteLayout(config, createRng(seed ^ SLOT_SITE_SEED_SALT))),
     unlockedImmuneCellTypes: modifiers.unlockedImmuneCellTypes,
     pathogensDestroyed: 0,
     runUpgrades: Object.fromEntries(
@@ -549,6 +554,12 @@ function recordDamage(state: RunState, source: DamageSource, hp: number): void {
   state.damageThisWave.bySource[source] += hp;
 }
 
+/**
+ * The Slot Site layout draws from its own stream of the Run's seed, so it
+ * does not shift the Pathogen spawns of the main stream.
+ */
+const SLOT_SITE_SEED_SALT = 0x5107_5173;
+
 /** Unit directions of the Slots in unlock (coverage) order: N, S, E, W, NE, SW, NW, SE. */
 const SLOT_DIRECTIONS: readonly (readonly [number, number])[] = [
   [0, -1],
@@ -561,12 +572,42 @@ const SLOT_DIRECTIONS: readonly (readonly [number, number])[] = [
   [Math.SQRT1_2, Math.SQRT1_2],
 ];
 
-function createSlots(config: GameConfig, unlockedCount: number): SlotState[] {
+function createSlots(config: GameConfig, unlockedCount: number, slotSites: readonly SlotSiteId[]): SlotState[] {
   const { count, ringRadius } = config.slots;
   return Array.from({ length: count }, (_, index) => {
     const [dx, dy] = SLOT_DIRECTIONS[index % SLOT_DIRECTIONS.length]!;
-    return { index, x: dx * ringRadius, y: dy * ringRadius, unlocked: index < unlockedCount, immuneCell: null };
+    return { index, x: dx * ringRadius, y: dy * ringRadius, unlocked: index < unlockedCount, slotSite: slotSites[index]!, immuneCell: null };
   });
+}
+
+/**
+ * docs/design/slot-sites.md: a random Slot Site for every Slot, in unlock
+ * order. The Slot Sites split the Slots as evenly as possible (which ones get
+ * fewer is random), and the first `everySiteWithinFirstSlots` Slots hold each
+ * Slot Site at least once.
+ */
+function slotSiteLayout(config: GameConfig, rng: Rng): SlotSiteId[] {
+  const count = config.slots.count;
+  const firstCount = Math.min(count, Math.max(slotSiteIds.length, config.slotSites.everySiteWithinFirstSlots));
+  const siteOrder = shuffled(slotSiteIds, rng);
+  // Every Slot Site once, then the rest of the even split; the extra Slots go to the first of `siteOrder`.
+  const rest = siteOrder.flatMap((site, i) => {
+    const share = Math.floor(count / slotSiteIds.length) + (i < count % slotSiteIds.length ? 1 : 0);
+    return Array<SlotSiteId>(Math.max(0, share - 1)).fill(site);
+  });
+  const shuffledRest = shuffled(rest, rng);
+  const firstSlots = shuffled([...siteOrder, ...shuffledRest.slice(0, firstCount - siteOrder.length)], rng);
+  return [...firstSlots, ...shuffledRest.slice(firstCount - siteOrder.length)].slice(0, count);
+}
+
+/** A Fisher–Yates shuffled copy. */
+function shuffled<T>(items: readonly T[], rng: Rng): T[] {
+  const result = [...items];
+  for (let i = result.length - 1; i > 0; i--) {
+    const j = rng.int(0, i);
+    [result[i], result[j]] = [result[j]!, result[i]!];
+  }
+  return result;
 }
 
 /**
@@ -769,13 +810,61 @@ export function nextMilestoneLevel(config: GameConfig, level: number): number {
   return (Math.floor(level / interval) + 1) * interval;
 }
 
+/**
+ * The Slot Site bonuses (fractions, 0.15 = +15 %) that apply to an Immune Cell
+ * kind in a Slot of `slotSite`; 0 where it has no effect. Range, attack speed
+ * and damage apply to combat kinds only; Antigen Presentation to Dendritic
+ * Cell kinds only. For the UI too ("no effect" when all are 0).
+ */
+export interface SlotSiteBonus {
+  readonly range: number;
+  readonly attackSpeed: number;
+  /** All damage: hits, Degranulation and Tissue Repair. */
+  readonly damage: number;
+  /** Relative raise of the Antigen Presentation bonus. */
+  readonly antigenPresentation: number;
+}
+
+/** GLOSSARY: Slot Site. The bonus `slotSite` gives an Immune Cell of `kind` (see `SlotSiteBonus`). */
+export function slotSiteBonus(config: GameConfig, slotSite: SlotSiteId, kind: ImmuneCellKindId): SlotSiteBonus {
+  const bonus: SlotSiteBonusConfig = config.slotSites.bonuses[slotSite];
+  if (isSupportKind(kind)) return { range: 0, attackSpeed: 0, damage: 0, antigenPresentation: bonus.antigenPresentationBonus ?? 0 };
+  return { range: bonus.rangeBonus ?? 0, attackSpeed: bonus.attackSpeedBonus ?? 0, damage: bonus.damageBonus ?? 0, antigenPresentation: 0 };
+}
+
+/** All stats of an Immune Cell (see `ImmuneCell`), as they come from its kind, Level and Slot Site. */
+export interface ImmuneCellStats extends ImmuneCellLevelStats {
+  readonly tissueRepairPerSecond: number;
+  readonly antigenPresentation: AntigenPresentation | null;
+}
+
+/**
+ * Stats of an Immune Cell of `kind` at `level` in a Slot of `slotSite`: the
+ * Level stats, Tissue Repair and Antigen Presentation, with the Slot Site
+ * bonus on top (`damageMultiplier` stays the milestone multiplier alone).
+ * The only place Slot Site bonuses enter; the UI uses it to show stats in a
+ * Slot, also before placing or levelling. The Antigen Presentation bonus of a
+ * neighbouring Dendritic Cell is not included (see `antigenPresentationBonus`).
+ */
+export function immuneCellStatsInSlot(config: GameConfig, kind: ImmuneCellKindId, level: number, slotSite: SlotSiteId): ImmuneCellStats {
+  const bonus = slotSiteBonus(config, slotSite, kind);
+  const stats = immuneCellLevelStats(config, kind, level);
+  const presentation = antigenPresentationAtLevel(config, kind, level);
+  return {
+    damage: stats.damage * (1 + bonus.damage),
+    damageMultiplier: stats.damageMultiplier,
+    attacksPerSecond: stats.attacksPerSecond * (1 + bonus.attackSpeed),
+    range: stats.range * (1 + bonus.range),
+    tissueRepairPerSecond: tissueRepairAtLevel(config, kind, level) * (1 + bonus.damage),
+    antigenPresentation: presentation && { ...presentation, damageBonus: presentation.damageBonus * (1 + bonus.antigenPresentation) },
+  };
+}
+
 /** Sets an Immune Cell's stats and next Level cost from its kind and Level. */
 function applyLevel(state: RunState, immuneCell: ImmuneCellState): void {
   const levels = state.config.immuneCellLevels;
-  const kind = immuneCellKind(immuneCell);
-  Object.assign(immuneCell, immuneCellLevelStats(state.config, kind, immuneCell.level));
-  immuneCell.tissueRepairPerSecond = tissueRepairAtLevel(state.config, kind, immuneCell.level);
-  immuneCell.antigenPresentation = antigenPresentationAtLevel(state.config, kind, immuneCell.level);
+  const slotSite = state.slots[immuneCell.slotIndex]!.slotSite;
+  Object.assign(immuneCell, immuneCellStatsInSlot(state.config, immuneCellKind(immuneCell), immuneCell.level, slotSite));
   immuneCell.levelCost = wholeAtpCost(levels.baseCost * levels.costGrowth ** (immuneCell.level - 1) * state.runUpgradeCostMultiplier);
 }
 
@@ -1331,7 +1420,7 @@ function dealContactDamage(state: RunState, dt: number): void {
 
 /**
  * A boss heals its `regenerationFractionPerSecond` of max HP per second, up
- * to max HP, except while Opsonized (DESIGN.md "Rozhodnutí M2d-1").
+ * to max HP, except while Opsonized (docs/design/boss-wave.md).
  */
 function regenerateBosses(state: RunState, dt: number): void {
   for (const pathogen of state.pathogens) {

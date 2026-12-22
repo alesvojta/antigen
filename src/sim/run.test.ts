@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { adaptationIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig, type RunUpgradeId } from '../data/config';
+import { adaptationIds, config as balanceConfig, runUpgradeIds, type AdaptationConfig, type GameConfig, type RunUpgradeId } from '../data/config';
 import { noAdaptations, type AdaptationLevels } from './metaProgress';
 import {
   advanceRun,
@@ -18,6 +18,10 @@ import {
   secondsIntoWave,
   wavePathogenTypes,
 } from './run';
+import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
+
+/** Slot Site bonuses off: these tests pin numbers that must not depend on the random Slot Site layout. */
+const config = withoutSlotSiteBonuses(balanceConfig);
 
 type ConfigOverrides = {
   [K in keyof GameConfig]?: GameConfig[K] extends number ? number : Partial<GameConfig[K]>;

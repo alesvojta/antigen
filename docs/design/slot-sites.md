@@ -32,3 +32,7 @@ Podrobnosti o Slot Sites (bonusy, náhodné rozložení, headless bot, balanc a 
 - **Značení Slot Sites** (schválil uživatel, ověří se hraním):
   - Na bojišti je pod každým Slotem (i prázdným a zamčeným) jemný poloprůhledný motiv v pozadí. Blood Vessel je krátký zahnutý úsek načervenalé trubice procházející za Slotem. Lymph Duct je stejná trubice, ale světle nažloutlá, průsvitná, s drobnými chlopněmi. Lymphoid Follicle je kroužek drobných teček (shluk buněk). Motivy se liší tvarem, ne jen barvou.
   - Nabídka Slotu má nahoře jméno Site a bonus („Krevní céva · +20 % dosah“) a statistiky každé Immune Cell už s bonusem. Při najetí na Slot se totéž ukáže v krátké bublině.
+
+## Dojmy z hraní (po M2d-2)
+
+Motivy jdou od sebe rozeznat a nepletou se, symboly jsou jednoznačné. Hráč při umisťování přemýšlí, kterou Immune Cell dá na který Slot, takže Slot Sites mění hraní i přes malý dopad na dosaženou Wave. Bublina při najetí je srozumitelná. Beze změny.

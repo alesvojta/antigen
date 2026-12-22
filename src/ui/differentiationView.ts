@@ -1,4 +1,4 @@
-import type { DifferentiatedTypeId, GameConfig, ImmuneCellStatsConfig } from '../data/config';
+import type { DifferentiatedTypeId, GameConfig, ImmuneCellStatsConfig, SlotSiteId } from '../data/config';
 import { synergies, type SynergyConfig, type SynergyId } from '../data/synergies';
 import { formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import {
@@ -16,6 +16,7 @@ import {
   type ImmuneCell,
   type ImmuneCellKindId,
 } from '../sim';
+import { immuneCellStatsInSlot } from '../sim';
 
 /** A stat a Differentiation choice can change, in the order the choice lists them. */
 export type DifferentiationStat =
@@ -225,16 +226,24 @@ const descriptors: readonly StatDescriptor[] = [
   },
 ];
 
-function statSource(config: GameConfig, kind: ImmuneCellKindId, level: number): StatSource {
-  const levelStats = immuneCellLevelStats(config, kind, level);
+/** Stats of `kind` at `level`; in a Slot of `slotSite`, its bonus included. */
+function statSource(config: GameConfig, kind: ImmuneCellKindId, level: number, slotSite: SlotSiteId | undefined): StatSource {
+  const levelStats =
+    slotSite === undefined
+      ? {
+          ...immuneCellLevelStats(config, kind, level),
+          tissueRepairPerSecond: tissueRepairAtLevel(config, kind, level),
+          antigenPresentation: antigenPresentationAtLevel(config, kind, level),
+        }
+      : immuneCellStatsInSlot(config, kind, level, slotSite);
   const support = isSupportKind(kind);
   return {
     kind: support ? {} : immuneCellKindConfig(config, kind),
     damage: support ? undefined : levelStats.damage,
     attacksPerSecond: support ? undefined : levelStats.attacksPerSecond,
     range: levelStats.range,
-    tissueRepairPerSecond: tissueRepairAtLevel(config, kind, level),
-    antigenPresentation: antigenPresentationAtLevel(config, kind, level),
+    tissueRepairPerSecond: levelStats.tissueRepairPerSecond,
+    antigenPresentation: levelStats.antigenPresentation,
   };
 }
 
@@ -250,16 +259,17 @@ function compare(before: readonly number[], after: readonly number[]): number {
 /**
  * Every stat that differs between two Immune Cell kinds at a Level, in a fixed
  * order, each with whether it gets better or worse for the player (or is
- * gained or lost).
+ * gained or lost). In a Slot of `slotSite` both include its bonus.
  */
 export function statChanges(
   config: GameConfig,
   from: ImmuneCellKindId,
   to: ImmuneCellKindId,
   level: number,
+  slotSite?: SlotSiteId,
 ): StatChange[] {
-  const before = statSource(config, from, level);
-  const after = statSource(config, to, level);
+  const before = statSource(config, from, level, slotSite);
+  const after = statSource(config, to, level, slotSite);
   const none = t('immuneCells.differentiation.none');
   const changes: StatChange[] = [];
   const lost = new Set<DifferentiationStat>();
@@ -375,12 +385,14 @@ export interface DifferentiationChoice {
 /**
  * The Differentiated Types an Immune Cell can choose while its
  * Differentiation choice is open (GLOSSARY: Differentiation), each compared
- * with the Immune Cell now at its current Level; empty when the choice is not open.
+ * with the Immune Cell now at its current Level (in a Slot of `slotSite`,
+ * its bonus included); empty when the choice is not open.
  */
 export function differentiationChoices(
   config: GameConfig,
   immuneCell: Pick<ImmuneCell, 'immuneCellTypeId' | 'differentiatedTypeId' | 'level'>,
   context: SynergyContext = { placedKinds: [], runUpgradeLevels: {} },
+  slotSite?: SlotSiteId,
 ): DifferentiationChoice[] {
   if (!canDifferentiate(immuneCell, config)) return [];
   const { immuneCellTypeId, level } = immuneCell;
@@ -389,7 +401,7 @@ export function differentiationChoices(
     name: t(`immuneCells.names.${differentiatedTypeId}`),
     role: differentiatedTypeRole(differentiatedTypeId),
     description: `${t(`immuneCells.differentiation.descriptions.${differentiatedTypeId}`)}\n${t('immuneCells.differentiation.hint')}`,
-    changes: statChanges(config, immuneCellTypeId, differentiatedTypeId, level),
+    changes: statChanges(config, immuneCellTypeId, differentiatedTypeId, level, slotSite),
     synergies: synergyLines(config, differentiatedTypeId, context),
   }));
 }

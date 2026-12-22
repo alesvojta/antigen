@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config as balanceConfig, type DifferentiatedTypeId, type GameConfig } from '../data/config';
 import { pinAntigenPresentation } from '../test/pinnedAntigenPresentation';
+import { pinSlotSites } from '../test/pinnedSlotSites';
 import { setLanguage } from '../i18n';
 import { immuneCellLevelStats, immuneCellTypeOf, tissueRepairAtLevel, type ImmuneCellKindId } from '../sim';
 import {
@@ -283,5 +284,43 @@ describe('immuneCellRole', () => {
   it('gives a differentiated Immune Cell its short role, and nothing to an undifferentiated one', () => {
     expect(immuneCellRole({ differentiatedTypeId: 'm2Macrophage' })).toBe('Heals the Lymph Node');
     expect(immuneCellRole({ differentiatedTypeId: null })).toBeNull();
+  });
+});
+
+describe('in a Slot of a Slot Site', () => {
+  const sited = pinSlotSites(cfg);
+  const at = (kind: ImmuneCellKindId, level: number) => ({
+    immuneCellTypeId: immuneCellTypeOf(sited, kind),
+    differentiatedTypeId: kind === immuneCellTypeOf(sited, kind) ? null : (kind as DifferentiatedTypeId),
+    level,
+    ...immuneCellLevelStats(sited, kind, level),
+    tissueRepairPerSecond: tissueRepairAtLevel(sited, kind, level),
+  });
+
+  it('previews the next Level with the Slot Site bonus', () => {
+    // 40 → 45 damage, +15 % in a Lymphoid Follicle: 46 → 51.75.
+    expect(nextLevelPreview(sited, 'macrophage', 5, 0, 'lymphoidFollicle').text).toBe('46 → 52 damage');
+    expect(nextLevelPreview(sited, 'macrophage', 5, 0, 'bloodVessel').text).toBe('40 → 45 damage');
+    // 43 % → 46 %, +15 % relative: 49.45 % → 52.9 %.
+    expect(nextLevelPreview(sited, 'dendriticCell', 7, 0, 'lymphoidFollicle').text).toBe('+49% → +53% damage bonus');
+  });
+
+  it('opens the card with the Slot Site and the bonus it gives this Immune Cell', () => {
+    expect(immuneCellStatRows(sited, at('macrophage', 1), 0, 'bloodVessel')[0]).toMatchObject({
+      key: 'slotSite',
+      label: 'Slot Site',
+      value: 'Blood Vessel · +20% range',
+    });
+    setLanguage('cs');
+    expect(immuneCellStatRows(sited, at('dendriticCell', 1), 0, 'lymphDuct')[0]).toMatchObject({
+      label: 'Lokalita',
+      value: 'Mízní céva · bez účinku',
+    });
+  });
+
+  it("shows a Dendritic Cell's damage bonus raised by a Lymphoid Follicle", () => {
+    const rows = immuneCellStatRows(sited, at('dendriticCell', 1), 0, 'lymphoidFollicle');
+    // 25 % × 1.15 = 28.75 %.
+    expect(rows.find((row) => row.key === 'damageBonus')?.value).toBe('+29% to neighbours');
   });
 });

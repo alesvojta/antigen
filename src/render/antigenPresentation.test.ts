@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { config as balanceConfig, type GameConfig, type ImmuneCellTypeId } from '../data/config';
 import { pinAntigenPresentation } from '../test/pinnedAntigenPresentation';
+import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { createRun, differentiate, noAdaptations, placeImmuneCell, type Run } from '../sim';
 import { dendrites, presentationLinkPoints, presentationLinks, type Dendrite } from './antigenPresentation';
 
-const config: GameConfig = { ...pinAntigenPresentation(balanceConfig), startingAtp: 10_000, differentiationLevel: 1 };
+const config: GameConfig = { ...pinAntigenPresentation(withoutSlotSiteBonuses(balanceConfig)), startingAtp: 10_000, differentiationLevel: 1 };
 const allUnlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, dendriticCell: 1, lymphVessel: 7 };
 // Slots: 0 N, 1 S, 2 E, 3 W, 4 NE, 5 SW, 6 NW, 7 SE.
 const runWith = (placements: Record<number, ImmuneCellTypeId>): Run => {

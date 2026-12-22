@@ -1,12 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { adaptationIds, combatImmuneCellTypeIds, config, runUpgradeIds, type AdaptationConfig, type GameConfig } from '../data/config';
+import { withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
+import {
+  adaptationIds,
+  combatImmuneCellTypeIds,
+  config,
+  runUpgradeIds,
+  slotSiteIds,
+  type AdaptationConfig,
+  type GameConfig,
+  type ImmuneCellTypeId,
+} from '../data/config';
 import { advanceRun, createRun, differentiatedTypesOf } from './run';
 import {
   bossKillSeconds,
   greedyStrategy as greedy,
   defaultDifferentiationChoices,
   greedyStrategyWith,
+  preferredSlotSites,
   simulateMetaProgression,
+  slotSiteStrategy,
   simulateRun,
   spendMemoryGreedily,
   type DifferentiationChoices,
@@ -216,6 +228,53 @@ describe('greedy strategy with Immune Cells', () => {
   });
 });
 
+describe('strategy by Slot Sites', () => {
+  const rich: GameConfig = { ...config, startingAtp: 10_000 };
+  const allTypes = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, dendriticCell: 1 };
+  const placed = (run: ReturnType<typeof createRun>) =>
+    run.slots.filter((s) => s.unlocked && s.immuneCell).map((s) => ({ type: s.immuneCell!.immuneCellTypeId, site: s.slotSite }));
+  const sortedTypes = (cells: readonly { type: ImmuneCellTypeId }[]) => cells.map((c) => c.type).sort();
+
+  it('prefers Lymphoid Follicle for Macrophage and Dendritic Cell, Lymph Duct for Neutrophil, Blood Vessel for B Cell', () => {
+    expect(preferredSlotSites).toEqual({
+      macrophage: 'lymphoidFollicle',
+      neutrophil: 'lymphDuct',
+      bCell: 'bloodVessel',
+      dendriticCell: 'lymphoidFollicle',
+    });
+  });
+
+  it('places the Immune Cell Types the default strategy would, matching as many preferred Slot Sites as the layout allows', () => {
+    for (const lymphVessel of [2, 3, 4, 7]) {
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
+        const adaptations = { ...allTypes, lymphVessel };
+        const byDefault = createRun(rich, seed, adaptations);
+        greedy.decide(byDefault);
+        const bySite = createRun(rich, seed, adaptations);
+        slotSiteStrategy.decide(bySite);
+        const cells = placed(bySite);
+        expect(sortedTypes(cells)).toEqual(sortedTypes(placed(byDefault)));
+        // Most matches possible: per Slot Site, the fewer of the Immune Cells preferring it and its unlocked Slots.
+        const unlockedSites = bySite.slots.filter((s) => s.unlocked).map((s) => s.slotSite);
+        const best = slotSiteIds.reduce(
+          (sum, site) =>
+            sum + Math.min(cells.filter((c) => preferredSlotSites[c.type] === site).length, unlockedSites.filter((s) => s === site).length),
+          0,
+        );
+        expect(cells.filter((c) => preferredSlotSites[c.type] === c.site).length).toBe(best);
+      }
+    }
+  });
+
+  it('places one Immune Cell at a time in the default order, into an empty Slot of its preferred Slot Site when there is one', () => {
+    const cfg: GameConfig = { ...config, startingAtp: config.immuneCellTypes.macrophage.placementCost + 4 };
+    const run = createRun(cfg, 3, { ...allTypes, lymphVessel: 4 });
+    slotSiteStrategy.decide(run);
+    const cells = placed(run);
+    expect(cells).toEqual([{ type: 'macrophage', site: 'lymphoidFollicle' }]);
+  });
+});
+
 describe('greedy strategy and Differentiation', () => {
   const unlocked = { ...noAdaptations, macrophage: 1, neutrophil: 1, bCell: 1, lymphVessel: 3 };
   const rich: GameConfig = { ...config, startingAtp: 10_000 };
@@ -253,7 +312,7 @@ describe('meta progression (balancing)', () => {
   const comparisonSeeds = [10, 11, 12, 13, 14, 15];
 
   if (process.env['META_TABLE']) {
-    // Runs 11–15 too (DESIGN.md "Rozhodnutí M2d-1"): the Wave 20 boss and longer Runs. Runs 1–10 equal `runs`.
+    // Runs 11–15 too (docs/design/boss-wave.md): the Wave 20 boss and longer Runs. Runs 1–10 equal `runs`.
     const longRuns = simulateMetaProgression(config, { runCount: 15, firstSeed: 1, strategy: greedy, maxSeconds: THIRTY_MINUTES });
     console.table(
       longRuns.map((r, i) => ({
@@ -273,7 +332,7 @@ describe('meta progression (balancing)', () => {
       `Average Resistance at Run End over the ${mutating.length} Runs with Mutation:`,
       resistanceColumns({ phagocytosis: average('phagocytosis'), chemical: average('chemical'), targeted: average('targeted') }),
     );
-    // DESIGN.md "Rozhodnutí M2c-2": Run 10 with the other Differentiated Type of each pair.
+    // docs/design/differentiation.md: Run 10 with the other Differentiated Type of each pair.
     const variants = combatImmuneCellTypeIds.flatMap((immuneCellTypeId) =>
       differentiatedTypesOf(config, immuneCellTypeId).map((differentiatedTypeId) => {
         const choices = { ...defaultDifferentiationChoices, [immuneCellTypeId]: differentiatedTypeId };
@@ -290,7 +349,13 @@ describe('meta progression (balancing)', () => {
       }),
     );
     console.table(variants);
-    // DESIGN.md "Rozhodnutí M2c-3" and "M2d-1": Run 10 with a Dendritic Cell (and, for reference, a B Cell) in the 4th Slot.
+    // docs/design/slot-sites.md: Run 10 placed by Slot Sites.
+    const slotSites = slotSiteComparison();
+    console.table([
+      { strategy: 'default', 'run 10 waves (seeds 10–15)': slotSites.byDefault.join(', ') },
+      { strategy: 'by Slot Sites', 'run 10 waves (seeds 10–15)': slotSites.bySlotSite.join(', '), gain: Math.round(slotSites.gain * 100) / 100 },
+    ]);
+    // docs/design/dendritic-cell.md and boss-wave.md: Run 10 with a Dendritic Cell (and, for reference, a B Cell) in the 4th Slot.
     console.table(
       fourthSlotComparison().map((row) => ({
         '4th Slot': row.label,
@@ -315,10 +380,13 @@ describe('meta progression (balancing)', () => {
     // Without B Cell, so the 4th Slot of the default holds a Macrophage. Since the boss pays Memory,
     // the greedy meta progression buys B Cell after Run 9 (it used to be after Run 10).
     const adaptations = { ...runs[9]!.adaptationsAtStart, bCell: 0 };
+    // Without Slot Site bonuses: this compares Immune Cell kinds, and the random Slot Site of the
+    // 4th Slot would only add noise (docs/design/slot-sites.md).
+    const comparedConfig = withoutSlotSiteBonuses(config);
     const variant = (label: string, unlock: 'dendriticCell' | 'bCell' | null, choices: Partial<DifferentiationChoices> = {}) => {
       const summaries = comparisonSeeds.map((seed) =>
         simulateRun(
-          config,
+          comparedConfig,
           seed,
           greedyStrategyWith({ ...defaultDifferentiationChoices, ...choices }),
           TEN_MINUTES,
@@ -353,6 +421,22 @@ describe('meta progression (balancing)', () => {
       simulateRun(config, seed, greedy, TEN_MINUTES, runs[9]!.adaptationsAtStart).bossDefeats.filter((defeat) => defeat.wave === 10),
     );
   }
+
+  /** docs/design/slot-sites.md: Run 10 (Adaptations of `runs[9]`) over the comparison seeds, default strategy and by Slot Sites. */
+  function slotSiteComparison() {
+    const waves = (strategy: Strategy) =>
+      comparisonSeeds.map((seed) => simulateRun(config, seed, strategy, TEN_MINUTES, runs[9]!.adaptationsAtStart).waveReached);
+    const average = (values: readonly number[]) => values.reduce((sum, wave) => sum + wave, 0) / values.length;
+    const byDefault = waves(greedy);
+    const bySlotSite = waves(slotSiteStrategy);
+    return { byDefault, bySlotSite, gain: average(bySlotSite) - average(byDefault) };
+  }
+
+  it('Run 10 by Slot Sites gets on average 0–1.5 Waves further than the default strategy: placement helps, but is not required', () => {
+    const { gain } = slotSiteComparison();
+    expect(gain).toBeGreaterThanOrEqual(0 - 1e-9);
+    expect(gain).toBeLessThanOrEqual(1.5 + 1e-9);
+  });
 
   it('Run 10 defeats the Wave 10 boss in at least 4 of the 6 comparison seeds', () => {
     expect(run10BossDefeats().filter((defeats) => defeats.length > 0).length).toBeGreaterThanOrEqual(4);
