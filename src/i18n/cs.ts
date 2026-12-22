@@ -23,7 +23,7 @@ export const cs: Dictionary = {
   },
   resistance: {
     title: 'Rezistence',
-    hint: 'Mutace zvyšuje rezistenci vůči typům poškození, které v minulé vlně udělily aspoň {threshold} poškození imunitních buněk; ostatní pomalu klesají.',
+    hint: 'Mutace zvyšuje rezistenci vůči typům poškození, které v minulé vlně udělily aspoň {threshold} poškození imunitních buněk; vůči ostatním pomalu klesá.',
     percent: '{value} %',
     label: '{name}: {value}',
     labelWithChange: '{name}: {value} ({change})',
@@ -132,7 +132,7 @@ export const cs: Dictionary = {
     label: '{name} (klávesa {key}): {effect}. Nabíjení {cooldown} s. {state}',
     effects: {
       fever: 'všechny patogeny jsou na {duration} s o {strength} % pomalejší',
-      inflammation: 'veškeré poškození patogenů je na {duration} s o {bonus} % vyšší',
+      inflammation: 'veškeré poškození, které patogeny dostanou, je na {duration} s o {bonus} % vyšší',
       vaccination: 'hned sníží {resistance} o {drop} %',
       vaccinationNoTarget: 'sníží nejvyšší rezistenci o {drop} %',
     },
@@ -205,8 +205,8 @@ export const cs: Dictionary = {
       range: 'dosah {value}',
     },
     bonuses: {
-      range: '+{value} % dosah',
-      attackSpeed: '+{value} % rychlost útoku',
+      range: '+{value} % dosahu',
+      attackSpeed: '+{value} % rychlosti útoku',
       damage: '+{value} % poškození',
       antigenPresentation: '+{value} % prezentace antigenu',
     },
@@ -219,9 +219,9 @@ export const cs: Dictionary = {
     place: 'Umístit: {name}',
     level: 'Úr. {level}',
     levelUp: 'Zvýšit úroveň',
-    milestoneProgress: 'Úroveň {level} — ještě {count} do ×{multiplier}',
+    milestoneProgress: 'Úroveň {level} – ještě {count} do ×{multiplier}',
     milestoneBadge: '×{multiplier}',
-    milestoneProgressBonus: 'Úroveň {level} — ještě {count} do milníku',
+    milestoneProgressBonus: 'Úroveň {level} – ještě {count} do milníku',
     milestoneBadgeBonus: 'milník',
     slotMenu: 'Akce pro pozici {number}',
     closeMenu: 'Zavřít',
@@ -229,7 +229,7 @@ export const cs: Dictionary = {
     digesting: 'Tráví',
     apoptosis: 'Apoptóza',
     apoptosisConfirm: 'Potvrdit: +{refund} ATP',
-    apoptosisHint: 'Imunitní buňka zanikne a uvolní svou Pozici. Vrátí {percent} % vložených ATP.',
+    apoptosisHint: 'Imunitní buňka zanikne a uvolní svou pozici. Vrátí {percent} % vložených ATP.',
     occupiedSummary: 'obsazeno {occupied}/{total}',
     hints: {
       net: {
@@ -241,7 +241,7 @@ export const cs: Dictionary = {
       degranulation:
         'Degranulace: každý zasažený patogen (i výbuchem) ještě chvíli dostává chemické poškození (drobné tečky kolem něj). Nesčítá se: platí nejsilnější a opakovaný zásah obnoví trvání.',
       antibodiesPerAttack: 'Každý útok vypustí několik protilátek, každou na jiný patogen, takže opsonizuje mnohem víc patogenů.',
-      targetMostHp: 'Míří na nejodolnější patogen v dosahu (s nejvíc HP), kde se silná opsonizace vyplatí nejvíc.',
+      targetMostHp: 'Míří na nejodolnější patogen v dosahu (s nejvíc HP), u kterého se silná opsonizace vyplatí nejvíc.',
       tissueRepair: 'Oprava tkáně: každou sekundu léčí uzlinu, navíc k její regeneraci. Roste s úrovní jako poškození.',
       engulf:
         'Pohlcení: útok na patogen, kterému zbývá tolik HP nebo méně, ho rovnou zničí – ale jen když by ho nezničil už samotný zásah. Každé pohlcení spustí trávení.',
@@ -478,7 +478,7 @@ export const cs: Dictionary = {
       neutrophil: 'Neutrofil',
       bCell: 'B-lymfocyt',
       dendriticCell: 'Dendritická buňka',
-      lymphVessel: 'Lymfatická céva',
+      lymphVessel: 'Mízní řečiště',
       strongerLymphNode: 'Silnější uzlina',
       resilience: 'Odolnost',
       healing: 'Hojení',
@@ -496,7 +496,7 @@ export const cs: Dictionary = {
       neutrophil: 'Odemyká imunitní buňku neutrofil: oxidační výbuch zasáhne a zpomalí patogeny kolem cíle',
       bCell: 'Odemyká imunitní buňku B-lymfocyt: protilátky na dlouhý dosah opsonizují patogeny, takže dostávají víc poškození ze všech zdrojů',
       dendriticCell:
-        'Odemyká imunitní buňku dendritická buňka: neútočí, ale její prezentace antigenu zvýší poškození sousedních imunitních buněk a zpomalí mutaci',
+        'Odemyká dendritickou buňku: neútočí, ale její prezentace antigenu zvýší poškození sousedních imunitních buněk a zpomalí mutaci',
       lymphVessel: 'Každá úroveň přidá jednu pozici pro imunitní buňky',
       strongerLymphNode: 'Násobí poškození uzliny včetně vylepšení',
       resilience: 'Násobí maximální HP uzliny včetně vylepšení',
@@ -506,7 +506,7 @@ export const cs: Dictionary = {
       cheaperSynthesis: 'Cena vylepšení a úrovní',
       acceleration: 'Odemyká rychlejší chod hry',
       fever: 'Odemyká schopnost horečka: všechny patogeny jsou na {duration} s o {strength} % pomalejší. Nabíjení {cooldown} s',
-      inflammation: 'Odemyká schopnost zánět: veškeré poškození patogenů je na {duration} s o {bonus} % vyšší. Nabíjení {cooldown} s',
+      inflammation: 'Odemyká schopnost zánět: veškeré poškození, které patogeny dostanou, je na {duration} s o {bonus} % vyšší. Nabíjení {cooldown} s',
       immunologicalMemory: 'Výplata paměti na konci runu',
       vaccination: 'Odemyká schopnost očkování: hned sníží nejvyšší rezistenci o {drop} %. Nabíjení {cooldown} s',
     },

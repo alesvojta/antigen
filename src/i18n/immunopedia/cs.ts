@@ -17,7 +17,7 @@ export const cs: ImmunopediaTexts = {
     macrophage: {
       title: 'Makrofág',
       summary:
-        'Makrofág je velká bílá krvinka, která požírá patogeny. Obalí mikroba, vtáhne ho dovnitř do váčku a rozloží enzymy. Makrofágy vznikají z monocytů, které opustí krev a usadí se ve tkáních.',
+        'Makrofág je velká bílá krvinka, která požírá patogeny. Obalí mikroba, vtáhne ho dovnitř do váčku a rozloží ho enzymy. Makrofágy vznikají z monocytů, které opustí krev a usadí se ve tkáních.',
       inGame:
         'Makrofág dává fagocytózní poškození na krátký dosah. Oslabený patogen pohltí celý a pak chvíli tráví, než znovu zaútočí.',
       inReality:
@@ -56,7 +56,7 @@ export const cs: ImmunopediaTexts = {
       inReality:
         'Dendritické buňky aktivují hlavně lymfocyty, ne sousední makrofágy nebo neutrofily, a pracují hlavně v mízních uzlinách, ne vedle útočníků. Na to, jak patogeny mutují, nemají vliv. Tuhle část si hra vymyslela.',
       funFact:
-        'Antigen tak, aby aktivovaly T lymfocyty, umějí prezentovat jen tři druhy buněk: dendritické buňky, makrofágy a B-lymfocyty.',
+        'Antigen tak, aby aktivovaly T-lymfocyty, umějí prezentovat jen tři druhy buněk: dendritické buňky, makrofágy a B-lymfocyty.',
     },
     macrophageDifferentiation: {
       title: 'Diferenciace makrofágu',
@@ -148,7 +148,7 @@ export const cs: ImmunopediaTexts = {
       summary:
         'Mutace je náhodná změna v genech mikroba. Většina nic nezmění, ale některá pomůže mikrobu přežít lék nebo imunitní systém. Mikroby s užitečnou mutací přežijí a namnoží se, a tak se časem rozšíří odolné kmeny. Virus chřipky například pomalu mění povrchové bílkoviny, takže ho starší protilátky poznávají hůř.',
       inGame:
-        'Na začátku každé vlny mutace zvýší rezistenci proti typům poškození, kterých bylo v předchozí vlně nejvíc, a mírně sníží ty, kterých bylo málo. Rezistence platí pro všechny patogeny v runu a snižuje poškození daného typu, které dostávají.',
+        'Na začátku každé vlny mutace zvýší rezistenci vůči typům poškození, kterých bylo v předchozí vlně nejvíc, a vůči těm, kterých bylo málo, ji mírně sníží. Rezistence platí pro všechny patogeny v runu a snižuje poškození daného typu, které dostávají.',
       inReality:
         'Skutečné mutace jsou náhodné a nemíří na to, jakým poškozením na ně tělo útočí. Rezistence vzniká přírodním výběrem, zvlášť v každém kmeni, a nepřeskočí třeba z viru na houbu. Rezistence na antibiotika navíc neznamená, že je odolné tvoje tělo. Odolné jsou mikroby.',
       funFact:
@@ -170,7 +170,7 @@ export const cs: ImmunopediaTexts = {
       summary:
         'Zánět je reakce těla na zranění nebo infekci. Cévy se rozšíří a víc propouštějí, takže na místo proudí víc tekutiny a bílých krvinek. Pomáhá odstranit patogeny a mrtvé buňky a nastartuje hojení.',
       inGame:
-        'Zánět je schopnost: na krátkou dobu zvýší veškeré poškození patogenů. Pak se musí nabít, než ho půjde použít znovu.',
+        'Zánět je schopnost: na krátkou dobu zvýší veškeré poškození, které patogeny dostávají. Pak se musí nabít, než ho půjde použít znovu.',
       inReality:
         'Zánět nezesiluje každý útok, přivádí na místo víc obránců a zásob. Příliš silný nebo dlouhý zánět poškozuje i vlastní tkáň.',
       funFact: 'Zánět má pět viditelných znaků: zarudnutí, otok, teplo, bolest a omezenou funkci postižené části těla.',
@@ -189,7 +189,7 @@ export const cs: ImmunopediaTexts = {
     immunologicalMemory: {
       title: 'Imunologická paměť',
       summary:
-        'Po prvním setkání s patogenem zůstanou v těle paměťové B a T lymfocyty. Když se stejný patogen vrátí, zareagují rychleji a silněji než poprvé. Proto některé nemoci člověk obvykle prodělá jen jednou.',
+        'Po prvním setkání s patogenem zůstanou v těle paměťové B- a T-lymfocyty. Když se stejný patogen vrátí, zareagují rychleji a silněji než poprvé. Proto některé nemoci člověk obvykle prodělá jen jednou.',
       inGame:
         'Paměť je měna, kterou získáš při každém konci runu podle nejvyšší dosažené vlny a poražených bossů. Utrácíš ji za adaptace ve stromu paměti, které posílí každý další run.',
       inReality:
@@ -199,13 +199,13 @@ export const cs: ImmunopediaTexts = {
     apoptosis: {
       title: 'Apoptóza',
       summary:
-        'Apoptóza je programovaná buněčná smrt, řízená „sebevražda“ buňky. Buňka se úhledně rozloží zevnitř, aniž by se její obsah vylil ven, a zbytky uklidí fagocyty. Cytotoxické T lymfocyty a přirození zabíječi (NK buňky) ji používají ke zničení napadených buněk, aniž by se patogeny uvnitř dostaly ven.',
+        'Apoptóza je programovaná buněčná smrt, řízená „sebevražda“ buňky. Buňka se úhledně rozloží zevnitř, aniž by se její obsah vylil ven, a zbytky uklidí fagocyty. Cytotoxické T-lymfocyty a přirození zabíječi (NK buňky) ji používají ke zničení napadených buněk, aniž by se patogeny uvnitř dostaly ven.',
       inGame:
         'Apoptóza na tvůj pokyn během runu odstraní imunitní buňku. Uvolní její pozici a vrátí část ATP do ní vložených, takže můžeš změnit sestavu, třeba po mutaci.',
       inReality:
         'Po skončení infekce většina imunitních buněk, které bojovaly, opravdu zahyne apoptózou, protože už nejsou potřeba. Zůstanou jen paměťové buňky. Vrácení ATP je ale pravidlo hry.',
       funFact:
-        'Apoptóza odstraňuje i vadné T lymfocyty dřív, než dozrají: odhaduje se, že v brzlíku zanikne asi 98 % vyvíjejících se T lymfocytů.',
+        'Apoptóza odstraňuje i vadné T-lymfocyty dřív, než dozrají: odhaduje se, že v brzlíku zanikne asi 98 % vyvíjejících se T-lymfocytů.',
     },
   },
   facts: {

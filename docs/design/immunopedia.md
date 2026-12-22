@@ -44,7 +44,7 @@ Podrobnosti o Immunopedii (Entries, odemykání, obrazovka, zdroje) a Facts na R
 6. Fact `bacteriaInTheBody`: poměr bakterií a lidských buněk zhruba 1 : 1, starší odhad 10 : 1.
 7. Immunological Memory: „některé nemoci prodělá člověk obvykle jen jednou“ nemá přímou citaci.
 8. Fact `antibioticsAndGutBacteria`: zdroj používá název Clostridium difficile, dnes Clostridioides difficile.
-9. Dendritic Cell, zajímavost: „antigen pro T lymfocyty prezentují jen tři druhy buněk“ (profesionální APC), možná upřesnit.
+9. Dendritic Cell, zajímavost: „antigen pro T-lymfocyty prezentují jen tři druhy buněk“ (profesionální APC), možná upřesnit.
 10. Fact `strepStrains`: třídění podle povrchových bílkovin (Lancefieldová, 1933) je zjednodušené.
 
 ## Implementace M4-2

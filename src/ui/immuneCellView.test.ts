@@ -30,7 +30,7 @@ describe('milestoneProgressText', () => {
     expect(milestoneProgressText(cfg, 7)).toBe('Level 7 — 3 to ×2');
     expect(milestoneProgressText(cfg, 10)).toBe('Level 10 — 10 to ×2');
     setLanguage('cs');
-    expect(milestoneProgressText(cfg, 9)).toBe('Úroveň 9 — ještě 1 do ×2');
+    expect(milestoneProgressText(cfg, 9)).toBe('Úroveň 9 – ještě 1 do ×2');
   });
 });
 
@@ -274,7 +274,7 @@ describe('apoptosisButtonText', () => {
     setLanguage('cs');
     expect(apoptosisButtonText(cfg, 1234, true)).toEqual({
       label: 'Potvrdit: +1,23K ATP',
-      hint: 'Imunitní buňka zanikne a uvolní svou Pozici. Vrátí 50 % vložených ATP.',
+      hint: 'Imunitní buňka zanikne a uvolní svou pozici. Vrátí 50 % vložených ATP.',
     });
     expect(apoptosisButtonText(cfg, 23, false).label).toBe('Apoptóza');
   });

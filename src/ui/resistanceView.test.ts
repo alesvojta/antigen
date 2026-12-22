@@ -89,7 +89,7 @@ describe('resistanceHint', () => {
     const half = { ...config, mutation: { ...config.mutation, decayBelowShare: 0.5 } };
     setLanguage('cs');
     expect(resistanceHint(half)).toBe(
-      'Mutace zvyšuje rezistenci vůči typům poškození, které v minulé vlně udělily aspoň 50 % poškození imunitních buněk; ostatní pomalu klesají.',
+      'Mutace zvyšuje rezistenci vůči typům poškození, které v minulé vlně udělily aspoň 50 % poškození imunitních buněk; vůči ostatním pomalu klesá.',
     );
   });
 });

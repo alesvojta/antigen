@@ -16,7 +16,7 @@ describe('slotSiteHeading', () => {
     expect(slotSiteHeading(config, 'bloodVessel')).toBe('Blood Vessel · +20% range');
     expect(slotSiteHeading(config, 'lymphDuct')).toBe('Lymph Duct · +15% attack speed');
     setLanguage('cs');
-    expect(slotSiteHeading(config, 'bloodVessel')).toBe('Krevní céva · +20 % dosah');
+    expect(slotSiteHeading(config, 'bloodVessel')).toBe('Krevní céva · +20 % dosahu');
     expect(slotSiteHeading(config, 'lymphoidFollicle')).toBe('Lymfatický folikul · +15 % poškození');
   });
 });
@@ -35,7 +35,7 @@ describe('slotSiteBubble', () => {
       'Dendritic Cell: +15% Antigen Presentation',
     ]);
     setLanguage('cs');
-    expect(slotSiteBubble(config, 'bloodVessel', ['dendriticCell']).lines).toEqual(['+20 % dosah', 'Dendritická buňka: bez účinku']);
+    expect(slotSiteBubble(config, 'bloodVessel', ['dendriticCell']).lines).toEqual(['+20 % dosahu', 'Dendritická buňka: bez účinku']);
   });
 });
 

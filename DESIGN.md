@@ -253,4 +253,4 @@ Hotovo: Memory Tree, odemykání, uložená hra a migrace, headless simulace, Of
 
 ### Stav M4
 
-Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Hotovo: M4-2 Immunopedia a Facts (19 Entries, 20 Facts, ilustrace kreslené kódem bojiště). Hotovo (čeká na dojmy): M4-3 postupné odhalování UI a Nudges, viz [progressive-reveal.md](docs/design/progressive-reveal.md). Na řadě: kontrola kompletní češtiny.
+Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Hotovo: M4-2 Immunopedia a Facts (19 Entries, 20 Facts, ilustrace kreslené kódem bojiště). Hotovo (čeká na dojmy): M4-3 postupné odhalování UI a Nudges, viz [progressive-reveal.md](docs/design/progressive-reveal.md). Hotovo: kontrola češtiny (všechny texty přes `t()`, terminologie podle GLOSSARY, adaptace Lymph Vessel česky „Mízní řečiště“, aby se nepletla s lokalitou Mízní céva). Na řadě: projít hru v CS a sepsat dojmy, pak M5.
