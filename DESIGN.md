@@ -28,7 +28,7 @@ Incremental tower defense v prohlížeči. Hráč brání Lymph Node před Patho
 - **Publikum:** hráči 12+ (teenageři i dospělí). Texty srozumitelné i pro mladší hráče s rodičem.
 - **Platforma:** primárně desktop. Layout držet tak, aby šel později přizpůsobit na výšku (bojiště nahoře, panel dole).
 - **Jazyk:** angličtina jako výchozí, čeština kompletní od začátku.
-- **Pracovní název:** Antigen (stejný v EN i CS). Dostupnost názvu ověřit před vydáním.
+- **Pracovní název:** Antigen (stejný v EN i CS). Název ověřen 2026-12-22: na itch.io jsou dvě malé hry „Antigen“/„AntiGen“ (jedna také o infekci), na Steamu žádná. Pro bezplatnou open-source hru to nevadí, název zůstává.
 
 ## Téma a vizuál
 
@@ -220,7 +220,7 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 - **Balancování:** všechna čísla v datových konfiguracích, žádná natvrdo v kódu. Headless simulace odehraje Run s jednoduchou strategií a vypíše, na které Wave skončil a kolik Memory vydělal.
 - **i18n:** vlastní typovaný slovník. EN je zdroj pravdy a build selže, pokud CS nemá všechny klíče. Plurály přes `Intl.PluralRules`, čísla přes `Intl.NumberFormat`. Jazyk se bere z prohlížeče a jde přepnout v nastavení. Texty Immunopedie jsou v samostatných souborech na jazyk.
 - **Uložená hra (Save):** localStorage s číslem verze a řetězem migrací od první verze. Export a import jako base64 string v sekci „Záloha“ na obrazovce Memory Tree, import prochází stejnými migracemi a validací jako načtení ([offline-gain.md](docs/design/offline-gain.md)).
-- **Distribuce:** veřejný repozitář na GitHubu, hra se hraje z GitHub Pages (build z větve main). Tentýž odkaz dostanou playtesteři.
+- **Distribuce:** veřejný repozitář na GitHubu, hra se hraje z GitHub Pages. Workflow `.github/workflows/pages.yml` při každém pushi do `main` spustí testy, build a nasazení. Tentýž odkaz dostanou playtesteři.
 
 ### Zásady balancu
 
