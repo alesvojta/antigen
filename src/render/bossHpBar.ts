@@ -1,4 +1,4 @@
-// What the HP bar over a boss shows (DESIGN.md "Rozhodnutí M2d-1", Ukazatel HP
+// What the HP bar over a boss shows (docs/design/boss-wave.md, Ukazatel HP
 // bosse). Visual only: reads the Pathogen and its boss config, owns no logic.
 import type { BossConfig } from '../data/config';
 import type { Pathogen } from '../sim';

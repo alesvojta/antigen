@@ -16,6 +16,18 @@ _Avoid_: Socket, Tile, Spot
 Anatomická charakteristika Slotu (např. Blood Vessel, Lymph Duct), která dává Immune Cell v tomto Slotu pasivní bonus.
 _Avoid_: Slot Bonus, Terrain
 
+**Blood Vessel** (cz: Krevní céva):
+Slot Site, která zvětšuje dosah útoku Immune Cell ve Slotu.
+_Avoid_: Vein, Artery
+
+**Lymph Duct** (cz: Mízní céva):
+Slot Site, která zrychluje útok Immune Cell ve Slotu. Odborně přívodní (aferentní) mízní céva.
+_Avoid_: Lymph Vessel (to je Adaptation), Lymphatic
+
+**Lymphoid Follicle** (cz: Lymfatický folikul):
+Slot Site, která zvyšuje poškození Immune Cell ve Slotu a bonus Antigen Presentation Dendritic Cell.
+_Avoid_: Germinal Center, Follicle (samostatně)
+
 ## Imunitní buňky
 
 **Immune Cell Type** (cz: Typ imunitní buňky):

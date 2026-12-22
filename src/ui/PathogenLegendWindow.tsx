@@ -6,7 +6,7 @@ import { PathogenIcon } from './PathogenIcon';
 import { pathogenLegend } from './pathogenLegendView';
 
 /**
- * The Pathogen legend (DESIGN: Legenda Pathogenů) as a floating window over
+ * The Pathogen legend (docs/design/pathogens.md: Legenda Pathogenů) as a floating window over
  * the battlefield: the Pathogen Types of the current Wave, main type first,
  * each with its battlefield icon, name and a short description. A type new in
  * the Run is highlighted for the first seconds of its Wave; a boss is first,

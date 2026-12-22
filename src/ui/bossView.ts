@@ -5,7 +5,7 @@ import { pathogenTypeName } from './pathogenLegendView';
 import { mutationNotice, type MutationNoticeText } from './resistanceView';
 
 /**
- * The notice over the battlefield (DESIGN.md "Rozhodnutí M2d-1", Hlášky): the
+ * The notice over the battlefield (docs/design/boss-wave.md, Hlášky): the
  * latest event of the Run. A Boss Wave starts together with its Mutation, so
  * its notice carries the Mutation too, and neither replaces the other. `id`
  * stays the same for one event, so the notice shows once per event.

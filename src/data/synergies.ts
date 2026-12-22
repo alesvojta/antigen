@@ -1,5 +1,5 @@
 /**
- * Synergies between Immune Cells (DESIGN.md "Rozhodnutí M2c-2", Synergie, and "M2c-3"):
+ * Synergies between Immune Cells (docs/design/differentiation.md, Synergie, and dendritic-cell.md):
  * which kinds show a synergy, what mechanics it ties together and what makes it
  * active. Content only; the UI and later the Immunopedia read it from here.
  */

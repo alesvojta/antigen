@@ -13,7 +13,7 @@ interface Drag {
 }
 
 /**
- * A small window floating over the battlefield (DESIGN: Plovoucí okna): a
+ * A small window floating over the battlefield (docs/design/resistance-mutation.md: Plovoucí okna): a
  * semi-transparent card with a title bar. Dragging the title bar (mouse or
  * touch) moves it; its button collapses it to the title bar. It stays inside
  * its positioned parent (the battlefield), also when that resizes, and keeps

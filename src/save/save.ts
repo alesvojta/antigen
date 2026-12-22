@@ -61,7 +61,7 @@ export type FloatingWindows = Readonly<Record<FloatingWindowId, FloatingWindowSt
 export const FLOATING_WINDOW_MARGIN_PX = 12;
 
 /**
- * Default placement per window (DESIGN: Plovoucí okna), both expanded: the
+ * Default placement per window (docs/design/resistance-mutation.md: Plovoucí okna), both expanded: the
  * damage overview bottom left, the Pathogen legend top left.
  */
 export const defaultFloatingWindows: FloatingWindows = {

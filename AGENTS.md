@@ -5,7 +5,8 @@ Browser incremental tower defense: Immune Cells defend a Lymph Node against Path
 ## Read before working
 
 - **GLOSSARY.md** is mandatory vocabulary for code, UI text and commits. Identifiers use the English canonical term in camelCase (`lymphNode`, `immuneCell`, `pathogen`, `runUpgrade`); each term's _Avoid_ list names the words to keep out (bare `node`/`cell`, "tower", "enemy"…). Reach for it whenever you name something.
-- **DESIGN.md** (Czech): agreed game design, MVP scope and milestones. Check it before implementing a mechanic.
+- **DESIGN.md** (Czech): overview of the agreed game design, MVP scope and milestones, with a system → file index. Check it before implementing a mechanic.
+- **docs/design/** (Czech): detailed decisions per system. Read only the file of the system you work on. Record a new decision in that system's file (a new system gets a new file) and add a short summary with a link to DESIGN.md.
 - **docs/adr/** (Czech): architecture decisions. Check them before changing architecture, numbers or randomness.
 
 ## Commands

@@ -327,7 +327,7 @@ function synergyText(config: GameConfig, synergy: SynergyConfig): string {
 }
 
 /**
- * Synergies a kind shows (DESIGN.md "Synergie"), each active when a partner is
+ * Synergies a kind shows (docs/design/differentiation.md "Synergie"), each active when a partner is
  * on the battlefield or the partner Run Upgrade is bought.
  */
 export function synergyLines(config: GameConfig, kind: ImmuneCellKindId, context: SynergyContext): SynergyLine[] {

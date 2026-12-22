@@ -18,7 +18,7 @@ export interface PathogenLegendRow {
 
 /**
  * The Pathogen legend: a row per Pathogen Type of the current Wave, its main
- * type first; in a Boss Wave the boss comes first (DESIGN: Legenda Pathogenů).
+ * type first; in a Boss Wave the boss comes first (docs/design/pathogens.md: Legenda Pathogenů).
  * A boss outlives its Wave, so a boss still on the battlefield stays first
  * in the Waves after it.
  */
