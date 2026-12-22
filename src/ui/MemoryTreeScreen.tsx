@@ -4,9 +4,19 @@ import type { GameController } from '../game/controller';
 import { formatNumber, getLanguage, t } from '../i18n';
 import { adaptationCost } from '../sim';
 import { adaptationEffectText, memoryTreeBranchesShown } from './adaptationView';
+import { SaveBackupSection, type SaveBackup } from './SaveBackupSection';
 
 /** Between Runs: spend Memory on Adaptations, then start a New Run. */
-export function MemoryTreeScreen({ controller, onNewRun }: { controller: GameController; onNewRun: () => void }) {
+export function MemoryTreeScreen({
+  controller,
+  onNewRun,
+  saveBackup,
+}: {
+  controller: GameController;
+  onNewRun: () => void;
+  /** Save export and import; the section is left out without it. */
+  saveBackup?: SaveBackup | undefined;
+}) {
   const { progress } = controller;
   const { config } = controller.run;
   const language = getLanguage();
@@ -45,6 +55,7 @@ export function MemoryTreeScreen({ controller, onNewRun }: { controller: GameCon
         <button type="button" class="primary" onClick={onNewRun} ref={newRunButton}>
           {t('memoryTree.newRun')}
         </button>
+        {saveBackup && <SaveBackupSection saveBackup={saveBackup} progress={progress} />}
       </div>
     </div>
   );

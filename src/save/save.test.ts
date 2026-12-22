@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { newMetaProgress, noAdaptations, type MetaProgress } from '../sim';
-import { BACKUP_KEY, SAVE_KEY, SaveStore, type KeyValueStorage } from './save';
+import { BACKUP_KEY, SAVE_KEY, SaveStore, parseImport, type KeyValueStorage } from './save';
 
 function memoryStorage(initial: Record<string, string> = {}): KeyValueStorage & { entries: Map<string, string> } {
   const entries = new Map(Object.entries(initial));
@@ -401,5 +401,79 @@ describe('SaveStore', () => {
       expect(store.load()).toEqual({ status: 'corrupt' });
       expect(storage.entries.get(BACKUP_KEY)).toBe(v0);
     });
+  });
+});
+
+describe('save export and import', () => {
+  it('round-trips the whole save through an export string', () => {
+    const store = new SaveStore(memoryStorage());
+    store.update({ progress: someProgress, language: 'cs', audio: { muted: true, volume: 0.2 }, lastSeenAt: 1000 });
+
+    expect(parseImport(store.exportSave())).toEqual({ ok: true, data: store.data });
+  });
+
+  it('reads an export pasted with surrounding whitespace and line breaks', () => {
+    const store = new SaveStore(memoryStorage());
+    store.update({ progress: someProgress });
+    const exported = store.exportSave();
+    const pasted = `  \n${exported.slice(0, 10)}\r\n${exported.slice(10, 30)}\n${exported.slice(30)}\n\t `;
+
+    expect(parseImport(pasted)).toEqual({ ok: true, data: store.data });
+  });
+
+  it.each([
+    ['empty text', ''],
+    ['not base64', 'this is not a save!'],
+    ['base64 of bytes that are not UTF-8', btoa('\xff\xfe\xfd')],
+    ['base64 of text that is not JSON', btoa('hello')],
+    ['base64 of JSON without a version', btoa(JSON.stringify({ memory: 5 }))],
+    ['base64 of JSON with the wrong shape', btoa(JSON.stringify({ version: 4, memory: 'lots' }))],
+    ['base64 of a JSON array', btoa('[1, 2]')],
+  ])('rejects %s as invalid', (_, text) => {
+    expect(parseImport(text)).toEqual({ ok: false, reason: 'invalid' });
+  });
+
+  it('tells a save from a newer build of the game apart', () => {
+    const newer = btoa(JSON.stringify({ version: 5, memory: 5, adaptations: {}, bestWave: 1, runsCompleted: 1, bossesDefeated: 0, bestMemoryPerMinute: 0 }));
+    expect(parseImport(newer)).toEqual({ ok: false, reason: 'newerVersion' });
+  });
+
+  it('upgrades an export from an older version through the migrations', () => {
+    const v3 = btoa(JSON.stringify({ version: 3, runsCompleted: 5, bossesDefeated: 1, memory: 30, adaptations: {}, bestWave: 12, language: null }));
+    const result = parseImport(v3);
+    expect(result.ok && result.data.progress).toEqual({ memory: 30, adaptations: noAdaptations, bestWave: 12, runsCompleted: 5, bossesDefeated: 1, bestMemoryPerMinute: 0 });
+  });
+
+  it('importing writes the imported save with last seen set to now, so an old export grants no Offline Gain', () => {
+    const exporter = new SaveStore(memoryStorage());
+    exporter.update({ progress: someProgress, language: 'cs', lastSeenAt: 1000 });
+    const imported = parseImport(exporter.exportSave());
+    if (!imported.ok) throw new Error('export should import');
+
+    const storage = memoryStorage();
+    const store = new SaveStore(storage);
+    store.update({ progress: { ...someProgress, memory: 999_999 } });
+    expect(store.importSave(imported.data, 50_000)).toBe(true);
+
+    const reloaded = new SaveStore(storage);
+    reloaded.load();
+    expect(reloaded.data).toEqual({ ...exporter.data, lastSeenAt: 50_000 });
+  });
+
+  it('a write after importing (e.g. the last seen time on page unload) keeps the imported save', () => {
+    const exporter = new SaveStore(memoryStorage());
+    exporter.update({ progress: someProgress });
+    const imported = parseImport(exporter.exportSave());
+    if (!imported.ok) throw new Error('export should import');
+
+    const storage = memoryStorage();
+    const store = new SaveStore(storage);
+    store.update({ progress: { ...someProgress, memory: 999_999 } });
+    store.importSave(imported.data, 50_000);
+    store.update({ lastSeenAt: 60_000 });
+
+    const reloaded = new SaveStore(storage);
+    reloaded.load();
+    expect(reloaded.data.progress).toEqual(someProgress);
   });
 });

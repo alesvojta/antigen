@@ -238,5 +238,8 @@ Platí pro všechny systémy (stanoveno v M2b). Soubory v [docs/design/](docs/de
 
 M2 se dělí na kroky. Po každém se hraje a commituje.
 
-- **Hotovo:** M2b (Neutrophil, B Cell, Influenza, Candida), M2c-1 (Resistance a Mutation), M2c-2 (Differentiation pro Macrophage, Neutrophil a B Cell), M2c-3 (Dendritic Cell s Antigen Presentation a vlastní Differentiation), M2d-1 (Boss Wave a boss Schistosoma).
-- **Běží:** M2d-2 (Slot Sites).
+- **Hotovo:** M2b (Neutrophil, B Cell, Influenza, Candida), M2c-1 (Resistance a Mutation), M2c-2 (Differentiation pro Macrophage, Neutrophil a B Cell), M2c-3 (Dendritic Cell s Antigen Presentation a vlastní Differentiation), M2d-1 (Boss Wave a boss Schistosoma), M2d-2 (Slot Sites).
+
+### Stav M3
+
+Hotovo: Memory Tree, odemykání, save a migrace, headless simulace, Offline Gain, export a import savu. Navíc tenký řez zvuku. Na řadě je M4.

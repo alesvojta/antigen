@@ -166,7 +166,7 @@ export class SaveStore {
     }
 
     const parsed = parseSave(raw, this.format);
-    if (!parsed) {
+    if (!parsed.ok) {
       this.current = freshData();
       try {
         this.storage.setItem(BACKUP_KEY, raw);
@@ -182,54 +182,121 @@ export class SaveStore {
   /** Changes part of the save and writes it. Returns false if storage refused the write. */
   update(patch: Partial<SaveData>): boolean {
     this.current = { ...this.current, ...patch };
-    const { progress, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt } = this.current;
-    const serialized = {
-      version: this.format.version,
-      memory: progress.memory,
-      adaptations: progress.adaptations,
-      bestWave: progress.bestWave,
-      runsCompleted: progress.runsCompleted,
-      bossesDefeated: progress.bossesDefeated,
-      bestMemoryPerMinute: progress.bestMemoryPerMinute,
-      language,
-      collapsedPanelSections,
-      floatingWindows,
-      audio,
-      lastSeenAt,
-    };
     try {
-      this.storage.setItem(SAVE_KEY, JSON.stringify(serialized));
+      this.storage.setItem(SAVE_KEY, serializeSave(this.current, this.format));
       return true;
     } catch {
       return false;
     }
   }
+
+  /**
+   * The save as text to back up (docs/design/offline-gain.md: Export a import savu):
+   * base64 of the same JSON that is written to storage.
+   */
+  exportSave(): string {
+    return encodeBase64(serializeSave(this.current, this.format));
+  }
+
+  /**
+   * Replaces the whole save with an imported one (from `parseImport`) and
+   * writes it. Last seen becomes `nowMs`, so an old export grants no Offline
+   * Gain for the time it lay around. The in-memory data becomes the imported
+   * data too, so any later write (e.g. last seen on page unload) keeps it.
+   * Returns false if storage refused the write.
+   */
+  importSave(data: SaveData, nowMs: number): boolean {
+    this.current = { ...data, lastSeenAt: nowMs };
+    return this.update({});
+  }
 }
 
-function parseSave(raw: string, format: SaveFormat): { data: SaveData; migrated: boolean } | null {
+/** The JSON written to storage (and, as base64, exported). */
+function serializeSave(data: SaveData, format: SaveFormat): string {
+  const { progress, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt } = data;
+  return JSON.stringify({
+    version: format.version,
+    memory: progress.memory,
+    adaptations: progress.adaptations,
+    bestWave: progress.bestWave,
+    runsCompleted: progress.runsCompleted,
+    bossesDefeated: progress.bossesDefeated,
+    bestMemoryPerMinute: progress.bestMemoryPerMinute,
+    language,
+    collapsedPanelSections,
+    floatingWindows,
+    audio,
+    lastSeenAt,
+  });
+}
+
+/**
+ * Result of reading an exported save. `newerVersion`: a save from a newer build
+ * of the game; `invalid`: anything else that is not a readable save.
+ */
+export type ImportResult =
+  | { readonly ok: true; readonly data: SaveData }
+  | { readonly ok: false; readonly reason: 'invalid' | 'newerVersion' };
+
+/**
+ * Reads text pasted by the player as an exported save, through the same
+ * version check, migrations and validation as loading. Whitespace and line
+ * breaks are ignored. Never throws.
+ */
+export function parseImport(text: string, format: SaveFormat = currentSaveFormat): ImportResult {
+  const json = decodeBase64(text.replace(/\s+/g, ''));
+  if (json === null) return { ok: false, reason: 'invalid' };
+  const parsed = parseSave(json, format);
+  return parsed.ok ? { ok: true, data: parsed.data } : { ok: false, reason: parsed.reason };
+}
+
+function encodeBase64(text: string): string {
+  let binary = '';
+  for (const byte of new TextEncoder().encode(text)) binary += String.fromCharCode(byte);
+  return btoa(binary);
+}
+
+/** Null if the text is not base64 of UTF-8 text. */
+function decodeBase64(base64: string): string | null {
+  try {
+    const binary = atob(base64);
+    const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return null;
+  }
+}
+
+type ParseResult =
+  | { readonly ok: true; readonly data: SaveData; readonly migrated: boolean }
+  | { readonly ok: false; readonly reason: 'invalid' | 'newerVersion' };
+
+const invalid = { ok: false, reason: 'invalid' } as const;
+
+function parseSave(raw: string, format: SaveFormat): ParseResult {
   let save: unknown;
   try {
     save = JSON.parse(raw);
   } catch {
-    return null;
+    return invalid;
   }
-  if (!isRecord(save) || !Number.isInteger(save['version'])) return null;
+  if (!isRecord(save) || !Number.isInteger(save['version'])) return invalid;
   const savedVersion = save['version'] as number;
-  if (savedVersion > format.version) return null;
+  if (savedVersion > format.version) return { ok: false, reason: 'newerVersion' };
 
   for (let version = savedVersion; version < format.version; version++) {
     const migration = format.migrations[version];
-    if (!migration) return null;
+    if (!migration) return invalid;
     try {
       save = migration(save as Record<string, unknown>);
     } catch {
-      return null;
+      return invalid;
     }
-    if (!isRecord(save)) return null;
+    if (!isRecord(save)) return invalid;
   }
 
   const data = validate(save as Record<string, unknown>);
-  return data && { data, migrated: savedVersion < format.version };
+  return data ? { ok: true, data, migrated: savedVersion < format.version } : invalid;
 }
 
 /**

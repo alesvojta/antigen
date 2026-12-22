@@ -4,7 +4,7 @@ import { AudioEngine, attachAudio, unlockAudioOnGesture } from './audio';
 import { GameController } from './game/controller';
 import { startOfflineClock } from './game/offlineClock';
 import { setLanguage } from './i18n';
-import { SaveStore, browserStorage } from './save';
+import { SaveStore, browserStorage, parseImport } from './save';
 import { App } from './ui/App';
 import './ui/styles.css';
 
@@ -50,6 +50,16 @@ render(
     onAudioChange={(settings) => {
       audio.setSettings(settings);
       save.update({ audio: settings });
+    }}
+    saveBackup={{
+      exportSave: () => save.exportSave(),
+      parseImport: (text) => parseImport(text),
+      // The store now holds the imported save, so the last seen write on unload keeps it; the reload starts from it.
+      applyImport: (data) => {
+        if (!save.importSave(data, Date.now())) return false;
+        location.reload();
+        return true;
+      },
     }}
   />,
   root,

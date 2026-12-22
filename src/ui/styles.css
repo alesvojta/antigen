@@ -566,6 +566,127 @@ button:focus-visible {
   margin: 0.5rem auto 0;
 }
 
+/* Save backup (export/import) at the bottom of the Memory Tree, collapsed by default. */
+.save-backup {
+  margin-top: 1.25rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.save-backup h2 {
+  margin: 0 0 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.save-backup-intro {
+  margin: 0 0 0.75rem;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.save-backup-part {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.save-backup-label {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.save-backup textarea {
+  box-sizing: border-box;
+  width: 100%;
+  resize: vertical;
+  padding: 0.4rem 0.5rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.75rem;
+  color: inherit;
+  background: var(--button);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  word-break: break-all;
+}
+
+.save-backup textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.save-backup textarea[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+.save-backup textarea:disabled {
+  opacity: 0.6;
+}
+
+.save-backup-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.save-backup-copied {
+  color: var(--accent);
+  font-size: 0.85rem;
+}
+
+.save-backup-error {
+  margin: 0;
+  color: var(--danger);
+  font-size: 0.85rem;
+}
+
+.save-backup-confirm {
+  align-self: stretch;
+  padding: 0.5rem 0.7rem;
+  border: 1px solid var(--memory);
+  border-radius: 8px;
+  background: var(--button);
+}
+
+.save-backup-confirm p {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+}
+
+.save-backup-comparison {
+  border-collapse: collapse;
+  margin-bottom: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.save-backup-comparison th,
+.save-backup-comparison td {
+  padding: 0.1rem 0.75rem 0.1rem 0;
+  text-align: right;
+}
+
+.save-backup-comparison thead th {
+  color: var(--muted);
+  font-weight: normal;
+  font-size: 0.85rem;
+}
+
+.save-backup-comparison tbody th {
+  color: var(--muted);
+  font-weight: normal;
+  text-align: left;
+}
+
+.save-backup-confirm-button {
+  border-color: var(--memory);
+  color: var(--memory);
+}
+
 @media (orientation: portrait) {
   .layout {
     flex-direction: column;

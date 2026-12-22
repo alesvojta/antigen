@@ -17,6 +17,7 @@ import { Battlefield } from './Battlefield';
 import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
+import type { SaveBackup } from './SaveBackupSection';
 import { Notice, NOTICE_DURATION_MS, type NoticeContent } from './Notice';
 import { DamageWindow } from './DamageWindow';
 import { PathogenLegendWindow } from './PathogenLegendWindow';
@@ -52,6 +53,8 @@ export interface AppProps {
   readonly initialAudio?: AudioSettings;
   /** Called after the player changes the volume or mute (to apply and save it). */
   readonly onAudioChange?: (settings: AudioSettings) => void;
+  /** Save export and import on the Memory Tree screen. */
+  readonly saveBackup?: SaveBackup;
 }
 
 export function App({
@@ -64,6 +67,7 @@ export function App({
   onFloatingWindowsChange,
   initialAudio = defaultAudioSettings,
   onAudioChange,
+  saveBackup,
 }: AppProps) {
   useGameUpdates(controller);
   const [language, setLanguageState] = useState(getLanguage());
@@ -137,7 +141,7 @@ export function App({
           </div>
         )}
         {screen === 'run' && <RunEndOverlay controller={controller} onContinue={() => setScreen('memoryTree')} />}
-        {screen === 'memoryTree' && <MemoryTreeScreen controller={controller} onNewRun={startNewRun} />}
+        {screen === 'memoryTree' && <MemoryTreeScreen controller={controller} onNewRun={startNewRun} saveBackup={saveBackup} />}
         <WelcomeBackCard controller={controller} />
       </main>
       <aside class="panel">

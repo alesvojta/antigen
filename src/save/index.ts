@@ -2,6 +2,8 @@ export {
   BACKUP_KEY,
   SAVE_KEY,
   SaveStore,
+  parseImport,
+  type ImportResult,
   browserStorage,
   currentSaveFormat,
   defaultAudioSettings,
