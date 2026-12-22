@@ -111,6 +111,12 @@ export function App({
     onAudioChange?.(next);
   };
 
+  // The next Run waits behind the Memory Tree, so Adaptations bought there show in the panel at once.
+  const openMemoryTree = () => {
+    controller.prepareNextRun();
+    setScreen('memoryTree');
+  };
+
   const startNewRun = () => {
     controller.newRun();
     setScreen('run');
@@ -150,7 +156,7 @@ export function App({
             {t('controls.paused')}
           </div>
         )}
-        {screen === 'run' && <RunEndOverlay controller={controller} onContinue={() => setScreen('memoryTree')} />}
+        {screen === 'run' && <RunEndOverlay controller={controller} onContinue={openMemoryTree} />}
         {screen === 'memoryTree' && <MemoryTreeScreen controller={controller} onNewRun={startNewRun} saveBackup={saveBackup} />}
         {/* Top right of the battlefield, clear of the Pathogen legend (top left), Paused badge and notices (top centre) and the Ability Bar (bottom). */}
         {/* The notice about new Entries only over the Run: on the Memory Tree it would cover the Memory balance. */}

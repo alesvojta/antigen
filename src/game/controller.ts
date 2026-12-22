@@ -143,6 +143,8 @@ export class GameController {
   private isImmunopediaOpen = false;
   private pausedBeforeImmunopedia = false;
   private currentNudgesDone: readonly NudgeId[];
+  /** Whether the current Run is the next one, waiting unstarted behind the Memory Tree (rebuilt as Adaptations are bought). */
+  private nextRunWaiting = false;
   private readonly onNudgesDoneChange: (nudgesDone: readonly NudgeId[]) => void;
 
   constructor(options: GameControllerOptions) {
@@ -562,26 +564,47 @@ export class GameController {
     this.notify();
   }
 
-  /** Buys the next level of an Adaptation with Memory; it applies from the next Run. */
+  /**
+   * Buys the next level of an Adaptation with Memory; it applies from the next
+   * Run. The next Run waiting behind the Memory Tree is rebuilt with the same
+   * seed, so the panel and battlefield show the Adaptation at once.
+   */
   purchaseAdaptation(adaptationId: AdaptationId): AdaptationPurchaseOutcome {
     const result = purchaseAdaptation(this.config, this.currentProgress, adaptationId);
     if (!result.ok) return result;
     this.changeProgress(result.progress);
+    if (this.nextRunWaiting) this.currentRun = this.createRun(this.currentRun.seed);
     this.notify();
     return { ok: true };
   }
 
-  /** Replaces the current Run with a fresh one, shaped by the current Adaptations, and unpauses. */
+  /**
+   * The Memory Tree opens: the next Run, fresh and paused, waits behind it and
+   * follows every Adaptation bought there. New Run starts it.
+   */
+  prepareNextRun(): void {
+    this.replaceRun(this.createRun());
+    this.isPaused = true;
+    this.nextRunWaiting = true;
+    this.notify();
+  }
+
+  /** Starts the next Run waiting behind the Memory Tree, or a fresh one shaped by the current Adaptations, and unpauses. */
   newRun(): void {
-    this.currentRun = this.createRun();
+    if (!this.nextRunWaiting) this.replaceRun(this.createRun());
+    this.nextRunWaiting = false;
+    this.isPaused = false;
+    this.notify();
+  }
+
+  private replaceRun(run: Run): void {
+    this.currentRun = run;
     this.currentRunEndRecord = null;
     this.currentSelectedSlotIndex = null;
     this.currentHoveredSlotIndex = null;
     this.currentPreviewedDifferentiation = null;
     this.currentDiscoveryNotice = null;
     this.setSlotMenuSlotIndex(null);
-    this.isPaused = false;
-    this.notify();
   }
 
   /** Throttled change notifications for the UI. Returns an unsubscribe function. */
@@ -603,8 +626,8 @@ export class GameController {
     return previewed ?? (types.length === 1 ? types[0]! : null);
   }
 
-  private createRun(): Run {
-    return createRun(this.config, this.nextSeed(), this.currentProgress.adaptations);
+  private createRun(seed: number = this.nextSeed()): Run {
+    return createRun(this.config, seed, this.currentProgress.adaptations);
   }
 
   /** Opens, moves or closes (null) the Slot menu; a range preview belongs to the menu, so it ends with it (the Differentiation preview too). */

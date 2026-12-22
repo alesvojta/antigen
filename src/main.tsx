@@ -26,9 +26,9 @@ const controller = new GameController({
   nudgesDone: save.data.nudgesDone,
   onNudgesDoneChange: (nudgesDone) => save.update({ nudgesDone }),
 });
-// A returning player starts in the Memory Tree to spend their Memory; the waiting Run is replaced on New Run.
+// A returning player starts in the Memory Tree to spend their Memory; the next Run waits behind it and New Run starts it.
 const returning = save.data.progress.bestWave > 0;
-if (returning) controller.setPaused(true);
+if (returning) controller.prepareNextRun();
 // Sound reads the Run each frame like the renderer; the browser lets it play only after the first gesture.
 const audio = new AudioEngine(save.data.audio);
 attachAudio(controller, audio);

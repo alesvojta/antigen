@@ -190,6 +190,64 @@ describe('GameController', () => {
       expect(controller.run.lymphNode).toEqual(createRun(config, 1, controller.progress.adaptations).lymphNode);
     });
 
+    describe('the next Run waiting behind the Memory Tree', () => {
+      const rich: MetaProgress = { ...newMetaProgress(), bestWave: 1, runsCompleted: 1, memory: 1000 };
+
+      it('is a fresh, paused Run once the Memory Tree opens after a Run End', () => {
+        const controller = createController({ progress: rich });
+        controller.tick(0.25);
+        controller.retreat();
+        controller.prepareNextRun();
+        expect(controller.run.runEnd).toBeNull();
+        expect(controller.run.elapsedSeconds).toBe(0);
+        expect(controller.runEndRecord).toBeNull();
+        expect(controller.paused).toBe(true);
+      });
+
+      it('shows a bought Adaptation at once, with the same seed', () => {
+        const controller = createController({ progress: rich });
+        controller.prepareNextRun();
+        const seed = controller.run.seed;
+        const listener = vi.fn();
+        controller.subscribe(listener);
+        controller.purchaseAdaptation('resilience');
+        expect(controller.run.seed).toBe(seed);
+        expect(controller.run.lymphNode).toEqual(createRun(config, seed, controller.progress.adaptations).lymphNode);
+        expect(controller.run.lymphNode.maxHp).toBeGreaterThan(config.lymphNode.maxHp);
+        expect(listener).toHaveBeenCalledTimes(1);
+      });
+
+      it('shows a bought Slot at once', () => {
+        const controller = createController({ progress: { ...rich, adaptations: { ...noAdaptations, macrophage: 1 } } });
+        controller.prepareNextRun();
+        const before = controller.run.slots.filter((slot) => slot.unlocked).length;
+        controller.purchaseAdaptation('lymphVessel');
+        expect(controller.run.slots.filter((slot) => slot.unlocked).length).toBe(before + 1);
+      });
+
+      it('starts as the new Run, unpaused', () => {
+        const controller = createController({ progress: rich });
+        controller.prepareNextRun();
+        controller.purchaseAdaptation('resilience');
+        const waiting = controller.run;
+        controller.newRun();
+        expect(controller.run).toBe(waiting);
+        expect(controller.paused).toBe(false);
+        // Started: Adaptations bought later apply from the Run after.
+        controller.tick(0.25);
+        controller.purchaseAdaptation('strongerLymphNode');
+        expect(controller.run).toBe(waiting);
+      });
+
+      it('leaves a Run in progress alone when an Adaptation is bought', () => {
+        const controller = createController({ progress: rich });
+        const playing = controller.run;
+        controller.purchaseAdaptation('resilience');
+        expect(controller.run).toBe(playing);
+        expect(controller.run.lymphNode.maxHp).toBe(config.lymphNode.maxHp);
+      });
+    });
+
     it('fails an Adaptation purchase cleanly without enough Memory', () => {
       const saved: MetaProgress[] = [];
       const afterFirstRun: MetaProgress = { ...newMetaProgress(), bestWave: 1 };

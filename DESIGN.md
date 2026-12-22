@@ -174,6 +174,7 @@ Podrobnosti: [docs/design/pathogens.md](docs/design/pathogens.md), [docs/design/
 - **Procentní Adaptations:** statistiky Lymph Node (poškození, max. HP) posilují Adaptations procentem, které se s každou úrovní násobí, a ne pevnou hodnotou. Procento se uplatní až na součet základu a Run Upgrades, takže Adaptations neztrácejí váhu ani v pozdní části Runu, kdy většinu síly tvoří Run Upgrades. Pevný bonus by se vedle rostoucích Run Upgrades brzy ztratil.
 - **Tempo odemykání:** první Run je jen Lymph Node. Hned po něm jde levně odemknout Macrophage a první Slot. Další Slots (maximálně 8) mají exponenciálně rostoucí cenu.
 - **Pořadí odhalování:** statistiky a Immune Cell Types → Slots → Habits.
+- (M4-3) **Okamžitý přepočet:** za Memory Tree čeká příští Run, čerstvý a pozastavený. Každá koupená Adaptation ho postaví znovu (se stejným seedem), takže panel i bojiště ukážou nové hodnoty (HP Lymph Node, Slots…) hned po koupi. Hráč to bez toho bral jako bug. New Run ho jen spustí.
 - (M2c-1) **Počítadlo Runů:** meta progrese počítá dokončené Runy (`runsCompleted`). Počet se ukazuje jen na obrazovce Memory Tree („Odehrané runy“), ne během Runu ani v souhrnu Run End. Uložená hra přechází na verzi 2 a migrace nastaví 0.
 
 ### Offline Gain
