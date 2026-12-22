@@ -1,6 +1,6 @@
 import { abilityIds, type AbilityId, type GameConfig } from '../data/config';
 import { resistedDamageTypes, type ResistedDamageType } from './damage';
-import type { Run } from './run';
+import type { MutableRunEncounters, Run } from './run';
 
 /** GLOSSARY: Ability. One unlocked Ability in a Run; locked Abilities have none. */
 export interface AbilityState {
@@ -36,6 +36,7 @@ interface AbilityHost {
   resistance: Record<ResistedDamageType, number>;
   abilities: Mutable<AbilityState>[];
   lastVaccination: Vaccination | null;
+  encounters: MutableRunEncounters;
 }
 
 const host = (run: Run) => run as unknown as AbilityHost;
@@ -72,6 +73,7 @@ export function castAbility(run: Run, abilityId: AbilityId): AbilityCastResult {
     ability.effectSecondsLeft = abilities[abilityId].durationSeconds;
   }
   ability.cooldownSecondsLeft = abilities[abilityId].cooldownSeconds;
+  if (!state.encounters.castAbilities.includes(abilityId)) state.encounters.castAbilities.push(abilityId);
   return { ok: true };
 }
 

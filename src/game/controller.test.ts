@@ -3,6 +3,7 @@ import { config as balanceConfig, type GameConfig } from '../data/config';
 import { createRun, memoryPayout, newMetaProgress, noAdaptations, type MetaProgress } from '../sim';
 import { pinSlotSites, withoutSlotSiteBonuses } from '../test/pinnedSlotSites';
 import { GameController, MAX_FRAME_SECONDS, type FrameScheduler } from './controller';
+import type { ImmunopediaProgress } from './immunopedia';
 
 // Without Slot Site bonuses, so range previews do not depend on the random Slot Site layout;
 // the Slot Site tests pin their own numbers.
@@ -25,7 +26,13 @@ const manualScheduler = (): FrameScheduler & { fire(timeMs: number): void } => {
 const accelerated: MetaProgress = { ...newMetaProgress(), adaptations: { ...noAdaptations, acceleration: 1 } };
 
 const createController = (
-  options: { progress?: MetaProgress; onProgressChange?: (progress: MetaProgress) => void; config?: GameConfig } = {},
+  options: {
+    progress?: MetaProgress;
+    onProgressChange?: (progress: MetaProgress) => void;
+    config?: GameConfig;
+    immunopedia?: ImmunopediaProgress;
+    onImmunopediaChange?: (immunopedia: ImmunopediaProgress) => void;
+  } = {},
 ) => {
   let seed = 1;
   return new GameController({ config, ...options, nextSeed: () => seed++, scheduler: manualScheduler() });
@@ -627,6 +634,95 @@ describe('GameController', () => {
       expect(controller.purchaseAdaptation('lymphVessel')).toEqual({ ok: false, reason: 'requiresAdaptation' });
       expect(controller.purchaseAdaptation('macrophage')).toEqual({ ok: true });
       expect(controller.purchaseAdaptation('lymphVessel')).toEqual({ ok: true });
+    });
+  });
+
+  describe('Immunopedia', () => {
+    const richConfig: GameConfig = { ...config, startingAtp: 1e6 };
+    const withMacrophage: MetaProgress = { ...newMetaProgress(), adaptations: { ...noAdaptations, macrophage: 1 } };
+
+    it('discovers the Lymph Node with the first Run, saves it and announces it', () => {
+      const saved = vi.fn();
+      const controller = createController({ onImmunopediaChange: saved });
+      expect(controller.immunopedia).toEqual({ discovered: ['lymphNode'], unread: ['lymphNode'] });
+      expect(saved).toHaveBeenLastCalledWith({ discovered: ['lymphNode'], unread: ['lymphNode'] });
+      expect(controller.discoveryNotice?.entryIds).toEqual(['lymphNode']);
+    });
+
+    it('discovers Entries as the Run goes on, adding them to the notice still shown', () => {
+      const controller = createController({ config: richConfig, progress: withMacrophage });
+      const listener = vi.fn();
+      controller.subscribe(listener);
+      const firstNotice = controller.discoveryNotice!;
+      controller.placeImmuneCell(0, 'macrophage');
+      expect(listener).toHaveBeenCalled();
+      expect(controller.immunopedia.discovered).toEqual(['lymphNode', 'macrophage']);
+      expect(controller.discoveryNotice?.entryIds).toEqual(['lymphNode', 'macrophage']);
+      expect(controller.discoveryNotice?.id).not.toBe(firstNotice.id);
+
+      controller.dismissDiscoveryNotice();
+      expect(controller.discoveryNotice).toBeNull();
+      controller.retreat();
+      expect(controller.discoveryNotice?.entryIds).toEqual(['immunologicalMemory']);
+    });
+
+    it('drops the notice with a New Run (it belongs to the Run it came from)', () => {
+      const controller = createController();
+      controller.retreat();
+      expect(controller.discoveryNotice).not.toBeNull();
+      controller.newRun();
+      expect(controller.discoveryNotice).toBeNull();
+    });
+
+    it('keeps saved Entries and only announces new ones', () => {
+      const saved = vi.fn();
+      const controller = createController({ immunopedia: { discovered: ['lymphNode', 'fever'], unread: [] }, onImmunopediaChange: saved });
+      expect(controller.immunopedia).toEqual({ discovered: ['lymphNode', 'fever'], unread: [] });
+      expect(saved).not.toHaveBeenCalled();
+      expect(controller.discoveryNotice).toBeNull();
+    });
+
+    it('opening pauses a running Run, shows the chosen Entry and marks it read; closing restores the pause state', () => {
+      const saved = vi.fn();
+      const controller = createController({ onImmunopediaChange: saved });
+      controller.openImmunopedia('lymphNode');
+      expect(controller.immunopediaOpen).toBe(true);
+      expect(controller.paused).toBe(true);
+      expect(controller.openEntryId).toBe('lymphNode');
+      expect(controller.immunopedia.unread).toEqual([]);
+      expect(saved).toHaveBeenLastCalledWith({ discovered: ['lymphNode'], unread: [] });
+      controller.closeImmunopedia();
+      expect(controller.immunopediaOpen).toBe(false);
+      expect(controller.paused).toBe(false);
+
+      controller.setPaused(true);
+      controller.openImmunopedia();
+      controller.closeImmunopedia();
+      expect(controller.paused).toBe(true);
+    });
+
+    it('opens on the first unread Entry, else the first discovered; never on an undiscovered one', () => {
+      const controller = createController({ immunopedia: { discovered: ['lymphNode', 'macrophage', 'fever'], unread: ['fever'] } });
+      controller.openImmunopedia();
+      expect(controller.openEntryId).toBe('fever');
+      controller.openImmunopedia('apoptosis');
+      expect(controller.openEntryId).toBe('fever');
+      controller.openImmunopedia('macrophage');
+      expect(controller.openEntryId).toBe('macrophage');
+      controller.closeImmunopedia();
+      controller.openImmunopedia();
+      expect(controller.openEntryId).toBe('lymphNode');
+    });
+
+    it('marks an Entry read and notifies', () => {
+      const controller = createController();
+      const listener = vi.fn();
+      controller.subscribe(listener);
+      controller.markEntryRead('lymphNode');
+      expect(controller.immunopedia.unread).toEqual([]);
+      expect(listener).toHaveBeenCalledTimes(1);
+      controller.markEntryRead('lymphNode');
+      expect(listener).toHaveBeenCalledTimes(1);
     });
   });
 });

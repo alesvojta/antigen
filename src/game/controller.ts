@@ -33,6 +33,24 @@ import {
   type RunEndRecord,
 } from '../sim';
 import { immuneCellStatsInSlot } from '../sim';
+import type { EntryId } from '../data/immunopedia';
+import {
+  discoverEntries,
+  entriesEncountered,
+  markEntryRead,
+  newImmunopediaProgress,
+  type ImmunopediaProgress,
+} from './immunopedia';
+
+/**
+ * Entries just discovered, for the short notice beside the Immunopedia
+ * button. A new `id` (re)starts the notice; Entries discovered while it is
+ * still shown are added to it.
+ */
+export interface DiscoveryNotice {
+  readonly id: number;
+  readonly entryIds: readonly EntryId[];
+}
 
 /** An Offline Gain to show the player: what was paid and how long the game was away (uncapped). */
 export interface OfflineGainReport extends OfflineGain {
@@ -66,6 +84,10 @@ export interface GameControllerOptions {
   readonly progress?: MetaProgress;
   /** Called with the new meta progression after every Run End and Adaptation purchase (to save it). */
   readonly onProgressChange?: (progress: MetaProgress) => void;
+  /** Discovered and unread Entries to start from (e.g. loaded from the save). Defaults to none. */
+  readonly immunopedia?: ImmunopediaProgress;
+  /** Called with the new Immunopedia progress whenever an Entry is discovered or read (to save it). */
+  readonly onImmunopediaChange?: (immunopedia: ImmunopediaProgress) => void;
 }
 
 type Listener = () => void;
@@ -108,6 +130,13 @@ export class GameController {
     readonly differentiatedTypeId: DifferentiatedTypeId;
   } | null = null;
   private readonly onProgressChange: (progress: MetaProgress) => void;
+  private currentImmunopedia: ImmunopediaProgress;
+  private readonly onImmunopediaChange: (immunopedia: ImmunopediaProgress) => void;
+  private currentDiscoveryNotice: DiscoveryNotice | null = null;
+  private nextDiscoveryNoticeId = 1;
+  private currentOpenEntryId: EntryId | null = null;
+  private isImmunopediaOpen = false;
+  private pausedBeforeImmunopedia = false;
 
   constructor(options: GameControllerOptions) {
     this.config = options.config;
@@ -115,7 +144,77 @@ export class GameController {
     this.scheduler = options.scheduler ?? animationFrameScheduler;
     this.currentProgress = options.progress ?? newMetaProgress();
     this.onProgressChange = options.onProgressChange ?? (() => {});
+    this.currentImmunopedia = options.immunopedia ?? newImmunopediaProgress();
+    this.onImmunopediaChange = options.onImmunopediaChange ?? (() => {});
     this.currentRun = this.createRun();
+    this.discoverEntries();
+  }
+
+  /** Discovered and unread Entries of the Immunopedia. */
+  get immunopedia(): ImmunopediaProgress {
+    return this.currentImmunopedia;
+  }
+
+  /** Entries discovered recently, for the notice beside the Immunopedia button; null when there is none to show. */
+  get discoveryNotice(): DiscoveryNotice | null {
+    return this.currentDiscoveryNotice;
+  }
+
+  /** The notice about new Entries ran out (or was clicked). */
+  dismissDiscoveryNotice(): void {
+    if (!this.currentDiscoveryNotice) return;
+    this.currentDiscoveryNotice = null;
+    this.notify();
+  }
+
+  get immunopediaOpen(): boolean {
+    return this.isImmunopediaOpen;
+  }
+
+  /** The Entry shown in the open Immunopedia, or null while it is closed. */
+  get openEntryId(): EntryId | null {
+    return this.currentOpenEntryId;
+  }
+
+  /**
+   * Opens the Immunopedia (or, already open, switches the Entry) on a
+   * discovered Entry: the one asked for, else the first unread, else the first
+   * discovered. The shown Entry becomes read. Opening pauses the Run; closing
+   * restores the pause state from before.
+   */
+  openImmunopedia(entryId?: EntryId): void {
+    const { discovered, unread } = this.currentImmunopedia;
+    const shown =
+      entryId !== undefined && discovered.includes(entryId)
+        ? entryId
+        : this.isImmunopediaOpen && entryId !== undefined
+          ? this.currentOpenEntryId
+          : (unread[0] ?? discovered[0] ?? null);
+    if (!this.isImmunopediaOpen) {
+      this.isImmunopediaOpen = true;
+      this.pausedBeforeImmunopedia = this.isPaused;
+      this.isPaused = true;
+    }
+    this.currentOpenEntryId = shown;
+    if (shown) this.changeImmunopedia(markEntryRead(this.currentImmunopedia, shown));
+    this.notify();
+  }
+
+  closeImmunopedia(): void {
+    if (!this.isImmunopediaOpen) return;
+    this.isImmunopediaOpen = false;
+    this.currentOpenEntryId = null;
+    // The Welcome back card that came meanwhile keeps the Run paused behind it.
+    this.isPaused = this.pausedBeforeImmunopedia || this.currentOfflineGain !== null;
+    this.notify();
+  }
+
+  /** Marks an Entry read (no change if it is not unread). */
+  markEntryRead(entryId: EntryId): void {
+    const next = markEntryRead(this.currentImmunopedia, entryId);
+    if (next === this.currentImmunopedia) return;
+    this.changeImmunopedia(next);
+    this.notify();
   }
 
   /** Memory, Adaptations, Best Wave and Runs completed, as of now. */
@@ -450,6 +549,7 @@ export class GameController {
     this.currentSelectedSlotIndex = null;
     this.currentHoveredSlotIndex = null;
     this.currentPreviewedDifferentiation = null;
+    this.currentDiscoveryNotice = null;
     this.setSlotMenuSlotIndex(null);
     this.isPaused = false;
     this.notify();
@@ -494,12 +594,29 @@ export class GameController {
     this.changeProgress(this.currentRunEndRecord.progress);
   }
 
+  /** Adds the Entries the current Run has revealed; new ones are saved and announced. */
+  private discoverEntries(): void {
+    const { progress, newEntries } = discoverEntries(this.currentImmunopedia, entriesEncountered(this.currentRun));
+    if (newEntries.length === 0) return;
+    this.changeImmunopedia(progress);
+    const shown = this.currentDiscoveryNotice?.entryIds ?? [];
+    this.currentDiscoveryNotice = { id: this.nextDiscoveryNoticeId++, entryIds: [...shown, ...newEntries] };
+  }
+
+  private changeImmunopedia(immunopedia: ImmunopediaProgress): void {
+    if (immunopedia === this.currentImmunopedia) return;
+    this.currentImmunopedia = immunopedia;
+    this.onImmunopediaChange(immunopedia);
+  }
+
   private changeProgress(progress: MetaProgress): void {
     this.currentProgress = progress;
     this.onProgressChange(progress);
   }
 
+  /** Notifies UI listeners; Entries the Run revealed since the last notification are discovered first. */
   private notify(): void {
+    this.discoverEntries();
     this.secondsSinceNotify = 0;
     for (const listener of this.listeners) listener();
   }

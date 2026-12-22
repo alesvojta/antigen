@@ -18,6 +18,9 @@ import { AudioControls } from './AudioControls';
 import { Battlefield } from './Battlefield';
 import { formatClock, formatLymphNodeHp } from './format';
 import { ImmuneCellPanel } from './ImmuneCellPanel';
+import { ImmunopediaButton } from './ImmunopediaButton';
+import { ImmunopediaScreen } from './ImmunopediaScreen';
+import { isImmunopediaKey } from './immunopediaView';
 import { MemoryTreeScreen } from './MemoryTreeScreen';
 import type { SaveBackup } from './SaveBackupSection';
 import { Notice, NOTICE_DURATION_MS, type NoticeContent } from './Notice';
@@ -78,6 +81,7 @@ export function App({
   const [floatingWindows, setFloatingWindows] = useState(initialFloatingWindows);
   const [audio, setAudio] = useState(initialAudio);
   useKeyboardShortcuts(controller, screen === 'run');
+  useImmunopediaShortcuts(controller);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -114,8 +118,8 @@ export function App({
   const run = controller.run;
   const { lymphNode } = run;
   const { progress } = controller;
-  // Run controls are inactive after Run End and while the Memory Tree is open.
-  const ended = run.runEnd !== null || screen !== 'run';
+  // Run controls are inactive after Run End and while the Memory Tree or the Immunopedia is open.
+  const ended = run.runEnd !== null || screen !== 'run' || controller.immunopediaOpen;
   // Progressive reveal: speeds appear only once Acceleration unlocks more than 1×.
   const unlockedSpeeds = speeds.filter((speed) => speed <= controller.maxSpeed);
   // Memory appears after the first Run End.
@@ -145,6 +149,10 @@ export function App({
         )}
         {screen === 'run' && <RunEndOverlay controller={controller} onContinue={() => setScreen('memoryTree')} />}
         {screen === 'memoryTree' && <MemoryTreeScreen controller={controller} onNewRun={startNewRun} saveBackup={saveBackup} />}
+        {/* Top right of the battlefield, clear of the Pathogen legend (top left), Paused badge and notices (top centre) and the Ability Bar (bottom). */}
+        {/* The notice about new Entries only over the Run: on the Memory Tree it would cover the Memory balance. */}
+        <ImmunopediaButton controller={controller} notice={screen === 'run' && !controller.immunopediaOpen} />
+        {controller.immunopediaOpen && <ImmunopediaScreen controller={controller} />}
         <WelcomeBackCard controller={controller} />
       </main>
       <aside class="panel">
@@ -243,6 +251,8 @@ function useKeyboardShortcuts(controller: GameController, enabled: boolean): voi
     if (!enabled) return;
     const isSpace = (event: KeyboardEvent) => event.code === 'Space';
     const onKeyDown = (event: KeyboardEvent) => {
+      // The open Immunopedia pauses the Run; its keys are its own.
+      if (controller.immunopediaOpen) return;
       const abilityId = abilityForKey({ ...pickModifiers(event), code: event.code, typing: isTextField(event.target) });
       if (abilityId) {
         if (!event.repeat && !controller.run.runEnd) controller.castAbility(abilityId);
@@ -262,6 +272,31 @@ function useKeyboardShortcuts(controller: GameController, enabled: boolean): voi
       window.removeEventListener('keyup', onKeyUp);
     };
   }, [controller, enabled]);
+}
+
+/**
+ * I opens and closes the Immunopedia (on the Run and the Memory Tree), Escape
+ * closes it; not while typing into a field or with a modifier.
+ */
+function useImmunopediaShortcuts(controller: GameController): void {
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat) return;
+      const open = controller.immunopediaOpen;
+      if (open && event.key === 'Escape') {
+        event.preventDefault();
+        controller.closeImmunopedia();
+        return;
+      }
+      if (!isImmunopediaKey({ ...pickModifiers(event), code: event.code, typing: isTextField(event.target) })) return;
+      if (controller.offlineGain) return;
+      event.preventDefault();
+      if (open) controller.closeImmunopedia();
+      else controller.openImmunopedia();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [controller]);
 }
 
 const pickModifiers = ({ ctrlKey, altKey, metaKey, shiftKey }: KeyboardEvent) => ({ ctrlKey, altKey, metaKey, shiftKey });

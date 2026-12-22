@@ -564,4 +564,38 @@ export const en = {
     },
     close: 'Close',
   },
+  immunopedia: {
+    title: 'Immunopedia',
+    open: 'Immunopedia (I)',
+    unread: {
+      one: '{count} new Entry',
+      other: '{count} new Entries',
+    },
+    discovered: {
+      one: 'New Immunopedia Entry: {name}',
+      other: '{count} new Immunopedia Entries: {names}',
+    },
+    sectionCount: '{discovered} / {total}',
+    totalCount: 'Discovered {discovered} / {total}',
+    categories: {
+      body: 'Body',
+      immuneCells: 'Immune Cells',
+      pathogens: 'Pathogens',
+      mechanics: 'Mechanics',
+    },
+    undiscovered: '???',
+    undiscoveredHint: 'Not discovered yet: you will find it in the game.',
+    newBadge: 'New',
+    howItWorks: 'How it works',
+    inGame: 'In the game',
+    inReality: 'In reality',
+    funFact: 'Fun fact',
+    sources: 'Sources',
+    close: 'Close',
+    nothingYet: 'Nothing discovered yet.',
+  },
+  fact: {
+    title: 'Fact',
+    source: 'Source:',
+  },
 } as const;

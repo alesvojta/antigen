@@ -21,6 +21,8 @@ const controller = new GameController({
   config,
   progress: save.data.progress,
   onProgressChange: (progress) => save.update({ progress }),
+  immunopedia: save.data.immunopedia,
+  onImmunopediaChange: (immunopedia) => save.update({ immunopedia }),
 });
 // A returning player starts in the Memory Tree to spend their Memory; the waiting Run is replaced on New Run.
 const returning = save.data.progress.bestWave > 0;

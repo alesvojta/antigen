@@ -52,6 +52,7 @@ export {
   type LevelPurchaseResult,
   type LymphNode,
   type Mutation,
+  type RunEncounters,
   type Net,
   type Opsonization,
   type Pathogen,

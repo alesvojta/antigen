@@ -1,4 +1,6 @@
-import { adaptationIds, type AdaptationId } from '../data/config';
+import { adaptationIds, config as gameConfig, type AdaptationId } from '../data/config';
+import { entryIds } from '../data/immunopedia';
+import { entriesFromPastProgress, newImmunopediaProgress, type ImmunopediaProgress } from '../game/immunopedia';
 import type { Language } from '../i18n';
 import { newMetaProgress, noAdaptations, type AdaptationLevels, type MetaProgress } from '../sim';
 
@@ -22,6 +24,8 @@ export interface SaveData {
    * (docs/design/offline-gain.md); null = never, or unreadable.
    */
   readonly lastSeenAt: number | null;
+  /** Discovered and unread Entries (docs/design/immunopedia.md). */
+  readonly immunopedia: ImmunopediaProgress;
 }
 
 export interface AudioSettings {
@@ -110,13 +114,16 @@ export interface SaveFormat {
  * Version 3 added the boss counter: saves from before it have defeated no bosses.
  * Version 4 added the Offline Gain: saves from before it have no best Memory
  * per minute (so no Offline Gain until the next Run End) and no last seen time.
+ * Version 5 added the Immunopedia: saves from before it have none, so loading
+ * derives the Entries met from their progress, all read (`readImmunopedia`).
  */
 export const currentSaveFormat: SaveFormat = {
-  version: 4,
+  version: 5,
   migrations: {
     1: (save) => ({ ...save, version: 2, runsCompleted: 0 }),
     2: (save) => ({ ...save, version: 3, bossesDefeated: 0 }),
     3: (save) => ({ ...save, version: 4, bestMemoryPerMinute: 0, lastSeenAt: null }),
+    4: (save) => ({ ...save, version: 5, immunopedia: null }),
   },
 };
 
@@ -136,6 +143,7 @@ const freshData = (): SaveData => ({
   floatingWindows: defaultFloatingWindows,
   audio: defaultAudioSettings,
   lastSeenAt: null,
+  immunopedia: newImmunopediaProgress(),
 });
 
 /** Holds the current save data and writes all of it on every update. */
@@ -213,7 +221,7 @@ export class SaveStore {
 
 /** The JSON written to storage (and, as base64, exported). */
 function serializeSave(data: SaveData, format: SaveFormat): string {
-  const { progress, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt } = data;
+  const { progress, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt, immunopedia } = data;
   return JSON.stringify({
     version: format.version,
     memory: progress.memory,
@@ -227,6 +235,7 @@ function serializeSave(data: SaveData, format: SaveFormat): string {
     floatingWindows,
     audio,
     lastSeenAt,
+    immunopedia,
   });
 }
 
@@ -309,7 +318,7 @@ function parseSave(raw: string, format: SaveFormat): ParseResult {
  * ignored, so its auto-saved value cannot override the new defaults.
  */
 function validate(save: Record<string, unknown>): SaveData | null {
-  const { memory, bestWave, runsCompleted, bossesDefeated, bestMemoryPerMinute, adaptations, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt } = save;
+  const { memory, bestWave, runsCompleted, bossesDefeated, bestMemoryPerMinute, adaptations, language, collapsedPanelSections, floatingWindows, audio, lastSeenAt, immunopedia } = save;
   if (!isFiniteNonNegative(memory)) return null;
   if (!isFiniteNonNegative(bestMemoryPerMinute)) return null;
   if (!isWholeNumber(bestWave)) return null;
@@ -332,8 +341,25 @@ function validate(save: Record<string, unknown>): SaveData | null {
     floatingWindows: readFloatingWindows(floatingWindows),
     audio: readAudioSettings(audio),
     lastSeenAt: typeof lastSeenAt === 'number' && Number.isFinite(lastSeenAt) ? lastSeenAt : null,
+    immunopedia: readImmunopedia(immunopedia, { adaptations: levels as AdaptationLevels, bestWave, runsCompleted, bossesDefeated }),
   };
 }
+
+/**
+ * The Immunopedia progress as saved, unknown Entries dropped (and unread ones
+ * never discovered). Missing (a version 4 save) or unreadable: the Entries the
+ * progress shows the player has met, all read, so they are not swamped with
+ * unread badges and no progress is discarded.
+ */
+function readImmunopedia(saved: unknown, past: Parameters<typeof entriesFromPastProgress>[1]): ImmunopediaProgress {
+  if (!isRecord(saved) || !Array.isArray(saved['discovered']) || !Array.isArray(saved['unread'])) {
+    return { discovered: entriesFromPastProgress(gameConfig, past), unread: [] };
+  }
+  const discovered = entryIds.filter((id) => (saved['discovered'] as unknown[]).includes(id));
+  const unread = discovered.filter((id) => (saved['unread'] as unknown[]).includes(id));
+  return { discovered, unread };
+}
+
 
 /** Each audio setting as saved, or its default if missing or unreadable. */
 function readAudioSettings(saved: unknown): AudioSettings {

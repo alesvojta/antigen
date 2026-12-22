@@ -8,6 +8,7 @@ import { battlefieldTransform, cocciChainLength, idUnit, lerpColor, netOpacity, 
 import { abilityEffectIntensity, inflammationGlow } from './abilityEffects';
 import { bossHpBar } from './bossHpBar';
 import { cocciChainLengths, pathogenShape, schistosomaShape, shapeBounds, type PathogenShape } from './pathogenShapes';
+import { drawLymphNodeBody } from './lymphNode';
 import { palette } from './palette';
 
 /**
@@ -20,7 +21,6 @@ export interface BattlefieldRenderer {
   destroy(): void;
 }
 
-const LYMPH_NODE_OUTLINE_POINTS = 56;
 const SLIDE_DEBRIS_COUNT = 140;
 const VIGNETTE_RINGS = 28;
 /** Fever's warm edge: as many rings as the vignette, from this share of the shorter side outwards. */
@@ -182,7 +182,7 @@ export async function createBattlefield(
   };
 
   const updateLymphNode = (lymphNode: LymphNode) => {
-    drawLymphNodeBody(lymphNodeBody, lymphNode.radius, visualTime);
+    drawLymphNodeBody(lymphNodeBody.clear(), lymphNode.radius, visualTime);
     if (lymphNode.range !== lastRange) {
       lastRange = lymphNode.range;
       rangeRing
@@ -781,36 +781,6 @@ function updateBoss(display: PathogenDisplay, pathogen: Pathogen, boss: BossConf
   } else if (bar.mark === 'opsonized') {
     // Arms up, stem down: an upright Y, as on the Opsonized rim.
     drawY(graphics.context, markX, markY + 0.6, 0, -1, 4.2, 1.1);
-  }
-}
-
-/** Translucent, slowly breathing organic blob with a few nucleus-like inclusions. */
-function drawLymphNodeBody(graphics: Graphics, radius: number, time: number): void {
-  const points: number[] = [];
-  for (let i = 0; i < LYMPH_NODE_OUTLINE_POINTS; i++) {
-    const angle = (i / LYMPH_NODE_OUTLINE_POINTS) * Math.PI * 2;
-    const r =
-      radius *
-      (1 + 0.045 * Math.sin(3 * angle + time * 0.7) + 0.03 * Math.sin(5 * angle - time * 1.1) + 0.015 * Math.sin(8 * angle + time * 1.7));
-    points.push(Math.cos(angle) * r, Math.sin(angle) * r);
-  }
-  graphics
-    .clear()
-    .circle(0, 0, radius * 1.35)
-    .fill({ color: palette.lymphNode, alpha: 0.06 })
-    .poly(points)
-    .fill({ color: palette.lymphNode, alpha: 0.32 })
-    .stroke({ color: palette.lymphNodeMembrane, alpha: 0.75, width: 2 });
-  const inclusions: [number, number, number][] = [
-    [-0.3, -0.2, 0.28],
-    [0.28, 0.12, 0.22],
-    [-0.05, 0.38, 0.17],
-  ];
-  for (const [ox, oy, size] of inclusions) {
-    const drift = Math.sin(time * 0.5 + ox * 10) * radius * 0.04;
-    graphics
-      .circle(ox * radius + drift, oy * radius - drift, size * radius)
-      .fill({ color: palette.lymphNodeNucleus, alpha: 0.35 });
   }
 }
 

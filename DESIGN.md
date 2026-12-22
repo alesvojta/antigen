@@ -16,6 +16,7 @@
 | Zvuk (tenký řez): signály, limiter, ovládání | [audio.md](docs/design/audio.md) |
 | Offline Gain, export a import uložené hry | [offline-gain.md](docs/design/offline-gain.md) |
 | Abilities: Fever, Inflammation, Vaccination, lišta Abilities | [abilities.md](docs/design/abilities.md) |
+| Immunopedia, Entries, Facts, zdroje | [immunopedia.md](docs/design/immunopedia.md) |
 
 ## Vize
 
@@ -193,6 +194,7 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 
 - **Immunopedia:** Entry se odemkne při prvním setkání s Immune Cell Type, Pathogen Type nebo mechanikou. Obsahuje ilustraci, 2–4 věty „jak to funguje“, porovnání „ve hře / ve skutečnosti“, zajímavost a zdroj. Sbírání Entries je samo o sobě motivace.
 - **Fact** na obrazovce Run End.
+- (M4-2) 19 Entries ve čtyřech sekcích (Tělo, Imunitní buňky, Patogeny, Mechaniky), odemykané při prvním setkání a uložené v uložené hře (verze 5). Tlačítko na bojišti a v Memory Tree, otevřená Imunopedie pozastaví hru. Na Run End jeden Fact v pevném pořadí. Viz [immunopedia.md](docs/design/immunopedia.md).
 - Kvízy zatím ne. Volitelný kvíz za bonus Memory lze zvážit po MVP.
 - Mechaniky se odvozují z reality, kde to jde (Differentiation, Opsonization, Antigen Presentation, Mutation, Fever, Inflammation, Vaccination, imunologická Memory). Kde se hra od reality odchyluje, Entry to otevřeně přizná.
 - **Odborná správnost:** každá Entry má v datech zdroj (OpenStax Biology/Microbiology, učebnice). Před vydáním obsah zkontroluje odborník (učitel biologie, lékař, student medicíny).
@@ -248,4 +250,4 @@ Hotovo: Memory Tree, odemykání, uložená hra a migrace, headless simulace, Of
 
 ### Stav M4
 
-Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Na řadě: Immunopedia a Facts, postupné odhalování UI.
+Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůstávají, viz [abilities.md](docs/design/abilities.md#dojmy-z-hraní-po-m4-1)). Hotovo: M4-2 Immunopedia a Facts (19 Entries, 20 Facts, ilustrace kreslené kódem bojiště). Na řadě: postupné odhalování UI, kontrola kompletní češtiny.

@@ -1685,3 +1685,382 @@ button:focus-visible {
   align-items: center;
   gap: 0.35rem;
 }
+
+/* Immunopedia button: top right of the battlefield (top left is the Pathogen legend, top centre the Paused badge and notices). */
+.immunopedia-corner {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.4rem;
+  max-width: calc(100% - 1.5rem);
+  pointer-events: none;
+}
+
+.immunopedia-corner > * {
+  pointer-events: auto;
+}
+
+.immunopedia-button {
+  position: relative;
+  width: 2.6rem;
+  height: 2.6rem;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: rgb(21 27 38 / 80%);
+  color: var(--accent);
+}
+
+.immunopedia-button:hover {
+  background: var(--button-hover);
+}
+
+.book-icon {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+
+.book-icon .book-icon-lines {
+  stroke-width: 1;
+  opacity: 0.7;
+}
+
+.immunopedia-badge {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.4rem;
+  min-width: 1.2rem;
+  height: 1.2rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--highlight);
+  color: #1a1408;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.2rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.immunopedia-discovery-area:empty {
+  display: none;
+}
+
+.immunopedia-discovery {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  max-width: 22rem;
+  padding: 0.45rem 0.8rem;
+  border-radius: 0.6rem;
+  border-color: var(--highlight);
+  background: rgb(21 27 38 / 92%);
+  text-align: left;
+  font-size: 0.85rem;
+  animation: notice-in 0.2s ease-out;
+}
+
+.immunopedia-discovery .book-icon {
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  color: var(--highlight);
+}
+
+/* On a narrow battlefield the Memory Tree card reaches the corner: keep it under the button. */
+@container (max-width: 700px) {
+  .memory-tree {
+    padding-top: 4rem;
+  }
+}
+
+/* Immunopedia screen: an overlay like the Memory Tree, above the corner button and the Slot menu. */
+.immunopedia {
+  z-index: 3;
+  padding: 1rem;
+}
+
+.immunopedia-card {
+  width: min(920px, 100%);
+  height: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  padding: 1rem 1.25rem;
+  text-align: left;
+}
+
+.immunopedia-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid var(--border);
+}
+
+.immunopedia-header h2 {
+  margin: 0;
+}
+
+.immunopedia-count {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.immunopedia-close {
+  margin-left: auto;
+}
+
+.immunopedia-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  gap: 1rem;
+  padding-top: 0.75rem;
+}
+
+.immunopedia-list {
+  flex: 0 0 15rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+
+.immunopedia-list h3 {
+  display: flex;
+  justify-content: space-between;
+  margin: 0.6rem 0 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.immunopedia-list section:first-child h3 {
+  margin-top: 0;
+}
+
+.immunopedia-section-count {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+.immunopedia-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.immunopedia-entry {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.3rem 0.55rem;
+  text-align: left;
+  font-size: 0.88rem;
+}
+
+.immunopedia-entry:hover:not(:disabled) {
+  background: var(--button-hover);
+}
+
+.immunopedia-entry[aria-current='true'] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.immunopedia-entry-undiscovered {
+  color: var(--muted);
+  background: transparent;
+  border-style: dashed;
+  cursor: default;
+}
+
+.immunopedia-new {
+  flex: 0 0 auto;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--highlight);
+  color: #1a1408;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.immunopedia-entry-page {
+  flex: 1;
+  min-width: 0;
+  overflow-y: auto;
+  padding: 0 0.5rem 0.5rem 1rem;
+  border-left: 1px solid var(--border);
+}
+
+.immunopedia-entry-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+}
+
+.immunopedia-entry-heading h3 {
+  /* Beside a Differentiation pair the title wraps onto lines of its own before it drops under the pair. */
+  flex: 1 1 10rem;
+  min-width: 0;
+  margin: 0;
+  font-size: 1.4rem;
+}
+
+.immunopedia-illustration {
+  flex: 0 0 auto;
+  width: 8rem;
+  height: 8rem;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  overflow: hidden;
+  background: #10141c;
+  border: 1px solid var(--border);
+}
+
+.immunopedia-illustration svg {
+  width: 5.6rem;
+  height: 5.6rem;
+}
+
+.immunopedia-illustration .pathogen-icon {
+  width: 6rem;
+  height: 6rem;
+}
+
+.immunopedia-damage-types {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.immunopedia-illustration .immunopedia-damage-types svg {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+
+/* A Differentiation Entry: both Differentiated Types side by side, each named. */
+.immunopedia-differentiation-pair {
+  display: flex;
+  gap: 0.75rem;
+}
+
+.immunopedia-differentiation-pair figure {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.immunopedia-differentiation-pair figcaption {
+  max-width: 8rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.battlefield-illustration canvas {
+  display: block;
+}
+
+.immunopedia-memory-icon {
+  color: var(--memory);
+}
+
+.immunopedia-entry-page h4 {
+  margin: 0.9rem 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.immunopedia-entry-page p {
+  margin: 0;
+  line-height: 1.45;
+}
+
+.immunopedia-sources ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+
+.immunopedia-entry-page a,
+.run-end-fact a {
+  color: var(--accent);
+}
+
+.immunopedia-empty {
+  color: var(--muted);
+}
+
+/* Narrow battlefield: list above the Entry. */
+@container (max-width: 640px) {
+  .immunopedia-body {
+    flex-direction: column;
+  }
+
+  .immunopedia-list {
+    flex: 0 0 auto;
+    max-height: 35%;
+  }
+
+  .immunopedia-entry-page {
+    padding-left: 0;
+    border-left: none;
+    border-top: 1px solid var(--border);
+    padding-top: 0.5rem;
+  }
+}
+
+/* Fact under the Run End summary. */
+.run-end-fact {
+  max-width: 26rem;
+  margin: 1rem auto 0.5rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: rgb(255 255 255 / 3%);
+  text-align: left;
+}
+
+.run-end-fact h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--highlight);
+}
+
+.run-end-fact p {
+  margin: 0;
+  line-height: 1.4;
+}
+
+.run-end-fact .run-end-fact-source {
+  margin-top: 0.35rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}

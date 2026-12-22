@@ -8,6 +8,7 @@ import {
   type AntigenPresentationConfig,
   type CombatDifferentiatedTypeId,
   type CombatImmuneCellTypeId,
+  type AbilityId,
   type DifferentiatedTypeId,
   type GameConfig,
   type ImmuneCellStatsConfig,
@@ -372,8 +373,45 @@ export interface Run {
   readonly damageThisRun: DamageRecord;
   /** Damage dealt in the previous (completed) Wave, which the latest Mutation used; null in Wave 1. */
   readonly damageLastWave: DamageRecord | null;
+  /** What has happened in this Run so far (first occurrences), for layers outside the simulation (the Immunopedia). */
+  readonly encounters: RunEncounters;
   /** Set once the Run has ended (Collapse or Retreat); the Run no longer advances. */
   readonly runEnd: RunEndSummary | null;
+}
+
+/**
+ * What has happened in a Run, published for layers outside the simulation
+ * (the Immunopedia discovers Entries from it). Recorded when it happens, so
+ * nothing short-lived is missed (a Pathogen destroyed in the step it
+ * appeared, an Immune Cell removed by Apoptosis). Lists are in order of first occurrence.
+ */
+export interface RunEncounters {
+  /** Pathogen Types destroyed at least once (Candida Spores included); appearing alone does not count. */
+  readonly destroyedPathogenTypes: readonly PathogenTypeId[];
+  /** Immune Cell Types the player has placed. */
+  readonly placedImmuneCellTypes: readonly ImmuneCellTypeId[];
+  /** Immune Cell Types whose Immune Cell went through Differentiation. */
+  readonly differentiatedImmuneCellTypes: readonly ImmuneCellTypeId[];
+  /** Abilities cast. */
+  readonly castAbilities: readonly AbilityId[];
+  /** Whether the player triggered Apoptosis. */
+  readonly apoptosis: boolean;
+  /** Whether a Mutation changed any Resistance. */
+  readonly resistanceChanged: boolean;
+}
+
+export interface MutableRunEncounters {
+  destroyedPathogenTypes: PathogenTypeId[];
+  placedImmuneCellTypes: ImmuneCellTypeId[];
+  differentiatedImmuneCellTypes: ImmuneCellTypeId[];
+  castAbilities: AbilityId[];
+  apoptosis: boolean;
+  resistanceChanged: boolean;
+}
+
+/** Adds an item to an encounter list unless it is already there. */
+function recordEncounter<T>(list: T[], item: T): void {
+  if (!list.includes(item)) list.push(item);
 }
 
 type Mutable<T> = { -readonly [K in keyof T]: T[K] };
@@ -427,6 +465,7 @@ interface RunState extends Mutable<Run> {
   damageLastWave: MutableDamageRecord | null;
   /** Damage dealt in the current Wave, for the next Mutation. */
   damageThisWave: MutableDamageRecord;
+  encounters: MutableRunEncounters;
 }
 
 interface MutableDamageRecord {
@@ -485,6 +524,14 @@ export function createRun(config: GameConfig, seed: number, adaptations: Adaptat
     damageThisRun: noDamage(),
     damageLastWave: null,
     damageThisWave: noDamage(),
+    encounters: {
+      destroyedPathogenTypes: [],
+      placedImmuneCellTypes: [],
+      differentiatedImmuneCellTypes: [],
+      castAbilities: [],
+      apoptosis: false,
+      resistanceChanged: false,
+    },
     secondsUntilAttack: 0,
     runEnd: null,
     rng: createRng(seed),
@@ -669,6 +716,7 @@ export function placeImmuneCell(run: Run, slotIndex: number, immuneCellTypeId: I
   };
   applyLevel(state, immuneCell);
   slot.immuneCell = immuneCell;
+  recordEncounter(state.encounters.placedImmuneCellTypes, immuneCellTypeId);
   return { ok: true };
 }
 
@@ -717,6 +765,7 @@ export function differentiate(run: Run, slotIndex: number, differentiatedTypeId:
   }
   immuneCell.differentiatedTypeId = differentiatedTypeId;
   applyLevel(state, immuneCell);
+  recordEncounter(state.encounters.differentiatedImmuneCellTypes, immuneCell.immuneCellTypeId);
   return { ok: true };
 }
 
@@ -733,6 +782,7 @@ export function triggerApoptosis(run: Run, slotIndex: number): ApoptosisResult {
   if (!slot?.immuneCell) return { ok: false, reason: 'emptySlot' };
   state.atp += apoptosisRefund(run, slotIndex);
   slot.immuneCell = null;
+  state.encounters.apoptosis = true;
   return { ok: true };
 }
 
@@ -986,6 +1036,7 @@ function mutate(state: RunState, lastWave: DamageRecord): void {
     state.resistance[damageType] = Math.min(maxResistance, Math.max(0, next));
     changes[damageType] = state.resistance[damageType] - previous;
     if (grows && changes[damageType] > 0) slowed = true;
+    if (changes[damageType] !== 0) state.encounters.resistanceChanged = true;
   }
   state.lastMutation = { wave: state.wave, changes, slowdown: slowed ? slowdown : 0 };
 }
@@ -1307,6 +1358,7 @@ function destroyPathogen(state: RunState, pathogen: PathogenState): void {
   const typeConfig = state.config.pathogenTypes[pathogen.pathogenTypeId];
   state.atp += typeConfig.atpReward * state.lymphNode.atpGainMultiplier;
   state.pathogensDestroyed++;
+  recordEncounter(state.encounters.destroyedPathogenTypes, pathogen.pathogenTypeId);
   state.damageThisRun.pathogensDestroyed++;
   state.damageThisWave.pathogensDestroyed++;
   if (typeConfig.boss) {
