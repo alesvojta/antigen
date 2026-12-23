@@ -3,13 +3,17 @@ import { config } from './data/config';
 import { AudioEngine, attachAudio, unlockAudioOnGesture } from './audio';
 import { GameController } from './game/controller';
 import { startOfflineClock } from './game/offlineClock';
+import { browserScreenWakeLock } from './game/screenWakeLock';
 import { setLanguage, setNumberNotation } from './i18n';
 import { SaveStore, browserStorage, parseImport } from './save';
 import { App } from './ui/App';
+import { disableRightButton } from './ui/rightButton';
 import './ui/styles.css';
 
 const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app element');
+
+disableRightButton();
 
 const save = new SaveStore(browserStorage);
 const { status } = save.load();
@@ -35,6 +39,13 @@ const audio = new AudioEngine(save.data.audio);
 attachAudio(controller, audio);
 unlockAudioOnGesture(audio);
 controller.start();
+// The screen stays awake while a Run is being played.
+const wakeLock = browserScreenWakeLock();
+if (wakeLock) {
+  const updateWakeLock = () => wakeLock.setWanted(controller.run.runEnd === null && !controller.paused);
+  updateWakeLock();
+  controller.subscribe(updateWakeLock);
+}
 // Offline Gain: the wall clock lives here, outside src/sim (docs/design/offline-gain.md: Čas).
 startOfflineClock({
   now: () => Date.now(),

@@ -20,6 +20,8 @@
 
 * {
   box-sizing: border-box;
+  /* Fast tapping must not zoom the page (double tap); scrolling and pinching stay. */
+  touch-action: manipulation;
 }
 
 html,

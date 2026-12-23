@@ -6,7 +6,7 @@ Minimální velikost písma, zápis čísel, klávesnice v nabídce Slotu a náp
 
 - Žádné písmo v HTML UI nemá spočítanou velikost pod 12 px. Kořen má 16 px, nejmenší velikost ve `styles.css` je proto `0.75rem`. Velikosti v `em` se počítají z rodiče, který je dost velký (hláška, karta Welcome back).
 - Kde se text po zvětšení nevešel, upravila se šířka nebo odsazení, ne písmo. Tlačítka lišty Abilities jsou širší (5,4rem místo 4,4rem), aby se celý vešel „Inflammation“.
-- Pixi text na bojišti (jen číslo Levelu ve vybrané buňce) má stejné minimum od M5-5: když by po zmenšení bojiště vyšel pod 12 px, zvětší se.
+- Pixi text na bojišti (jen číslo Levelu ve vybrané buňce a v buňce pod kurzorem) má stejné minimum od M5-5: když by po zmenšení bojiště vyšel pod 12 px, zvětší se.
 - Ověřuje se Playwrightem: v několika stavech (Memory Tree, Run, nabídka Slotu, Immunopedie, otevřená nápověda; CS i EN, 1440×900 i 420×860) se projde celý DOM a hlídá se spočítaná velikost písma.
 
 ## Zápis čísel
@@ -50,3 +50,9 @@ Minimální velikost písma, zápis čísel, klávesnice v nabídce Slotu a náp
 - **Nastavení za ikonou:** v hlavičce pravého panelu je jen řádek s názvem hry a na jeho konci ikonové tlačítko ozubeného kola (`aria-expanded`). Pod názvem otevře blok se zvukem, jazykem a zápisem čísel, každý s popiskem. Ve výchozím stavu je blok sbalený a stav se neukládá: nastavení se mění zřídka a řada ovládání vedle názvu působila neuklizeně.
 - **Memory Tree v záložkách:** větve Innate / Adaptive / Body jsou záložky ve stejném stylu jako v okně Poškození (sdílená třída `.text-tabs`), aby se nemuselo scrollovat. Ukazují se jen odhalené větve. Když je odhalená jen jedna, záložky nejsou vidět. Výchozí je první záložka, ve které jde něco koupit. Po koupi se záložka nepřepne. Záložka s koupitelnými Adaptations má značku s jejich počtem, jinak by je hráč ve skryté záložce přehlédl. Ovládání odpovídá ARIA tabs (šipky, Home/End). Výšku karty podle nejdelší větve nesrovnáváme, protože Body je tak dlouhá, že by tlačítko New Run odsunula pod okraj. Overlay je proto zarovnaný nahoru a hlavička se při přepnutí záložky neposune. Logika je v `adaptationView.ts` (`memoryTreeTabs`, `defaultMemoryTreeTab`).
 - **Retreat → Contraction (cz: Útlum):** „Ústup“ k buňkám nesedí, protože buňky neustupují. Contraction je fáze imunitní odpovědi po boji, kdy zaniknou efektorové buňky a zůstanou paměťové. Ve hře po ní zůstane Memory. Tlačítko má nápovědu, že Run skončí se stejnou Memory Payout jako při Collapse. Důvod konce Runu se neukládá, takže uložená hra se nemění.
+
+## Tablet a pravé tlačítko (dojmy z hraní po M5-5, 2026-12-23)
+
+- **Dvojité ťuknutí nepřibližuje:** `touch-action: manipulation` na všech prvcích. Posouvání a přiblížení dvěma prsty zůstává kvůli přístupnosti.
+- **Obrazovka nezhasne během Runu:** Screen Wake Lock API (`src/game/screenWakeLock.ts`). Zámek platí jen v běžícím Runu. Při pauze, po Run End a v Memory Tree smí zařízení usnout. Prohlížeč zámek při skrytí stránky zruší, proto se o něj žádá znovu po návratu a při ťuknutí. Funguje jen přes HTTPS (nebo na localhost), kde API chybí, zůstává chování zařízení.
+- **Pravé tlačítko myši ve hře nic nedělá** (`src/ui/rightButton.ts`): žádná nabídka prohlížeče a žádný výběr Slotu (Pixi bral pravý klik jako ťuknutí). Výjimkou je nabídka v textových polích Zálohy, aby šla uložená hra vložit.
