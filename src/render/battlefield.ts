@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, GraphicsContext } from 'pixi.js';
+import { Application, Container, Graphics, GraphicsContext, Sprite, Texture } from 'pixi.js';
 import type { BossConfig, PathogenTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import type { AbilityId } from '../data/config';
@@ -10,6 +10,7 @@ import { bossHpBar } from './bossHpBar';
 import { statusMarkRim, statusMarks } from './statusMarks';
 import { cocciChainLengths, pathogenShape, schistosomaShape, shapeBounds, type PathogenShape } from './pathogenShapes';
 import { drawLymphNodeBody } from './lymphNode';
+import { createShapeBaker, type BakedShape, type ShapeBaker } from './shapeBaker';
 import {
   BurstThinning,
   MAX_BURST_DROPLETS,
@@ -28,7 +29,8 @@ import { palette } from './palette';
  * PixiJS battlefield renderer. Reads the current Run every frame (via the
  * controller's frame callback) and draws it; never mutates it (ADR 0001).
  * Entities are diffed by id into pooled display objects; shapes that repeat
- * (cocci chains, projectiles) share one GraphicsContext each.
+ * share one GraphicsContext each (projectiles, bursts) or, for the swarm's
+ * Pathogen bodies and status marks, one baked texture each (src/render/shapeBaker.ts).
  */
 export interface BattlefieldRenderer {
   destroy(): void;
@@ -71,23 +73,38 @@ const BOSS_HP_BAR_GAP = 6;
 const BURST_RING_BASE_RADIUS = 10;
 const BURST_RING_WIDTH = 1;
 
+/**
+ * A Pathogen on the battlefield. Its parts sit directly in the Pathogen layer,
+ * in drawing order (body, then its HP bar), without a container of their own,
+ * so a swarm costs one moving sprite per Pathogen.
+ */
 interface PathogenDisplay {
-  readonly root: Container;
-  readonly body: Graphics;
-  /** A boss's body, redrawn every frame (it undulates and pulses); hidden for other Pathogens. */
-  readonly animatedBody: Graphics;
-  readonly hpBar: Graphics;
+  /** The shared shape of its Pathogen Type, baked into a texture (see ShapeBaker); not shown for a boss. */
+  readonly body: Sprite;
+  /** The HP bar of a damaged Pathogen: a track and the remaining HP over it (white sprites, tinted). */
+  readonly hpTrack: Sprite;
+  readonly hpFill: Sprite;
+  /** Where the HP bar sits relative to the Pathogen (set when HP changes). */
+  hpBarX: number;
+  hpBarY: number;
+  /** A boss's body and HP bar, redrawn every frame (it undulates and pulses); made on the first boss. */
+  bossParts: BossParts | null;
+  /** Whether this display shows a boss (its `bossParts`) instead of `body` and the HP bar sprites. */
+  boss: boolean;
+  /** Where the Pathogen is now (projectiles aim here, a burst starts here). */
+  readonly position: { x: number; y: number };
   /**
-   * The status marks, in the mark layer above every Pathogen body (so a swarm's
-   * neighbours never cover them), following the Pathogen; hidden when it has none.
+   * Whether any status mark is shown. The marks sit in the mark layer above
+   * every Pathogen body (so a swarm's neighbours never cover them), following
+   * the Pathogen; hidden when it has none.
    */
-  readonly marks: Container;
-  /** Knotted ring of net strand around the rim while the Pathogen is slowed (shared context per rim). */
-  readonly slowMark: Graphics;
-  /** Antibody Ys on the rim while the Pathogen is Opsonized (shared context per rim). */
-  readonly opsonizationMarks: Graphics;
-  /** Droplets just off the rim while the Pathogen suffers Degranulation (shared context per rim). */
-  readonly degranulationDroplets: Graphics;
+  marked: boolean;
+  /** Knotted ring of net strand around the rim while the Pathogen is slowed (shared shape per rim). */
+  readonly slowMark: MarkDisplay;
+  /** Antibody Ys on the rim while the Pathogen is Opsonized (shared shape per rim). */
+  readonly opsonizationMarks: MarkDisplay;
+  /** Droplets just off the rim while the Pathogen suffers Degranulation (shared shape per rim). */
+  readonly degranulationDroplets: MarkDisplay;
   id: number;
   lastHp: number;
   lastMaxHp: number;
@@ -98,7 +115,21 @@ interface PathogenDisplay {
   /** What the Pathogen was, for its burst when it is destroyed. */
   pathogenTypeId: PathogenTypeId;
   radius: number;
-  boss: boolean;
+}
+
+/**
+ * One status mark: its dark halo and its colour over it, two baked sprites
+ * moved, turned and faded together. Two layers, not one texture, so a fading
+ * mark blends like the shapes drawn one over the other.
+ */
+interface MarkDisplay {
+  readonly halo: Sprite;
+  readonly color: Sprite;
+}
+
+interface BossParts {
+  readonly body: Graphics;
+  readonly hpBar: Graphics;
 }
 
 /**
@@ -154,6 +185,10 @@ export async function createBattlefield(
   const burstLayer = new Container();
   const markLayer = new Container();
   const projectileLayer = new Container();
+  // The layers that grow with the swarm are render groups of their own: the Lymph Node,
+  // the Immune Cells and the Ability cues are redrawn every frame, and each redraw makes
+  // Pixi re-collect its render group's instructions, which then stays small.
+  for (const layer of [pathogenLayer, burstLayer, markLayer, projectileLayer]) layer.isRenderGroup = true;
   world.addChild(
     slide,
     rangeRing,
@@ -183,9 +218,12 @@ export async function createBattlefield(
     if (event.target === app.stage) controller.tapBattlefield();
   });
 
-  const pathogenContexts = createPathogenContexts();
+  // Pathogen bodies and status marks are shared shapes baked into textures, so a
+  // swarm draws as batched sprites, not one draw call per many-vertex Graphics.
+  const baker = createShapeBaker(app.renderer, window.devicePixelRatio);
+  const pathogenBodies = createPathogenBodies(baker);
   const projectileContexts = createProjectileContexts();
-  const markContexts = createStatusMarkContexts();
+  const markShapes = createStatusMarkShapes(baker);
   const burstDropletContext = new GraphicsContext().circle(0, 0, 1).fill(0xffffff);
   const burstRingContext = new GraphicsContext()
     .circle(0, 0, BURST_RING_BASE_RADIUS)
@@ -209,6 +247,10 @@ export async function createBattlefield(
   let lastHpFraction = -1;
   let lastMaxHp = -1;
   let lastRun: Run | null = null;
+  // Cues drawn last frame: an inactive cue is cleared once, not every frame.
+  let tissueRepairShown = false;
+  let inflammationShown = false;
+  let netsShown = false;
 
   const layout = (run: Run) => {
     const { width, height } = app.screen;
@@ -218,6 +260,7 @@ export async function createBattlefield(
     const transform = battlefieldTransform(width, height, run.config.battlefield.radius);
     world.position.set(transform.x, transform.y);
     world.scale.set(transform.scale);
+    baker.setWorldScale(transform.scale);
     drawBackground(background, width, height);
     drawFeverEdge(feverEdge, width, height);
   };
@@ -244,32 +287,44 @@ export async function createBattlefield(
     const display = pathogenPool.pop() ?? createPathogenDisplay();
     display.id = pathogen.id;
     const typeConfig = lastRun!.config.pathogenTypes[pathogen.pathogenTypeId];
-    // The rim of the marks depends only on the Pathogen Type, so the shared contexts are set once.
+    // The rim of the marks depends only on the Pathogen Type, so the shared shapes are set once.
     const rim = statusMarkRim(typeConfig.radius);
-    display.slowMark.context = markContexts.slow(rim);
-    display.opsonizationMarks.context = markContexts.opsonization(rim);
-    display.degranulationDroplets.context = markContexts.degranulation(rim);
-    display.marks.visible = false;
-    const isBoss = typeConfig.boss !== undefined;
-    display.body.context = shapeFor(pathogen, pathogenContexts);
-    display.body.visible = !isBoss;
-    display.animatedBody.visible = isBoss;
-    display.animatedBody.context.clear();
-    display.body.tint = 0xffffff;
-    display.animatedBody.tint = 0xffffff;
-    display.hpBar.clear();
-    display.hpBar.visible = false;
+    showMarkShape(baker, display.slowMark, markShapes.slow(rim));
+    showMarkShape(baker, display.opsonizationMarks, markShapes.opsonization(rim));
+    showMarkShape(baker, display.degranulationDroplets, markShapes.degranulation(rim));
+    hideMarks(display);
+    display.boss = typeConfig.boss !== undefined;
     display.lastHp = pathogen.maxHp;
     display.lastMaxHp = pathogen.maxHp;
     display.baseRotation = idUnit(pathogen.id, 1) * Math.PI * 2;
     display.wobblePhase = idUnit(pathogen.id, 2) * Math.PI * 2;
     display.pathogenTypeId = pathogen.pathogenTypeId;
     display.radius = typeConfig.radius;
-    display.boss = isBoss;
-    display.root.visible = true;
-    pathogenLayer.addChild(display.root);
-    markLayer.addChild(display.marks);
+    if (display.boss) {
+      const parts = (display.bossParts ??= { body: new Graphics(), hpBar: new Graphics() });
+      parts.body.context.clear();
+      parts.body.tint = 0xffffff;
+      parts.hpBar.clear();
+      pathogenLayer.addChild(parts.body, parts.hpBar);
+    } else {
+      baker.show(display.body, shapeFor(pathogen, pathogenBodies));
+      display.body.tint = 0xffffff;
+      display.hpTrack.visible = false;
+      display.hpFill.visible = false;
+      pathogenLayer.addChild(display.body, display.hpTrack, display.hpFill);
+    }
+    markLayer.addChild(...markSprites(display));
     return display;
+  };
+
+  const releasePathogenDisplay = (display: PathogenDisplay) => {
+    if (display.boss) {
+      pathogenLayer.removeChild(display.bossParts!.body, display.bossParts!.hpBar);
+    } else {
+      pathogenLayer.removeChild(display.body, display.hpTrack, display.hpFill);
+    }
+    markLayer.removeChild(...markSprites(display));
+    pathogenPool.push(display);
   };
 
   const startBurst = (display: PathogenDisplay, nowSeconds: number) => {
@@ -288,7 +343,7 @@ export async function createBattlefield(
       droplet.tint = colors.droplet;
       droplet.visible = d < burst.dropletCount;
     }
-    burst.root.position.copyFrom(display.root.position);
+    burst.root.position.set(display.position.x, display.position.y);
     burstLayer.addChild(burst.root);
     activeBursts.push(burst);
   };
@@ -340,37 +395,40 @@ export async function createBattlefield(
         pathogenDisplays.set(pathogen.id, display);
       }
       display.seenFrame = frame;
-      display.root.position.set(pathogen.x, pathogen.y);
+      display.position.x = pathogen.x;
+      display.position.y = pathogen.y;
       updateStatusMarks(display, pathogen, visualTime);
       const boss = typeConfigs[pathogen.pathogenTypeId].boss;
-      if (boss) {
-        updateBoss(display, pathogen, boss, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
-      } else {
-        const wobble = pathogen.inContact ? 0.6 : 0.25;
-        display.body.rotation = display.baseRotation + Math.sin(visualTime * 0.8 + display.wobblePhase) * wobble;
-      }
-
-      if (pathogen.hp !== display.lastHp || pathogen.maxHp !== display.lastMaxHp) {
+      const hpChanged = pathogen.hp !== display.lastHp || pathogen.maxHp !== display.lastMaxHp;
+      if (hpChanged) {
         display.lastHp = pathogen.hp;
         display.lastMaxHp = pathogen.maxHp;
-        const missing = 1 - Math.max(pathogen.hp, 0) / pathogen.maxHp;
-        const damaged = missing > 0;
-        display.body.tint = damaged ? lerpColor(0xffffff, palette.pathogenDamaged, missing) : 0xffffff;
-        display.animatedBody.tint = display.body.tint;
+      }
+      const missing = 1 - Math.max(pathogen.hp, 0) / pathogen.maxHp;
+      const tint = missing > 0 ? lerpColor(0xffffff, palette.pathogenDamaged, missing) : 0xffffff;
+      if (boss) {
         // A boss has its own HP bar, drawn every frame.
-        if (!boss) {
-          display.hpBar.visible = damaged;
-          if (damaged) drawPathogenHpBar(display.hpBar, typeConfigs[pathogen.pathogenTypeId].radius, 1 - missing);
-        }
+        if (hpChanged) display.bossParts!.body.tint = tint;
+        updateBoss(display.bossParts!, display, pathogen, boss, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
+        continue;
+      }
+      const wobble = pathogen.inContact ? 0.6 : 0.25;
+      display.body.position.set(pathogen.x, pathogen.y);
+      display.body.rotation = display.baseRotation + Math.sin(visualTime * 0.8 + display.wobblePhase) * wobble;
+      if (hpChanged) {
+        display.body.tint = tint;
+        showPathogenHpBar(display, typeConfigs[pathogen.pathogenTypeId].radius, 1 - missing);
+      }
+      if (display.hpTrack.visible) {
+        display.hpTrack.position.set(pathogen.x + display.hpBarX, pathogen.y + display.hpBarY);
+        display.hpFill.position.set(pathogen.x + display.hpBarX, pathogen.y + display.hpBarY);
       }
     }
     for (const [id, display] of pathogenDisplays) {
       if (display.seenFrame === frame) continue;
       if (destroyedAtSeconds !== null) startBurst(display, destroyedAtSeconds);
       pathogenDisplays.delete(id);
-      pathogenLayer.removeChild(display.root);
-      markLayer.removeChild(display.marks);
-      pathogenPool.push(display);
+      releasePathogenDisplay(display);
     }
   };
 
@@ -387,7 +445,7 @@ export async function createBattlefield(
       display.seenFrame = frame;
       display.graphics.position.set(projectile.x, projectile.y);
       // Point along the flight: toward the target (Pathogens are updated first).
-      const target = pathogenDisplays.get(projectile.targetId)?.root.position;
+      const target = pathogenDisplays.get(projectile.targetId)?.position;
       if (target) display.graphics.rotation = Math.atan2(target.y - projectile.y, target.x - projectile.x);
     }
     for (const [id, display] of projectileDisplays) {
@@ -416,12 +474,17 @@ export async function createBattlefield(
     visualTime += realSeconds;
     layout(run);
     updateLymphNode(run.lymphNode);
-    drawTissueRepairCue(tissueRepairCue, run.lymphNode.radius, tissueRepair(run) > 0 && run.runEnd === null, visualTime);
+    const tissueRepairActive = tissueRepair(run) > 0 && run.runEnd === null;
+    if (tissueRepairActive || tissueRepairShown) drawTissueRepairCue(tissueRepairCue, run.lymphNode.radius, tissueRepairActive, visualTime);
+    tissueRepairShown = tissueRepairActive;
     feverEdge.alpha = effectIntensity(run, 'fever');
     feverEdge.visible = feverEdge.alpha > 0;
-    drawInflammationCue(inflammationCue, run, inflammationGlow(effectIntensity(run, 'inflammation'), visualTime));
+    const glow = inflammationGlow(effectIntensity(run, 'inflammation'), visualTime);
+    if (glow > 0 || inflammationShown) drawInflammationCue(inflammationCue, run, glow);
+    inflammationShown = glow > 0;
     immuneCellLayer.update(run, visualTime);
-    drawNets(netLayer, run.nets);
+    if (run.nets.length > 0 || netsShown) drawNets(netLayer, run.nets);
+    netsShown = run.nets.length > 0;
     updatePathogens(run.pathogens, run.config.pathogenTypes, run.elapsedSeconds);
     // Game time: bursts freeze while paused and speed up with the game, like the oxidative burst.
     updateBursts(run.elapsedSeconds);
@@ -434,21 +497,21 @@ export async function createBattlefield(
       unsubscribe();
       // Pooled and live displays share contexts: destroy them without their
       // contexts first, then the shared contexts, then the app.
-      const pathogenRoots = [...pathogenDisplays.values(), ...pathogenPool].flatMap((d) => [d.root, d.marks]);
-      for (const root of pathogenRoots) root.destroy({ children: true });
+      for (const display of [...pathogenDisplays.values(), ...pathogenPool]) {
+        // Shared textures and contexts belong to the baker, destroyed below.
+        display.body.destroy();
+        display.hpTrack.destroy();
+        display.hpFill.destroy();
+        display.bossParts?.body.destroy({ context: true });
+        display.bossParts?.hpBar.destroy({ context: true });
+        for (const sprite of markSprites(display)) sprite.destroy();
+      }
       const projectileGraphics = [...projectileDisplays.values(), ...projectilePool].map((d) => d.graphics);
       for (const graphics of projectileGraphics) graphics.destroy();
       for (const burst of [...activeBursts, ...burstPool]) burst.root.destroy({ children: true });
       burstDropletContext.destroy();
       burstRingContext.destroy();
-      for (const context of pathogenContexts.cocci.values()) context.destroy();
-      pathogenContexts.influenza.destroy();
-      pathogenContexts.candida.destroy();
-      pathogenContexts.candidaSpore.destroy();
-      pathogenContexts.schistosoma.destroy();
-      projectileContexts.neutral.destroy();
-      projectileContexts.antibody.destroy();
-      markContexts.destroy();
+      baker.destroy();
       immuneCellLayer.destroy();
       app.destroy(true, { children: true });
     },
@@ -464,27 +527,19 @@ function createBurstDisplay(dropletContext: GraphicsContext, ringContext: Graphi
 }
 
 function createPathogenDisplay(): PathogenDisplay {
-  const root = new Container();
-  const body = new Graphics();
-  const animatedBody = new Graphics();
-  animatedBody.visible = false;
-  const hpBar = new Graphics();
-  root.addChild(body, animatedBody, hpBar);
-  const marks = new Container();
-  const slowMark = new Graphics();
-  const opsonizationMarks = new Graphics();
-  const degranulationDroplets = new Graphics();
-  // Ys on top: they reach over the Slow ring and between the droplets.
-  marks.addChild(slowMark, degranulationDroplets, opsonizationMarks);
   return {
-    root,
-    body,
-    animatedBody,
-    hpBar,
-    marks,
-    slowMark,
-    opsonizationMarks,
-    degranulationDroplets,
+    body: new Sprite(),
+    hpTrack: new Sprite(Texture.WHITE),
+    hpFill: new Sprite(Texture.WHITE),
+    hpBarX: 0,
+    hpBarY: 0,
+    bossParts: null,
+    boss: false,
+    position: { x: 0, y: 0 },
+    marked: false,
+    slowMark: createMarkDisplay(),
+    opsonizationMarks: createMarkDisplay(),
+    degranulationDroplets: createMarkDisplay(),
     id: 0,
     lastHp: 0,
     lastMaxHp: 0,
@@ -493,44 +548,58 @@ function createPathogenDisplay(): PathogenDisplay {
     wobblePhase: 0,
     pathogenTypeId: 'streptococcus',
     radius: 0,
-    boss: false,
   };
 }
 
-/** Shared shape contexts, one per Pathogen Type (Streptococcus: one per chain length). */
-interface PathogenContexts {
-  readonly cocci: Map<number, GraphicsContext>;
-  readonly influenza: GraphicsContext;
-  readonly candida: GraphicsContext;
-  readonly candidaSpore: GraphicsContext;
+function createMarkDisplay(): MarkDisplay {
+  const halo = new Sprite();
+  const color = new Sprite();
+  halo.visible = false;
+  color.visible = false;
+  return { halo, color };
+}
+
+/** A Pathogen's mark sprites in drawing order: Ys on top, reaching over the Slow ring and between the droplets. */
+function markSprites(display: PathogenDisplay): Sprite[] {
+  const { slowMark, degranulationDroplets, opsonizationMarks } = display;
+  return [slowMark.halo, slowMark.color, degranulationDroplets.halo, degranulationDroplets.color, opsonizationMarks.halo, opsonizationMarks.color];
+}
+
+/** Shared shapes, one per Pathogen Type (Streptococcus: one per chain length). */
+interface PathogenBodies {
+  readonly cocci: Map<number, BakedShape>;
+  readonly influenza: BakedShape;
+  readonly candida: BakedShape;
+  readonly candidaSpore: BakedShape;
   /** Unused while Schistosoma is a boss (bosses are redrawn every frame), kept so every Pathogen Type has a shape. */
-  readonly schistosoma: GraphicsContext;
+  readonly schistosoma: BakedShape;
 }
 
-function createPathogenContexts(): PathogenContexts {
+function createPathogenBodies(baker: ShapeBaker): PathogenBodies {
+  const body = (shape: PathogenShape) => baker.shape(shapeContext(shape), shapeBounds(shape));
   return {
-    cocci: new Map(cocciChainLengths.map((length) => [length, shapeContext(pathogenShape('streptococcus', length))])),
-    influenza: shapeContext(pathogenShape('influenza')),
-    candida: shapeContext(pathogenShape('candida')),
-    candidaSpore: shapeContext(pathogenShape('candidaSpore')),
-    schistosoma: shapeContext(pathogenShape('schistosoma')),
+    cocci: new Map(cocciChainLengths.map((length) => [length, body(pathogenShape('streptococcus', length))])),
+    influenza: body(pathogenShape('influenza')),
+    candida: body(pathogenShape('candida')),
+    candidaSpore: body(pathogenShape('candidaSpore')),
+    schistosoma: body(pathogenShape('schistosoma')),
   };
 }
 
-/** Shape context for a Pathogen: each Pathogen Type has its own silhouette, not just its own colour. */
-function shapeFor(pathogen: Pathogen, contexts: PathogenContexts): GraphicsContext {
+/** The shared shape of a Pathogen: each Pathogen Type has its own silhouette, not just its own colour. */
+function shapeFor(pathogen: Pathogen, bodies: PathogenBodies): BakedShape {
   const pathogenTypeId: PathogenTypeId = pathogen.pathogenTypeId;
   switch (pathogenTypeId) {
     case 'streptococcus':
-      return contexts.cocci.get(cocciChainLength(pathogen.id))!;
+      return bodies.cocci.get(cocciChainLength(pathogen.id))!;
     case 'influenza':
-      return contexts.influenza;
+      return bodies.influenza;
     case 'candida':
-      return contexts.candida;
+      return bodies.candida;
     case 'candidaSpore':
-      return contexts.candidaSpore;
+      return bodies.candidaSpore;
     case 'schistosoma':
-      return contexts.schistosoma;
+      return bodies.schistosoma;
   }
 }
 
@@ -643,114 +712,143 @@ function drawY(
  * colour too; each turns slowly and fades out as its status runs out.
  */
 function updateStatusMarks(display: PathogenDisplay, pathogen: Pathogen, time: number): void {
+  // Most of a swarm has no status: skip building the marks.
+  if (!pathogen.slow && !pathogen.opsonization && !pathogen.degranulation) {
+    if (display.marked) hideMarks(display);
+    return;
+  }
   const marks = statusMarks(pathogen);
-  display.marks.visible = marks.slow !== null || marks.opsonization !== null || marks.degranulation !== null;
-  if (!display.marks.visible) return;
-  display.marks.position.set(pathogen.x, pathogen.y);
-  showMark(display.slowMark, marks.slow, display.baseRotation + time * 0.4);
-  showMark(display.opsonizationMarks, marks.opsonization, display.baseRotation - time * 0.3);
-  showMark(display.degranulationDroplets, marks.degranulation, display.baseRotation + time * 0.5);
-  if (marks.degranulation) display.degranulationDroplets.scale.set(1 + 0.06 * Math.sin(time * 4 + display.wobblePhase));
+  display.marked = true;
+  const { x, y } = pathogen;
+  showMark(display.slowMark, marks.slow, x, y, display.baseRotation + time * 0.4, 1);
+  showMark(display.opsonizationMarks, marks.opsonization, x, y, display.baseRotation - time * 0.3, 1);
+  const pulse = 1 + 0.06 * Math.sin(time * 4 + display.wobblePhase);
+  showMark(display.degranulationDroplets, marks.degranulation, x, y, display.baseRotation + time * 0.5, pulse);
 }
 
-function showMark(graphics: Graphics, mark: { readonly alpha: number } | null, rotation: number): void {
-  graphics.visible = mark !== null;
+function hideMarks(display: PathogenDisplay): void {
+  display.marked = false;
+  for (const mark of [display.slowMark, display.opsonizationMarks, display.degranulationDroplets]) {
+    mark.halo.visible = false;
+    mark.color.visible = false;
+  }
+}
+
+function showMark(display: MarkDisplay, mark: { readonly alpha: number } | null, x: number, y: number, rotation: number, scale: number): void {
+  placeMarkSprite(display.halo, mark, x, y, rotation, scale);
+  placeMarkSprite(display.color, mark, x, y, rotation, scale);
+}
+
+function placeMarkSprite(sprite: Sprite, mark: { readonly alpha: number } | null, x: number, y: number, rotation: number, scale: number): void {
+  sprite.visible = mark !== null;
   if (!mark) return;
-  graphics.alpha = mark.alpha;
-  graphics.rotation = rotation;
+  sprite.position.set(x, y);
+  sprite.rotation = rotation;
+  sprite.scale.set(scale);
+  sprite.alpha = mark.alpha;
+}
+
+function showMarkShape(baker: ShapeBaker, display: MarkDisplay, shape: MarkShape): void {
+  baker.show(display.halo, shape.halo);
+  baker.show(display.color, shape.color);
+}
+
+/** A status mark's two layers: the dark halo and the colour drawn over it. */
+type MarkLayer = 'halo' | 'color';
+
+interface MarkShape {
+  readonly halo: BakedShape;
+  readonly color: BakedShape;
 }
 
 /**
- * Shared status mark contexts, one per rim radius (a few Pathogen Types), drawn
+ * Shared status mark shapes, one per rim radius (a few Pathogen Types), drawn
  * at their real size so every mark has the same bold stroke whatever its Pathogen.
  */
-interface StatusMarkContexts {
-  slow(rimRadius: number): GraphicsContext;
-  opsonization(rimRadius: number): GraphicsContext;
-  degranulation(rimRadius: number): GraphicsContext;
-  destroy(): void;
+interface StatusMarkShapes {
+  slow(rimRadius: number): MarkShape;
+  opsonization(rimRadius: number): MarkShape;
+  degranulation(rimRadius: number): MarkShape;
 }
 
-function createStatusMarkContexts(): StatusMarkContexts {
-  const caches: Map<number, GraphicsContext>[] = [];
-  const cached = (draw: (rimRadius: number) => GraphicsContext) => {
-    const cache = new Map<number, GraphicsContext>();
-    caches.push(cache);
+function createStatusMarkShapes(baker: ShapeBaker): StatusMarkShapes {
+  const cached = (draw: (context: GraphicsContext, rimRadius: number, layer: MarkLayer) => void) => {
+    const cache = new Map<number, MarkShape>();
+    const layer = (rimRadius: number, markLayer: MarkLayer) => {
+      const context = new GraphicsContext();
+      draw(context, rimRadius, markLayer);
+      return baker.shape(context);
+    };
     return (rimRadius: number) => {
-      let context = cache.get(rimRadius);
-      if (!context) cache.set(rimRadius, (context = draw(rimRadius)));
-      return context;
+      let shape = cache.get(rimRadius);
+      if (!shape) cache.set(rimRadius, (shape = { halo: layer(rimRadius, 'halo'), color: layer(rimRadius, 'color') }));
+      return shape;
     };
   };
   return {
-    slow: cached(createSlowMarkContext),
-    opsonization: cached(createOpsonizationContext),
-    degranulation: cached(createDegranulationContext),
-    destroy() {
-      for (const cache of caches) for (const context of cache.values()) context.destroy();
-    },
+    slow: cached(drawSlowMark),
+    opsonization: cached(drawOpsonizationMark),
+    degranulation: cached(drawDegranulationMark),
   };
 }
 
 /** A slowed Pathogen: a ring of net strand just outside its rim, with knots along it. */
-function createSlowMarkContext(rimRadius: number): GraphicsContext {
+function drawSlowMark(context: GraphicsContext, rimRadius: number, layer: MarkLayer): void {
   const r = rimRadius + 0.8;
   const width = 1.1;
   const knot = 1.4;
-  const context = new GraphicsContext();
   const knots = Array.from({ length: SLOW_KNOT_COUNT }, (_, i) => (i / SLOW_KNOT_COUNT) * Math.PI * 2);
-  context.circle(0, 0, r).stroke({ color: palette.statusMarkHalo, alpha: 0.7, width: width + STATUS_MARK_HALO });
-  for (const angle of knots) context.circle(Math.cos(angle) * r, Math.sin(angle) * r, knot + STATUS_MARK_HALO / 2).fill({ color: palette.statusMarkHalo, alpha: 0.7 });
-  context.circle(0, 0, r).stroke({ color: palette.slowNet, alpha: 0.9, width });
-  for (const angle of knots) context.circle(Math.cos(angle) * r, Math.sin(angle) * r, knot).fill({ color: palette.slowNet, alpha: 1 });
-  return context;
+  if (layer === 'halo') {
+    context.circle(0, 0, r).stroke({ color: palette.statusMarkHalo, alpha: 0.7, width: width + STATUS_MARK_HALO });
+    for (const angle of knots) context.circle(Math.cos(angle) * r, Math.sin(angle) * r, knot + STATUS_MARK_HALO / 2).fill({ color: palette.statusMarkHalo, alpha: 0.7 });
+  } else {
+    context.circle(0, 0, r).stroke({ color: palette.slowNet, alpha: 0.9, width });
+    for (const angle of knots) context.circle(Math.cos(angle) * r, Math.sin(angle) * r, knot).fill({ color: palette.slowNet, alpha: 1 });
+  }
 }
 
 /**
  * An Opsonized Pathogen carries antibody Ys on its rim, arms gripping the
  * surface and stems pointing outward.
  */
-function createOpsonizationContext(rimRadius: number): GraphicsContext {
-  const context = new GraphicsContext();
+function drawOpsonizationMark(context: GraphicsContext, rimRadius: number, layer: MarkLayer): void {
   const length = 4.2;
   const width = 1.4;
   const fork = rimRadius + 3.2;
-  for (const [color, alpha, strokeWidth] of [
-    [palette.statusMarkHalo, 0.75, width + STATUS_MARK_HALO],
-    [palette.antibody, 1, width],
-  ] as const) {
-    for (let i = 0; i < OPSONIZATION_MARK_COUNT; i++) {
-      const angle = (i / OPSONIZATION_MARK_COUNT) * Math.PI * 2;
-      const ux = Math.cos(angle);
-      const uy = Math.sin(angle);
-      drawY(context, ux * fork, uy * fork, -ux, -uy, length, strokeWidth, color, alpha);
-    }
+  const [color, alpha, strokeWidth] =
+    layer === 'halo' ? [palette.statusMarkHalo, 0.75, width + STATUS_MARK_HALO] : [palette.antibody, 1, width];
+  for (let i = 0; i < OPSONIZATION_MARK_COUNT; i++) {
+    const angle = (i / OPSONIZATION_MARK_COUNT) * Math.PI * 2;
+    const ux = Math.cos(angle);
+    const uy = Math.sin(angle);
+    drawY(context, ux * fork, uy * fork, -ux, -uy, length, strokeWidth, color, alpha);
   }
-  return context;
 }
 
 /**
  * A Pathogen suffering Degranulation sheds droplets (a dot with a smaller one
  * trailing outward) just off its rim, between where the Opsonization Ys sit.
  */
-function createDegranulationContext(rimRadius: number): GraphicsContext {
-  const context = new GraphicsContext();
+function drawDegranulationMark(context: GraphicsContext, rimRadius: number, layer: MarkLayer): void {
   const r = rimRadius + 2.4;
   for (let i = 0; i < DEGRANULATION_DROPLET_COUNT; i++) {
     const angle = ((i + 0.5) / DEGRANULATION_DROPLET_COUNT) * Math.PI * 2;
     const ux = Math.cos(angle);
     const uy = Math.sin(angle);
-    context
-      .circle(ux * r, uy * r, 2 + STATUS_MARK_HALO / 2)
-      .fill({ color: palette.statusMarkHalo, alpha: 0.7 })
-      .circle(ux * (r + 2.9), uy * (r + 2.9), 1 + STATUS_MARK_HALO / 2)
-      .fill({ color: palette.statusMarkHalo, alpha: 0.6 })
-      .circle(ux * r, uy * r, 2)
-      .fill({ color: palette.degranulation, alpha: 1 })
-      .circle(ux * (r + 2.9), uy * (r + 2.9), 1)
-      .fill({ color: palette.degranulation, alpha: 0.85 });
+    if (layer === 'halo') {
+      context
+        .circle(ux * r, uy * r, 2 + STATUS_MARK_HALO / 2)
+        .fill({ color: palette.statusMarkHalo, alpha: 0.7 })
+        .circle(ux * (r + 2.9), uy * (r + 2.9), 1 + STATUS_MARK_HALO / 2)
+        .fill({ color: palette.statusMarkHalo, alpha: 0.6 });
+    } else {
+      context
+        .circle(ux * r, uy * r, 2)
+        .fill({ color: palette.degranulation, alpha: 1 })
+        .circle(ux * (r + 2.9), uy * (r + 2.9), 1)
+        .fill({ color: palette.degranulation, alpha: 0.85 });
+    }
   }
-  return context;
 }
 
 /**
@@ -861,17 +959,26 @@ function drawTissueRepairCue(graphics: Graphics, radius: number, active: boolean
   }
 }
 
-function drawPathogenHpBar(graphics: Graphics, pathogenRadius: number, fraction: number): void {
+/**
+ * The HP bar over a damaged Pathogen (hidden at full HP): a dark track and the
+ * remaining HP over it, coloured from critical to healthy. White sprites,
+ * tinted and stretched, so a hit never re-tessellates anything.
+ */
+function showPathogenHpBar(display: PathogenDisplay, pathogenRadius: number, fraction: number): void {
+  const damaged = fraction < 1;
+  display.hpTrack.visible = damaged;
+  display.hpFill.visible = damaged;
+  if (!damaged) return;
   const width = pathogenRadius * 1.8;
   const height = 2;
-  const x = -width / 2;
-  const y = -pathogenRadius - 6;
-  graphics
-    .clear()
-    .rect(x, y, width, height)
-    .fill({ color: palette.hpTrack, alpha: 0.8 })
-    .rect(x, y, width * Math.max(fraction, 0), height)
-    .fill({ color: lerpColor(palette.hpCritical, palette.hpHealthy, fraction), alpha: 0.95 });
+  display.hpBarX = -width / 2;
+  display.hpBarY = -pathogenRadius - 6;
+  display.hpTrack.setSize(width, height);
+  display.hpTrack.tint = palette.hpTrack;
+  display.hpTrack.alpha = 0.8;
+  display.hpFill.setSize(width * Math.max(fraction, 0), height);
+  display.hpFill.tint = lerpColor(palette.hpCritical, palette.hpHealthy, fraction);
+  display.hpFill.alpha = 0.95;
 }
 
 /** Drawn extent of the boss shape from its centre along its length (x) and across it (y). */
@@ -887,13 +994,22 @@ const schistosomaExtent = (() => {
  * a pulsing "+" while it regenerates, or a small antibody Y while it is
  * Opsonized (the regeneration stopped): the state reads by shape, not colour.
  */
-function updateBoss(display: PathogenDisplay, pathogen: Pathogen, boss: BossConfig, radius: number, time: number): void {
+function updateBoss(
+  parts: BossParts,
+  display: PathogenDisplay,
+  pathogen: Pathogen,
+  boss: BossConfig,
+  radius: number,
+  time: number,
+): void {
   const rotation = Math.atan2(-pathogen.y, -pathogen.x) + Math.sin(time * 0.5 + display.wobblePhase) * 0.08;
-  display.animatedBody.rotation = rotation;
+  parts.body.position.set(pathogen.x, pathogen.y);
+  parts.hpBar.position.set(pathogen.x, pathogen.y);
+  parts.body.rotation = rotation;
   const bar = bossHpBar(pathogen, boss, time + display.wobblePhase);
   const pulse = bar.mark === 'regenerating' ? 0.5 + 0.5 * Math.sin(time * SCHISTOSOMA_PULSE_SPEED) : 0;
-  display.animatedBody.context.clear();
-  drawShape(display.animatedBody.context, schistosomaShape(time * SCHISTOSOMA_UNDULATION_SPEED + display.wobblePhase, pulse));
+  parts.body.context.clear();
+  drawShape(parts.body.context, schistosomaShape(time * SCHISTOSOMA_UNDULATION_SPEED + display.wobblePhase, pulse));
 
   // Above the turned outline, so the bar never overlaps the body.
   const top = Math.abs(Math.sin(rotation)) * schistosomaExtent.along + Math.abs(Math.cos(rotation)) * schistosomaExtent.across;
@@ -901,8 +1017,7 @@ function updateBoss(display: PathogenDisplay, pathogen: Pathogen, boss: BossConf
   const height = 2.4;
   const x = -width / 2;
   const y = -top - BOSS_HP_BAR_GAP;
-  const graphics = display.hpBar;
-  graphics.visible = true;
+  const graphics = parts.hpBar;
   graphics
     .clear()
     .rect(x - 0.6, y - 0.6, width + 1.2, height + 1.2)

@@ -161,6 +161,7 @@ Podrobnosti: [docs/design/immune-cells.md](docs/design/immune-cells.md), [docs/d
 - **Tematické Waves:** první Waves jsou jen Streptococcus, potom se střídá cyklus Influenza → Streptococcus → Candida. Pathogen Types se zavádějí podle čísla Wave.
 - Legenda Pathogenů v plovoucím okně ukazuje typy aktuální Wave a zvýrazní nové.
 - Bossem je Schistosoma, viz Boss Wave výše.
+- **Výkon roje:** těla a značky Pathogenů jsou sprity předpečených sdílených tvarů ve vlastních render groups, takže bojiště drží 60 fps i s 2000 Pathogeny (viz pathogens.md, Vykreslování roje).
 
 Podrobnosti: [docs/design/pathogens.md](docs/design/pathogens.md), [docs/design/boss-wave.md](docs/design/boss-wave.md).
 

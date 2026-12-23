@@ -52,7 +52,7 @@ Podrobnosti o Influenze, Candidě, tematických Waves a legendě Pathogenů; př
   - Stavy se rozliší tvarem (prstýnek s uzlíky, Y, kapky), nejen barvou.
   - Značky se kreslí ve skutečné velikosti podle poloměru Pathogen Type (ne škálováním), takže mají stejně silnou čáru u Influenzy i Candidy. Drobné Pathogeny dostanou značky aspoň pro poloměr 7,5.
   - Boss má značky stejně. Jeho ukazatel HP s „Y“ zůstal beze změny.
-- **Výkon:** sdílené `GraphicsContext` pro každou kombinaci značky a poloměru (jen pár Pathogen Types), kontejner značek je součástí poolu zobrazení Pathogenu. Pathogen bez stavu má kontejner skrytý, takže se neprochází.
+- **Výkon:** každá kombinace značky a poloměru (jen pár Pathogen Types) je sdílený tvar předpečený do textury, ve dvou vrstvách (tmavý lem a barva nad ním, aby doznívající značka prolínala jako dřív kreslené tvary přes sebe). Značky jsou sprity přímo ve vrstvě značek, součást poolu zobrazení Pathogenu; Pathogen bez stavu je má skryté a nehýbe s nimi, takže se neprochází.
 - **Logika** (průhlednost při doznívání, obvod značek) je v `src/render/statusMarks.ts` s testy.
 
 ## Prasknutí při zničení (M5-5)
@@ -62,3 +62,10 @@ Podrobnosti o Influenze, Candidě, tematických Waves a legendě Pathogenů; př
 - **Hustý roj:** efekt řídne jako zvuk. Prvních 8 zničení za posledních 0,5 s praskne vždy, z dalších jen podíl 8/počet (vybraný deterministicky podle id), souběžně nejvýš 40 efektů. Boss praskne vždy.
 - **Výkon:** kapky sdílejí jeden `GraphicsContext` s tintem, každý snímek se mění jen pozice, měřítko a průhlednost, efekty jsou v poolu (`src/render/pathogenBursts.ts`).
 - **Dojem z hraní:** efekt sedí a doplňuje zvuk zničení Pathogenu, který dřív bez obrazu působil „mimo mísu“.
+
+## Vykreslování roje (výkon)
+
+- Tělo Pathogenu je sprite s texturou sdíleného tvaru jeho Pathogen Type (Streptococcus podle délky řetízku), předpečenou jednou přes `ShapeBaker` (`src/render/shapeBaker.ts`, výpočet rámu a rozlišení v `src/render/shapeTexture.ts`): aspoň 2× DPR a 2 texely na fyzický pixel, při změně zoomu se textury přepečou. Roj se tak kreslí v několika dávkách místo jednoho draw callu na Pathogen; tint poškození a natáčení zůstávají.
+- HP lišta je dvojice bílých spritů (stopa a zbytek HP) s tintem a měřítkem, zásah nic nepřetesselovává. Boss (Schistosoma) se dál kreslí jako Graphics každý snímek.
+- Části Pathogenu leží přímo ve vrstvě Pathogenů v pořadí kreslení (tělo, lišta), bez vlastního kontejneru. Vrstvy Pathogenů, prasknutí, značek a projektilů jsou samostatné render groups, takže každosnímkové překreslování Lymph Node, Immune Cells a efektů Abilities nepřestavuje jejich seznam instrukcí. Neaktivní efekty (Tissue Repair, Inflammation, NETy) se nemažou každý snímek.
+
