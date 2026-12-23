@@ -58,6 +58,8 @@ const OPSONIZATION_MARK_COUNT = 3;
 const DEGRANULATION_DROPLET_COUNT = 3;
 /** Every status mark sits on a dark outline this much wider than its strokes (world units). */
 const STATUS_MARK_HALO = 1.8;
+/** The Degranulation droplets have a stronger outline: their pink is close to the tint of a damaged Pathogen. */
+const DEGRANULATION_HALO = 2.8;
 /** Memory B Cell antibodies (high affinity) fly a little larger than other antibodies. */
 const MEMORY_B_CELL_ANTIBODY_SCALE = 1.4;
 /** Tissue Repair: "+" particles rising around the Lymph Node, each living this long (real seconds). */
@@ -482,7 +484,7 @@ export async function createBattlefield(
     const glow = inflammationGlow(effectIntensity(run, 'inflammation'), visualTime);
     if (glow > 0 || inflammationShown) drawInflammationCue(inflammationCue, run, glow);
     inflammationShown = glow > 0;
-    immuneCellLayer.update(run, visualTime);
+    immuneCellLayer.update(run, visualTime, world.scale.x);
     if (run.nets.length > 0 || netsShown) drawNets(netLayer, run.nets);
     netsShown = run.nets.length > 0;
     updatePathogens(run.pathogens, run.config.pathogenTypes, run.elapsedSeconds);
@@ -837,10 +839,10 @@ function drawDegranulationMark(context: GraphicsContext, rimRadius: number, laye
     const uy = Math.sin(angle);
     if (layer === 'halo') {
       context
-        .circle(ux * r, uy * r, 2 + STATUS_MARK_HALO / 2)
-        .fill({ color: palette.statusMarkHalo, alpha: 0.7 })
-        .circle(ux * (r + 2.9), uy * (r + 2.9), 1 + STATUS_MARK_HALO / 2)
-        .fill({ color: palette.statusMarkHalo, alpha: 0.6 });
+        .circle(ux * r, uy * r, 2 + DEGRANULATION_HALO / 2)
+        .fill({ color: palette.statusMarkHalo, alpha: 0.95 })
+        .circle(ux * (r + 2.9), uy * (r + 2.9), 1 + DEGRANULATION_HALO / 2)
+        .fill({ color: palette.statusMarkHalo, alpha: 0.95 });
     } else {
       context
         .circle(ux * r, uy * r, 2)

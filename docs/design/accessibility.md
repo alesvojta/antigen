@@ -6,7 +6,7 @@ Minimální velikost písma, zápis čísel, klávesnice v nabídce Slotu a náp
 
 - Žádné písmo v HTML UI nemá spočítanou velikost pod 12 px. Kořen má 16 px, nejmenší velikost ve `styles.css` je proto `0.75rem`. Velikosti v `em` se počítají z rodiče, který je dost velký (hláška, karta Welcome back).
 - Kde se text po zvětšení nevešel, upravila se šířka nebo odsazení, ne písmo. Tlačítka lišty Abilities jsou širší (5,4rem místo 4,4rem), aby se celý vešel „Inflammation“.
-- Pixi text na bojišti (číslo Levelu v buňce aj.) pravidlo zatím nemá, kreslí se jinou cestou.
+- Pixi text na bojišti (jen číslo Levelu ve vybrané buňce) má stejné minimum od M5-5: když by po zmenšení bojiště vyšel pod 12 px, zvětší se.
 - Ověřuje se Playwrightem: v několika stavech (Memory Tree, Run, nabídka Slotu, Immunopedie, otevřená nápověda; CS i EN, 1440×900 i 420×860) se projde celý DOM a hlídá se spočítaná velikost písma.
 
 ## Zápis čísel

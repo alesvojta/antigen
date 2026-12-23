@@ -11,9 +11,6 @@ Drobné dluhy, které zatím nejsou naplánované. Řeší se průběžně nebo 
 
 ## Vizuál
 
-- Pixi text na bojišti (číslo Levelu v buňce aj.) nemá hlídané minimum 12 px jako HTML UI (viz [design/accessibility.md](design/accessibility.md)).
-- Vzor jádra Plasma Cell je malý. Růžové kapičky Degranulation méně vyniknou na poškozeném, narůžovělém Pathogenu.
-- Vybraný Slot kreslí vlastní kroužek výběru, který se trochu podobá pulzu Differentiation.
 - Po načtení uložené hry s otevřenou volbou Differentiation kroužek jednou zapulzuje (ponecháno jako připomínka).
 - Jantarová barva Dendritic Cell je blízko Macrophage; rozlišení stojí na tvaru (při hraní nevadilo).
 

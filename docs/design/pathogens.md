@@ -48,7 +48,7 @@ Podrobnosti o Influenze, Candidě, tematických Waves a legendě Pathogenů; př
   - Každá značka leží na tmavém obrysu, takže vynikne i na pestrých tělech.
   - Slow už není síťka přes tělo, ale prstýnek z vlákna sítě těsně kolem obvodu se 6 uzlíky. Barva zůstala (bledě modrá).
   - Opsonized má 3 výraznější protilátková Y (místo 5 drobných) na obvodu, ramena k povrchu, nožky ven. Barva zůstala (zlatá).
-  - Degranulation má 3 kapky mezi Y, stejně jako dřív.
+  - Degranulation má 3 kapky mezi Y, stejně jako dřív. Od M5-5 mají širší a tmavší lem než ostatní značky, aby růžová vynikla i na poškozeném, narůžovělém Pathogenu.
   - Stavy se rozliší tvarem (prstýnek s uzlíky, Y, kapky), nejen barvou.
   - Značky se kreslí ve skutečné velikosti podle poloměru Pathogen Type (ne škálováním), takže mají stejně silnou čáru u Influenzy i Candidy. Drobné Pathogeny dostanou značky aspoň pro poloměr 7,5.
   - Boss má značky stejně. Jeho ukazatel HP s „Y“ zůstal beze změny.

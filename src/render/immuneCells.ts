@@ -30,11 +30,18 @@ function isOverCanvas(event: FederatedPointerEvent): boolean {
   return typeof HTMLCanvasElement === 'undefined' || target instanceof HTMLCanvasElement;
 }
 
-function drawDashedCircle(graphics: Graphics, x: number, y: number, radius: number): void {
-  for (const [start, end] of dashedCircleArcs(radius, 5, 7)) {
+function drawDashedCircle(
+  graphics: Graphics,
+  x: number,
+  y: number,
+  radius: number,
+  [dash, gap]: readonly [number, number],
+  stroke: { readonly color: number; readonly alpha: number; readonly width: number },
+): void {
+  for (const [start, end] of dashedCircleArcs(radius, dash, gap)) {
     graphics.moveTo(x + Math.cos(start) * radius, y + Math.sin(start) * radius).arc(x, y, radius, start, end);
   }
-  graphics.stroke({ color: palette.differentiationAvailable, alpha: 0.35, width: 1 });
+  graphics.stroke(stroke);
 }
 
 /**
@@ -53,7 +60,8 @@ function drawDashedCircle(graphics: Graphics, x: number, y: number, radius: numb
 export interface ImmuneCellLayer {
   /** Drawn under the Pathogens: Slot markers, range, Immune Cells, strikes. */
   readonly container: Container;
-  update(run: Run, visualTime: number): void;
+  /** `worldScale`: CSS pixels per battlefield unit. */
+  update(run: Run, visualTime: number, worldScale: number): void;
   destroy(): void;
 }
 
@@ -86,6 +94,8 @@ const ANTIBODY_RELEASE_SECONDS = 0.25;
 /** Height of the Level number in the selected Immune Cell, in battlefield units (smaller for three digits, to fit inside). */
 const LEVEL_MARK_SIZE = 10;
 const LEVEL_MARK_SIZE_3_DIGITS = 8.5;
+/** …but never below this many CSS pixels on screen, like the HTML UI (docs/design/accessibility.md). */
+const LEVEL_MARK_MIN_PIXELS = 12;
 /** The Level number is rasterised this many times larger and scaled down, so it stays crisp when the battlefield is zoomed. */
 const LEVEL_MARK_OVERSAMPLE = 4;
 
@@ -199,7 +209,7 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
 
   return {
     container,
-    update(run, visualTime) {
+    update(run, visualTime, worldScale) {
       ensureHitTargets(run.slots);
       const dying = apoptosisTracker.update(
         run,
@@ -280,14 +290,16 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
         }
         // The range a hovered Differentiated Type would have, dashed beside the current one.
         const differentiationRange = controller.differentiationRangePreview(slot.index);
-        if (differentiationRange > 0) drawDashedCircle(range, slot.x, slot.y, differentiationRange);
+        if (differentiationRange > 0) {
+          drawDashedCircle(range, slot.x, slot.y, differentiationRange, [5, 7], { color: palette.differentiationAvailable, alpha: 0.35, width: 1 });
+        }
         if (slot.immuneCell) {
           drawImmuneCell(bodies, strikes, slot.immuneCell, run, visualTime);
           const marker = markers.get(slot.immuneCell.id);
           if (marker) drawDifferentiationMarker(slotMarkers, slot, marker, visualTime);
         }
       }
-      updateLevelMark(levelMark, run, selectedIndex, visualTime);
+      updateLevelMark(levelMark, run, selectedIndex, visualTime, worldScale);
     },
     destroy() {
       container.destroy({ children: true });
@@ -295,7 +307,7 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
   };
 }
 
-function updateLevelMark(levelMark: Text, run: Run, selectedIndex: number | null, visualTime: number): void {
+function updateLevelMark(levelMark: Text, run: Run, selectedIndex: number | null, visualTime: number, worldScale: number): void {
   const slot = selectedIndex === null ? null : (run.slots[selectedIndex] ?? null);
   const immuneCell = slot?.unlocked ? slot.immuneCell : null;
   // Gold under the same condition as the ◆ Differentiation marker.
@@ -306,7 +318,8 @@ function updateLevelMark(levelMark: Text, run: Run, selectedIndex: number | null
   if (levelMark.text !== mark.text) levelMark.text = mark.text;
   levelMark.tint = mark.tone === 'differentiation' ? palette.differentiationAvailable : palette.levelMark;
   levelMark.alpha = mark.alpha;
-  const size = mark.text.length >= 3 ? LEVEL_MARK_SIZE_3_DIGITS : LEVEL_MARK_SIZE;
+  const fittingSize = mark.text.length >= 3 ? LEVEL_MARK_SIZE_3_DIGITS : LEVEL_MARK_SIZE;
+  const size = worldScale > 0 ? Math.max(fittingSize, LEVEL_MARK_MIN_PIXELS / worldScale) : fittingSize;
   levelMark.scale.set((size / LEVEL_MARK_SIZE / LEVEL_MARK_OVERSAMPLE) * mark.scale);
   levelMark.position.set(immuneCell.x, immuneCell.y);
 }
@@ -708,9 +721,8 @@ function drawSlotMarker(graphics: Graphics, slot: Slot, selected: boolean, hover
   const alpha = (selected ? 0.9 : hovered ? 0.6 : 0.3) * visibility;
   if (slot.immuneCell) {
     if (selected || hovered) {
-      graphics
-        .circle(slot.x, slot.y, IMMUNE_CELL_RING_RADIUS)
-        .stroke({ color: palette.slotSelected, alpha: alpha * 0.8, width: 1.5 });
+      // Dashed and still, so it never reads as the solid, breathing ring of an open Differentiation choice.
+      drawDashedCircle(graphics, slot.x, slot.y, IMMUNE_CELL_RING_RADIUS, [7, 5], { color: palette.slotSelected, alpha: alpha * 0.8, width: 1.5 });
     }
     return;
   }
@@ -1045,10 +1057,10 @@ function drawPlasmaCell(bodies: Graphics, immuneCell: ImmuneCellLook, runSeconds
     .stroke({ color: palette.bCellMembrane, alpha: 0.8, width: 1.2 });
 
   // Golgi halo towards the middle, then the eccentric nucleus at one end.
-  const [haloX, haloY] = at(radius * 0.05, 0);
+  const [haloX, haloY] = at(-radius * 0.3, 0);
   bodies.circle(haloX, haloY, radius * 0.42).fill({ color: palette.plasmaCellHalo, alpha: 0.25 });
-  const [nucleusX, nucleusY] = at(radius * 0.62, 0);
-  const nucleusRadius = radius * 0.5;
+  const [nucleusX, nucleusY] = at(radius * 0.54, 0);
+  const nucleusRadius = radius * 0.62;
   bodies
     .circle(nucleusX, nucleusY, nucleusRadius)
     .fill({ color: palette.bCellNucleus, alpha: 0.22 })
@@ -1058,10 +1070,10 @@ function drawPlasmaCell(bodies: Graphics, immuneCell: ImmuneCellLook, runSeconds
   for (let i = 0; i < spokes; i++) {
     const angle = (i / spokes) * Math.PI * 2 + axis;
     bodies
-      .circle(nucleusX + Math.cos(angle) * nucleusRadius * 0.66, nucleusY + Math.sin(angle) * nucleusRadius * 0.66, nucleusRadius * 0.15)
+      .circle(nucleusX + Math.cos(angle) * nucleusRadius * 0.68, nucleusY + Math.sin(angle) * nucleusRadius * 0.68, nucleusRadius * 0.19)
       .fill({ color: palette.bCellNucleus, alpha: 0.95 });
   }
-  bodies.circle(nucleusX, nucleusY, nucleusRadius * 0.17).fill({ color: palette.bCellNucleus, alpha: 0.95 });
+  bodies.circle(nucleusX, nucleusY, nucleusRadius * 0.2).fill({ color: palette.bCellNucleus, alpha: 0.95 });
 }
 
 /**
