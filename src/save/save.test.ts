@@ -25,8 +25,8 @@ const defaultCollapsed = { runUpgrades: false, immuneCells: true };
 
 /** Default floating windows, both expanded and 12 px in from their corner: the damage overview bottom left, the Pathogen legend top left. */
 const defaultWindows = {
-  damage: { corner: 'bottomLeft', offsetX: 12, offsetY: 12, collapsed: false },
-  pathogenLegend: { corner: 'topLeft', offsetX: 12, offsetY: 12, collapsed: false },
+  damage: { corner: 'bottomLeft', offsetX: 12, offsetY: 12, collapsed: false, visible: true },
+  pathogenLegend: { corner: 'topLeft', offsetX: 12, offsetY: 12, collapsed: false, visible: true },
 };
 
 /** Default audio: sound on at half volume. */
@@ -101,11 +101,11 @@ describe('SaveStore', () => {
     expect(store.data).toMatchObject({ progress: { memory: 3, runsCompleted: 3 }, language: 'cs', floatingWindows: defaultWindows, audio: defaultAudio, lastSeenAt: null });
   });
 
-  it('round-trips where each floating window is and whether it is collapsed', () => {
+  it('round-trips where each floating window is and whether it is collapsed and shown', () => {
     const storage = memoryStorage();
     const moved = {
-      damage: { corner: 'topRight', offsetX: 40.5, offsetY: 0, collapsed: true },
-      pathogenLegend: { corner: 'bottomRight', offsetX: 3, offsetY: 7, collapsed: true },
+      damage: { corner: 'topRight', offsetX: 40.5, offsetY: 0, collapsed: true, visible: false },
+      pathogenLegend: { corner: 'bottomRight', offsetX: 3, offsetY: 7, collapsed: true, visible: true },
     } as const;
     new SaveStore(storage).update({ floatingWindows: moved });
 
@@ -123,6 +123,7 @@ describe('SaveStore', () => {
       { damage: { corner: 'topLeft', offsetX: -5, offsetY: 1, collapsed: false } },
       { damage: { corner: 'topLeft', offsetX: 1, offsetY: null, collapsed: false } },
       { damage: { corner: 'topLeft', offsetX: 1, offsetY: 1, collapsed: 'no' } },
+      { damage: { corner: 'topLeft', offsetX: 1, offsetY: 1, collapsed: false, visible: 'no' } },
       { damage: 'bottomLeft' },
     ];
     for (const floatingWindows of unreadable) {
@@ -137,7 +138,7 @@ describe('SaveStore', () => {
     withUnknown.load();
     expect(withUnknown.data.floatingWindows).toEqual({
       ...defaultWindows,
-      damage: { corner: 'topLeft', offsetX: 3, offsetY: 4, collapsed: true },
+      damage: { corner: 'topLeft', offsetX: 3, offsetY: 4, collapsed: true, visible: true },
     });
   });
 
@@ -146,7 +147,7 @@ describe('SaveStore', () => {
     const before = JSON.stringify({ version: 6, bestMemoryPerMinute: 0, runsCompleted: 0, bossesDefeated: 0, memory: 0, adaptations: {}, bestWave: 0, language: null, floatingWindows: { damage } });
     const store = new SaveStore(memoryStorage({ [SAVE_KEY]: before }));
     expect(store.load()).toEqual({ status: 'loaded' });
-    expect(store.data.floatingWindows).toEqual({ damage, pathogenLegend: defaultWindows.pathogenLegend });
+    expect(store.data.floatingWindows).toEqual({ damage: { ...damage, visible: true }, pathogenLegend: defaultWindows.pathogenLegend });
   });
 
   it('starts with sound on at half volume', () => {

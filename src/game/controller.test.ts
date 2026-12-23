@@ -797,6 +797,46 @@ describe('GameController', () => {
     });
   });
 
+  describe('settings', () => {
+    it('pause a running Run while open and restore the pause state on closing', () => {
+      const controller = createController();
+      controller.openSettings();
+      expect(controller.settingsOpen).toBe(true);
+      expect(controller.paused).toBe(true);
+      expect(controller.nudge).toBeNull();
+      controller.closeSettings();
+      expect(controller.settingsOpen).toBe(false);
+      expect(controller.paused).toBe(false);
+
+      controller.setPaused(true);
+      controller.openSettings();
+      controller.closeSettings();
+      expect(controller.paused).toBe(true);
+    });
+
+    it('and the Immunopedia replace each other, and the Run goes on after the last one closes', () => {
+      const controller = createController();
+      controller.openImmunopedia();
+      controller.openSettings();
+      expect([controller.immunopediaOpen, controller.settingsOpen, controller.paused]).toEqual([false, true, true]);
+      controller.openImmunopedia();
+      expect([controller.immunopediaOpen, controller.settingsOpen, controller.paused]).toEqual([true, false, true]);
+      controller.closeImmunopedia();
+      expect(controller.paused).toBe(false);
+    });
+
+    it('stay closed under the Welcome back card, which keeps the Run paused when it comes over them', () => {
+      const awayConfig: GameConfig = { ...config, offlineGain: { fraction: 0.1, maxAwayHours: 8, minAwaySeconds: 60 } };
+      const controller = createController({ config: awayConfig, progress: { ...newMetaProgress(), bestMemoryPerMinute: 12 } });
+      controller.openSettings();
+      controller.applyOfflineGain(3600);
+      controller.closeSettings();
+      expect(controller.paused).toBe(true);
+      controller.openSettings();
+      expect(controller.settingsOpen).toBe(false);
+    });
+  });
+
   describe('Nudges', () => {
     const richConfig: GameConfig = { ...config, startingAtp: 1e9 };
     const unlocked: MetaProgress = { ...newMetaProgress(), adaptations: { ...noAdaptations, macrophage: 1, fever: 1 } };

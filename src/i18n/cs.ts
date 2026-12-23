@@ -168,6 +168,14 @@ export const cs: Dictionary = {
     notationSuffix: 'Přípony (K, M, B, T)',
     notationScientific: 'Vědecký zápis',
     settings: 'Nastavení',
+    closeSettings: 'Zavřít',
+    floatingWindows: {
+      pathogenLegend: 'Přehled patogenů',
+      damage: 'Přehled poškození',
+    },
+    windowPositions: 'Pozice oken',
+    resetWindowPositions: 'Obnovit',
+    resetWindowPositionsLabel: 'Obnovit výchozí pozice oken',
   },
   runUpgrades: {
     title: 'Vylepšení',

@@ -141,7 +141,9 @@ export class GameController {
   private nextDiscoveryNoticeId = 1;
   private currentOpenEntryId: EntryId | null = null;
   private isImmunopediaOpen = false;
-  private pausedBeforeImmunopedia = false;
+  private isSettingsOpen = false;
+  /** Pause state from before the Immunopedia or the settings opened (only one of them is open at a time). */
+  private pausedBeforeOverlay = false;
   private currentNudgesDone: readonly NudgeId[];
   /** Whether the current Run is the next one, waiting unstarted behind the Memory Tree (rebuilt as Adaptations are bought). */
   private isNextRunWaiting = false;
@@ -185,10 +187,10 @@ export class GameController {
 
   /**
    * The Nudge to show over the Run (docs/design/progressive-reveal.md), or
-   * null; none while the Immunopedia or the Welcome back card covers the Run.
+   * null; none while the Immunopedia, the settings or the Welcome back card covers the Run.
    */
   get nudge(): NudgeId | null {
-    if (this.isImmunopediaOpen || this.currentOfflineGain) return null;
+    if (this.isImmunopediaOpen || this.isSettingsOpen || this.currentOfflineGain) return null;
     return activeNudge(this.currentRun, this.currentNudgesDone);
   }
 
@@ -214,6 +216,7 @@ export class GameController {
    * restores the pause state from before.
    */
   openImmunopedia(entryId?: EntryId): void {
+    this.closeSettings();
     const { discovered, unread } = this.currentImmunopedia;
     const shown =
       entryId !== undefined && discovered.includes(entryId)
@@ -223,8 +226,7 @@ export class GameController {
           : (unread[0] ?? discovered[0] ?? null);
     if (!this.isImmunopediaOpen) {
       this.isImmunopediaOpen = true;
-      this.pausedBeforeImmunopedia = this.isPaused;
-      this.isPaused = true;
+      this.pauseForOverlay();
     }
     this.currentOpenEntryId = shown;
     if (shown) this.changeImmunopedia(markEntryRead(this.currentImmunopedia, shown));
@@ -235,9 +237,41 @@ export class GameController {
     if (!this.isImmunopediaOpen) return;
     this.isImmunopediaOpen = false;
     this.currentOpenEntryId = null;
-    // The Welcome back card that came meanwhile keeps the Run paused behind it.
-    this.isPaused = this.pausedBeforeImmunopedia || this.currentOfflineGain !== null;
+    this.restorePauseAfterOverlay();
     this.notify();
+  }
+
+  get settingsOpen(): boolean {
+    return this.isSettingsOpen;
+  }
+
+  /**
+   * Opens the settings over the Run or the Memory Tree, in place of an open
+   * Immunopedia; not under the Welcome back card. Pauses the Run like the Immunopedia.
+   */
+  openSettings(): void {
+    if (this.isSettingsOpen || this.currentOfflineGain) return;
+    this.closeImmunopedia();
+    this.isSettingsOpen = true;
+    this.pauseForOverlay();
+    this.notify();
+  }
+
+  closeSettings(): void {
+    if (!this.isSettingsOpen) return;
+    this.isSettingsOpen = false;
+    this.restorePauseAfterOverlay();
+    this.notify();
+  }
+
+  private pauseForOverlay(): void {
+    this.pausedBeforeOverlay = this.isPaused;
+    this.isPaused = true;
+  }
+
+  private restorePauseAfterOverlay(): void {
+    // The Welcome back card that came meanwhile keeps the Run paused behind it.
+    this.isPaused = this.pausedBeforeOverlay || this.currentOfflineGain !== null;
   }
 
   /** Marks an Entry read (no change if it is not unread). */

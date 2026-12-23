@@ -1398,8 +1398,8 @@ button:focus-visible {
 }
 
 /* Welcome back card (Offline Gain): at the top over the Run or the Memory Tree, until closed. */
-/* A dialog over a dimmed battlefield: centred, so it covers no header (Memory balance, Paused badge) unreadably. */
-.welcome-back-area {
+/* The dimmed battlefield behind the Welcome back card and the settings: the card is centred, so it covers no header (Memory balance, Paused badge) unreadably. */
+.dialog-area {
   position: absolute;
   inset: 0;
   z-index: 10;
@@ -1707,33 +1707,59 @@ button:focus-visible {
   color: var(--accent);
 }
 
-/* Sound, language and number notation under the title: one labelled row each. */
-.panel-settings {
+/* The settings: a card like the Welcome back one, one labelled row per setting. */
+.settings {
+  width: min(22rem, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 1rem 1.5rem;
+  border-radius: 12px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 45%);
+  text-align: center;
+  animation: notice-in 0.2s ease-out;
+}
+
+.settings h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.settings-rows {
   display: flex;
   flex-direction: column;
-  gap: 0.4rem;
-  padding: 0.6rem 0.7rem;
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  gap: 0.6rem;
+  margin: 0.9rem 0 1rem;
 }
 
-.panel-settings[hidden] {
-  display: none;
-}
-
-.panel-setting {
+.setting {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
+  min-height: 2rem;
 }
 
-.panel-setting-label {
+.setting-label {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: 0.9rem;
+  text-align: left;
 }
 
-/* Number notation: two sample numbers ("1.2K" / "1.2e3"); wraps under sound and language in the narrow panel. */
+.setting-checkbox {
+  cursor: pointer;
+}
+
+.setting-checkbox input {
+  width: 1.15rem;
+  height: 1.15rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+/* Number notation: two sample numbers ("1.2K" / "1.2e3"). */
 .notation-toggle button {
   padding-inline: 0.45rem;
   font-variant-numeric: tabular-nums;

@@ -6,6 +6,7 @@ import { damageOverview, type DamagePeriod } from './damageView';
 import { Hint } from './Hint';
 import { FloatingWindow } from './FloatingWindow';
 import { DamageTypeIcon } from './ResistanceIndicators';
+import { damageWindowAvailable } from './settingsView';
 
 const periods: readonly DamagePeriod[] = ['run', 'lastWave'];
 
@@ -25,7 +26,7 @@ export function DamageWindow({
   onStateChange: (state: FloatingWindowState) => void;
 }) {
   const [period, setPeriod] = useState<DamagePeriod>('run');
-  if (!run.mutationEnabled) return null;
+  if (!damageWindowAvailable(run)) return null;
   return (
     <FloatingWindow id="damage-window" class="damage-window" title={t('damage.windowTitle')} state={state} onStateChange={onStateChange}>
       <DamageOverviewPanel run={run} period={period} onPeriodChange={setPeriod} />

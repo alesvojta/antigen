@@ -75,9 +75,10 @@ export interface FloatingWindowPlacement {
   readonly offsetY: number;
 }
 
-/** UI preference for one floating window: placement and whether it is collapsed to its title bar. */
+/** UI preference for one floating window: placement, whether it is collapsed to its title bar and whether it shows at all (picked in the settings). */
 export interface FloatingWindowState extends FloatingWindowPlacement {
   readonly collapsed: boolean;
+  readonly visible: boolean;
 }
 
 export type FloatingWindows = Readonly<Record<FloatingWindowId, FloatingWindowState>>;
@@ -86,12 +87,12 @@ export type FloatingWindows = Readonly<Record<FloatingWindowId, FloatingWindowSt
 export const FLOATING_WINDOW_MARGIN_PX = 12;
 
 /**
- * Default placement per window (docs/design/resistance-mutation.md: Plovoucí okna), both expanded: the
+ * Default placement per window (docs/design/resistance-mutation.md: Plovoucí okna), both shown and expanded: the
  * damage overview bottom left, the Pathogen legend top left.
  */
 export const defaultFloatingWindows: FloatingWindows = {
-  damage: { corner: 'bottomLeft', offsetX: FLOATING_WINDOW_MARGIN_PX, offsetY: FLOATING_WINDOW_MARGIN_PX, collapsed: false },
-  pathogenLegend: { corner: 'topLeft', offsetX: FLOATING_WINDOW_MARGIN_PX, offsetY: FLOATING_WINDOW_MARGIN_PX, collapsed: false },
+  damage: { corner: 'bottomLeft', offsetX: FLOATING_WINDOW_MARGIN_PX, offsetY: FLOATING_WINDOW_MARGIN_PX, collapsed: false, visible: true },
+  pathogenLegend: { corner: 'topLeft', offsetX: FLOATING_WINDOW_MARGIN_PX, offsetY: FLOATING_WINDOW_MARGIN_PX, collapsed: false, visible: true },
 };
 
 /** The subset of the Web Storage API the save needs (injectable for tests). */
@@ -408,9 +409,10 @@ function readFloatingWindows(saved: unknown): FloatingWindows {
   const windows: Record<FloatingWindowId, FloatingWindowState> = { ...defaultFloatingWindows };
   if (!isRecord(saved)) return windows;
   for (const id of floatingWindowIds) {
-    const entry = saved[id];
+    // A save from before windows could be hidden shows them.
+    const entry = isRecord(saved[id]) ? { visible: true, ...saved[id] } : null;
     if (isFloatingWindowState(entry)) {
-      windows[id] = { corner: entry.corner, offsetX: entry.offsetX, offsetY: entry.offsetY, collapsed: entry.collapsed };
+      windows[id] = { corner: entry.corner, offsetX: entry.offsetX, offsetY: entry.offsetY, collapsed: entry.collapsed, visible: entry.visible };
     }
   }
   return windows;
@@ -418,12 +420,13 @@ function readFloatingWindows(saved: unknown): FloatingWindows {
 
 function isFloatingWindowState(value: unknown): value is FloatingWindowState {
   if (!isRecord(value)) return false;
-  const { corner, offsetX, offsetY, collapsed } = value;
+  const { corner, offsetX, offsetY, collapsed, visible } = value;
   return (
     windowCorners.includes(corner as WindowCorner) &&
     isOffset(offsetX) &&
     isOffset(offsetY) &&
-    typeof collapsed === 'boolean'
+    typeof collapsed === 'boolean' &&
+    typeof visible === 'boolean'
   );
 }
 

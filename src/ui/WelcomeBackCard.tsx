@@ -12,7 +12,7 @@ export function WelcomeBackCard({ controller }: { controller: GameController }) 
   if (!gain) return null;
   const view = offlineGainView(gain);
   return (
-    <div class="welcome-back-area">
+    <div class="dialog-area">
       <section class="welcome-back" role="status" aria-live="polite" aria-labelledby="welcome-back-title">
         <h2 id="welcome-back-title">{t('offlineGain.title')}</h2>
         <dl class="welcome-back-stats">

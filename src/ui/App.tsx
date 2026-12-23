@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks';
 import type { GameController, GameSpeed } from '../game/controller';
-import { formatNumber, getLanguage, getNumberNotation, setLanguage, setNumberNotation, t, type Language, type NumberNotation, type TranslationKey } from '../i18n';
+import { getLanguage, getNumberNotation, setLanguage, setNumberNotation, t, type Language, type NumberNotation } from '../i18n';
 import {
   defaultAudioSettings,
   defaultCollapsedPanelSections,
@@ -14,7 +14,6 @@ import {
 } from '../save';
 import { AbilityBar } from './AbilityBar';
 import { abilityForKey } from './abilityBarView';
-import { AudioControls } from './AudioControls';
 import { Battlefield } from './Battlefield';
 import { BattlefieldHud } from './BattlefieldHud';
 import { formatClock, formatLymphNodeHp } from './format';
@@ -32,19 +31,13 @@ import { DamageTypeIcon, MutationNoticeDetail, ResistanceSection } from './Resis
 import { runNotice, type RunNotice } from './bossView';
 import { RunEndOverlay } from './RunEndOverlay';
 import { RunUpgradeList } from './RunUpgradeList';
+import { SettingsDialog } from './SettingsDialog';
 import { useGameUpdates } from './useGame';
 import { WelcomeBackCard } from './WelcomeBackCard';
 
 const speeds: readonly GameSpeed[] = [1, 2];
 /** The Boss Wave notice carries the boss's traits and the Wave's Mutation, so it stays longer. */
 const BOSS_WAVE_NOTICE_DURATION_MS = 5000;
-const languages: readonly Language[] = ['en', 'cs'];
-const numberNotations = [
-  { notation: 'suffix', labelKey: 'controls.notationSuffix' },
-  { notation: 'scientific', labelKey: 'controls.notationScientific' },
-] as const satisfies readonly { notation: NumberNotation; labelKey: TranslationKey }[];
-/** Shown on the notation buttons: "1.2K" / "1.2e3". */
-const NOTATION_SAMPLE = 1200;
 
 /** `run`: playing (or the Run End summary); `memoryTree`: between Runs, spending Memory. */
 export type Screen = 'run' | 'memoryTree';
@@ -60,7 +53,7 @@ export interface AppProps {
   readonly onCollapsedPanelSectionsChange?: (sections: CollapsedPanelSections) => void;
   /** Where the floating windows start and whether they are collapsed (saved UI preference). */
   readonly initialFloatingWindows?: FloatingWindows;
-  /** Called after the player moves, collapses or expands a floating window (to save it). */
+  /** Called after the player moves, collapses, expands, shows or hides a floating window (to save it). */
   readonly onFloatingWindowsChange?: (windows: FloatingWindows) => void;
   /** Sound volume and mute at start (saved UI preference). */
   readonly initialAudio?: AudioSettings;
@@ -92,9 +85,8 @@ export function App({
   const [floatingWindows, setFloatingWindows] = useState(initialFloatingWindows);
   const [audio, setAudio] = useState(initialAudio);
   const [numberNotation, setNumberNotationState] = useState(getNumberNotation());
-  const [settingsOpen, setSettingsOpen] = useState(false);
   useKeyboardShortcuts(controller, screen === 'run');
-  useImmunopediaShortcuts(controller);
+  useOverlayShortcuts(controller);
 
   useEffect(() => {
     document.documentElement.lang = language;
@@ -118,11 +110,12 @@ export function App({
     onCollapsedPanelSectionsChange?.(next);
   };
 
-  const setWindowState = (id: FloatingWindowId) => (state: FloatingWindowState) => {
-    const next = { ...floatingWindows, [id]: state };
+  const changeFloatingWindows = (next: FloatingWindows) => {
     setFloatingWindows(next);
     onFloatingWindowsChange?.(next);
   };
+
+  const setWindowState = (id: FloatingWindowId) => (state: FloatingWindowState) => changeFloatingWindows({ ...floatingWindows, [id]: state });
 
   const changeAudio = (next: AudioSettings) => {
     setAudio(next);
@@ -142,9 +135,9 @@ export function App({
 
   const run = controller.run;
   const { lymphNode } = run;
-  const { progress } = controller;
-  // Run controls are inactive after Run End and while the Memory Tree or the Immunopedia is open.
-  const ended = run.runEnd !== null || screen !== 'run' || controller.immunopediaOpen;
+  const { progress, settingsOpen } = controller;
+  // Run controls are inactive after Run End and while the Memory Tree, the Immunopedia or the settings are open.
+  const ended = run.runEnd !== null || screen !== 'run' || controller.immunopediaOpen || settingsOpen;
   // Progressive reveal: speeds appear only once Acceleration unlocks more than 1×.
   const unlockedSpeeds = speeds.filter((speed) => speed <= controller.maxSpeed);
   const latestNotice = runNotice(run, progress.adaptations);
@@ -157,8 +150,12 @@ export function App({
         {/* Floating windows during play only; the Run End summary and Memory Tree cover the battlefield. */}
         {screen === 'run' && !run.runEnd && (
           <>
-            <PathogenLegendWindow run={run} state={floatingWindows.pathogenLegend} onStateChange={setWindowState('pathogenLegend')} />
-            <DamageWindow run={run} state={floatingWindows.damage} onStateChange={setWindowState('damage')} />
+            {floatingWindows.pathogenLegend.visible && (
+              <PathogenLegendWindow run={run} state={floatingWindows.pathogenLegend} onStateChange={setWindowState('pathogenLegend')} />
+            )}
+            {floatingWindows.damage.visible && (
+              <DamageWindow run={run} state={floatingWindows.damage} onStateChange={setWindowState('damage')} />
+            )}
           </>
         )}
         {screen === 'run' && <AbilityBar controller={controller} />}
@@ -167,7 +164,7 @@ export function App({
         {/* Top centre: the HUD (with the Paused badge; floating windows keep out of it) and the notices below it, over the floating windows. */}
         {screen === 'run' && !run.runEnd && (
           <div class="battlefield-top">
-            <BattlefieldHud run={run} paused={controller.paused && !controller.immunopediaOpen} />
+            <BattlefieldHud run={run} paused={controller.paused && !controller.immunopediaOpen && !settingsOpen} />
             <Notice
               notice={notice}
               durationMs={latestNotice?.kind === 'bossWave' ? BOSS_WAVE_NOTICE_DURATION_MS : NOTICE_DURATION_MS}
@@ -179,8 +176,21 @@ export function App({
         {screen === 'memoryTree' && <MemoryTreeScreen controller={controller} onNewRun={startNewRun} saveBackup={saveBackup} />}
         {/* Top right of the battlefield, clear of the Pathogen legend (top left), the HUD and notices (top centre) and the Ability Bar (bottom). */}
         {/* The notice about new Entries only over the Run: on the Memory Tree it would cover the Memory balance. */}
-        <ImmunopediaButton controller={controller} notice={screen === 'run' && !controller.immunopediaOpen} />
+        <ImmunopediaButton controller={controller} notice={screen === 'run' && !controller.immunopediaOpen && !settingsOpen} />
         {controller.immunopediaOpen && <ImmunopediaScreen controller={controller} />}
+        {settingsOpen && (
+          <SettingsDialog
+            controller={controller}
+            audio={audio}
+            onAudioChange={changeAudio}
+            language={language}
+            onLanguageChange={changeLanguage}
+            numberNotation={numberNotation}
+            onNumberNotationChange={changeNumberNotation}
+            floatingWindows={floatingWindows}
+            onFloatingWindowsChange={changeFloatingWindows}
+          />
+        )}
         <WelcomeBackCard controller={controller} />
       </main>
       <aside class="panel">
@@ -191,53 +201,13 @@ export function App({
               type="button"
               class="settings-toggle"
               aria-expanded={settingsOpen}
-              aria-controls="panel-settings"
+              aria-haspopup="dialog"
               aria-label={t('controls.settings')}
               title={t('controls.settings')}
-              onClick={() => setSettingsOpen((open) => !open)}
+              onClick={() => (settingsOpen ? controller.closeSettings() : controller.openSettings())}
             >
               <GearIcon />
             </button>
-          </div>
-          {/* Sound, language and number notation under the title, hidden until the gear is pressed (not saved). */}
-          <div id="panel-settings" class="panel-settings" hidden={!settingsOpen}>
-            <div class="panel-setting">
-              <span class="panel-setting-label" aria-hidden="true">{t('controls.sound')}</span>
-              <AudioControls settings={audio} onChange={changeAudio} />
-            </div>
-            <div class="panel-setting">
-              <span class="panel-setting-label" aria-hidden="true">{t('controls.language')}</span>
-              <div class="toggle-group" role="group" aria-label={t('controls.language')}>
-                {languages.map((code) => (
-                  <button
-                    key={code}
-                    type="button"
-                    aria-pressed={language === code}
-                    onClick={() => changeLanguage(code)}
-                  >
-                    {code.toUpperCase()}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div class="panel-setting">
-              <span class="panel-setting-label" aria-hidden="true">{t('controls.numberNotation')}</span>
-              {/* Sample 1200 in each notation, with the language's decimal separator (docs/design/accessibility.md). */}
-              <div class="toggle-group notation-toggle" role="group" aria-label={t('controls.numberNotation')}>
-                {numberNotations.map(({ notation, labelKey }) => (
-                  <button
-                    key={notation}
-                    type="button"
-                    aria-pressed={numberNotation === notation}
-                    aria-label={t(labelKey)}
-                    title={t(labelKey)}
-                    onClick={() => changeNumberNotation(notation)}
-                  >
-                    {formatNumber(NOTATION_SAMPLE, language, notation)}
-                  </button>
-                ))}
-              </div>
-            </div>
           </div>
         </header>
 
@@ -310,8 +280,8 @@ function useKeyboardShortcuts(controller: GameController, enabled: boolean): voi
     if (!enabled) return;
     const isSpace = (event: KeyboardEvent) => event.code === 'Space';
     const onKeyDown = (event: KeyboardEvent) => {
-      // The open Immunopedia pauses the Run; its keys are its own.
-      if (controller.immunopediaOpen) return;
+      // The open Immunopedia or settings pause the Run; their keys are their own.
+      if (controller.immunopediaOpen || controller.settingsOpen) return;
       const abilityId = abilityForKey({ ...pickModifiers(event), code: event.code, typing: isTextField(event.target) });
       if (abilityId) {
         if (!event.repeat && !controller.run.runEnd) controller.castAbility(abilityId);
@@ -322,7 +292,7 @@ function useKeyboardShortcuts(controller: GameController, enabled: boolean): voi
       if (!event.repeat && !controller.run.runEnd) controller.togglePause();
     };
     const onKeyUp = (event: KeyboardEvent) => {
-      if (isSpace(event)) event.preventDefault();
+      if (isSpace(event) && !controller.immunopediaOpen && !controller.settingsOpen) event.preventDefault();
     };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
@@ -335,12 +305,19 @@ function useKeyboardShortcuts(controller: GameController, enabled: boolean): voi
 
 /**
  * I opens and closes the Immunopedia (on the Run and the Memory Tree), Escape
- * closes it; not while typing into a field or with a modifier.
+ * closes it; not while typing into a field or with a modifier. Escape also
+ * closes the settings, over which I does nothing.
  */
-function useImmunopediaShortcuts(controller: GameController): void {
+function useOverlayShortcuts(controller: GameController): void {
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.repeat) return;
+      if (controller.settingsOpen) {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        controller.closeSettings();
+        return;
+      }
       const open = controller.immunopediaOpen;
       if (open && event.key === 'Escape') {
         event.preventDefault();

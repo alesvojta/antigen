@@ -41,6 +41,7 @@ Podrobnosti o výpočtu Resistance, Mutation, jejích ukazatelích, přehledu po
   - Přehled poškození a legenda Pathogenů jsou plovoucí okna nad bojištěm. Hráč je může přetáhnout za titulek a sbalit na titulek.
   - Výchozí poloha: legenda vlevo nahoře, přehled poškození vlevo dole.
   - Poloha a sbalení jsou součástí uložené hry jako UI preference. Okno se drží uvnitř bojiště, i když se změní velikost okna prohlížeče.
+  - Každé okno jde úplně skrýt v Nastavení ([accessibility.md](accessibility.md#úpravy-ui-z-hraní-po-m5-3)).
   - Sekce v panelu se mění na nesbalitelnou „Rezistence“, která ukazuje jen ukazatele Resistance s nápovědou. Dokud Mutation neběží, je skrytá.
   - Přepínač „Run / Minulá vlna“ je nenápadný, např. malé textové záložky místo velkých tlačítek.
   - Pořadí commitů: (1) obecná plovoucí okna, přesun přehledu poškození a nesbalitelná sekce Rezistence, (2) legenda Pathogenů v plovoucím okně.

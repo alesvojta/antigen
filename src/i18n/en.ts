@@ -167,8 +167,17 @@ export const en = {
     numberNotation: 'Number notation',
     notationSuffix: 'Suffixes (K, M, B, T)',
     notationScientific: 'Scientific notation',
-    /** The gear button in the panel header showing or hiding sound, language and number notation. */
+    /** The gear button in the panel header opening the settings, and their title. */
     settings: 'Settings',
+    closeSettings: 'Close',
+    /** Settings checkboxes showing or hiding the floating windows over the battlefield. */
+    floatingWindows: {
+      pathogenLegend: 'Pathogen overview',
+      damage: 'Damage overview',
+    },
+    windowPositions: 'Window positions',
+    resetWindowPositions: 'Reset',
+    resetWindowPositionsLabel: 'Reset window positions',
   },
   runUpgrades: {
     title: 'Run Upgrades',

@@ -11,7 +11,7 @@ Minimální velikost písma, zápis čísel, klávesnice v nabídce Slotu a náp
 
 ## Zápis čísel
 
-- Přepínač v hlavičce panelu vedle jazyka: dvě tlačítka s ukázkou téhož čísla, „1,2K“ a „1,2e3“ (s desetinným oddělovačem jazyka). Ukázka říká víc než slovo „suffixy“. Plný název nese `aria-label` a `title`.
+- Přepínač v okně Nastavení pod jazykem: dvě tlačítka s ukázkou téhož čísla, „1,2K“ a „1,2e3“ (s desetinným oddělovačem jazyka). Ukázka říká víc než slovo „suffixy“. Plný název nese `aria-label` a `title`.
 - Volba platí všude, kde se čísla píšou přes `formatNumber`/`formatStat`. Formátovač si ji čte sám (`getNumberNotation()`, stejně jako jazyk), volající se nemění. Explicitní zápis v parametru má přednost.
 - Ukládá se v uložené hře jako `numberNotation`, stejně jako zvuk ([audio.md](audio.md), Ovládání): chybějící nebo nečitelná hodnota znamená výchozí suffixy, verze uložené hry se nemění.
 
@@ -47,7 +47,11 @@ Minimální velikost písma, zápis čísel, klávesnice v nabídce Slotu a náp
 
 ## Úpravy UI z hraní (po M5-3)
 
-- **Nastavení za ikonou:** v hlavičce pravého panelu je jen řádek s názvem hry a na jeho konci ikonové tlačítko ozubeného kola (`aria-expanded`). Pod názvem otevře blok se zvukem, jazykem a zápisem čísel, každý s popiskem. Ve výchozím stavu je blok sbalený a stav se neukládá: nastavení se mění zřídka a řada ovládání vedle názvu působila neuklizeně.
+- **Nastavení za ikonou:** v hlavičce pravého panelu je jen řádek s názvem hry a na jeho konci ikonové tlačítko ozubeného kola (`aria-expanded`). Pod názvem otevře blok se zvukem, jazykem a zápisem čísel, každý s popiskem. Ve výchozím stavu je blok sbalený a stav se neukládá: nastavení se mění zřídka a řada ovládání vedle názvu působila neuklizeně. (Nahrazeno oknem, viz níže.)
+- **Okno Nastavení (2026-12-23):** ozubené kolo otevře kartu uprostřed ztmaveného bojiště, stejnou jako „Vítej zpět“, nad Runem i Memory Tree. Obsahuje zvuk, jazyk, zápis čísel a zaškrtávátka „Přehled patogenů“ a „Přehled poškození“, která okna nad bojištěm úplně skryjí nebo ukážou.
+  - Zaškrtávátko se objeví, až když je okno k dispozici: legenda Pathogenů od prvního Runu, přehled poškození až s Mutation (`settingsView.ts`). Volba se ukládá u okna (`floatingWindows.*.visible`); starší uložená hra okna ukazuje, verze se nemění.
+  - „Pozice oken: Obnovit“ vrátí přesunutá okna na výchozí místo; sbalení a skrytí se nemění. Když jsou okna na místě, je tlačítko vypnuté.
+  - Otevřené Nastavení pozastaví Run a po zavření vrátí předchozí stav pauzy, stejně jako Immunopedie. Otevřené je vždy jen jedno z nich. Zavře se tlačítkem, ozubeným kolem, Escape nebo klikem vedle karty.
 - **Memory Tree v záložkách:** větve Innate / Adaptive / Body jsou záložky ve stejném stylu jako v okně Poškození (sdílená třída `.text-tabs`), aby se nemuselo scrollovat. Ukazují se jen odhalené větve. Když je odhalená jen jedna, záložky nejsou vidět. Výchozí je první záložka, ve které jde něco koupit. Po koupi se záložka nepřepne. Záložka s koupitelnými Adaptations má značku s jejich počtem, jinak by je hráč ve skryté záložce přehlédl. Ovládání odpovídá ARIA tabs (šipky, Home/End). Výšku karty podle nejdelší větve nesrovnáváme, protože Body je tak dlouhá, že by tlačítko New Run odsunula pod okraj. Overlay je proto zarovnaný nahoru a hlavička se při přepnutí záložky neposune. Logika je v `adaptationView.ts` (`memoryTreeTabs`, `defaultMemoryTreeTab`).
 - **Retreat → Contraction (cz: Útlum):** „Ústup“ k buňkám nesedí, protože buňky neustupují. Contraction je fáze imunitní odpovědi po boji, kdy zaniknou efektorové buňky a zůstanou paměťové. Ve hře po ní zůstane Memory. Tlačítko má nápovědu, že Run skončí se stejnou Memory Payout jako při Collapse. Důvod konce Runu se neukládá, takže uložená hra se nemění.
 
