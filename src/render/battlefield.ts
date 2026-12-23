@@ -24,6 +24,7 @@ import {
   type BurstRing,
 } from './pathogenBursts';
 import { palette } from './palette';
+import { createSwarmFade } from './swarmFade';
 
 /**
  * PixiJS battlefield renderer. Reads the current Run every frame (via the
@@ -74,6 +75,10 @@ const BOSS_HP_BAR_GAP = 6;
 /** The shared burst ring is drawn at this radius with a hairline stroke and scaled, so its stroke grows with the Pathogen. */
 const BURST_RING_BASE_RADIUS = 10;
 const BURST_RING_WIDTH = 1;
+/** A boss fades around a focused Slot only by this share of the swarm's fade: it is the main threat. */
+const BOSS_FADE_SHARE = 0.6;
+const HP_TRACK_ALPHA = 0.8;
+const HP_FILL_ALPHA = 0.95;
 
 /**
  * A Pathogen on the battlefield. Its parts sit directly in the Pathogen layer,
@@ -238,6 +243,8 @@ export async function createBattlefield(
   const activeBursts: BurstDisplay[] = [];
   const burstPool: BurstDisplay[] = [];
   const burstThinning = new BurstThinning();
+  const swarmFade = createSwarmFade();
+  const focusedSlots = new Set<number>();
   const burstDropletState: BurstDroplet = { x: 0, y: 0, scale: 0, alpha: 0 };
   const burstRingState: BurstRing = { radius: 0, alpha: 0 };
 
@@ -366,6 +373,7 @@ export async function createBattlefield(
         releaseBurst(i);
         continue;
       }
+      burst.root.alpha = swarmFade.alphaAt(burst.root.x, burst.root.y, burst.pathogen.radius);
       burstRing(burst.pathogen, age, burstRingState);
       burst.ring.visible = burstRingState.alpha > 0;
       burst.ring.scale.set(burstRingState.radius / BURST_RING_BASE_RADIUS);
@@ -399,7 +407,8 @@ export async function createBattlefield(
       display.seenFrame = frame;
       display.position.x = pathogen.x;
       display.position.y = pathogen.y;
-      updateStatusMarks(display, pathogen, visualTime);
+      const fade = swarmFade.alphaAt(pathogen.x, pathogen.y, display.radius);
+      updateStatusMarks(display, pathogen, visualTime, fade);
       const boss = typeConfigs[pathogen.pathogenTypeId].boss;
       const hpChanged = pathogen.hp !== display.lastHp || pathogen.maxHp !== display.lastMaxHp;
       if (hpChanged) {
@@ -411,11 +420,13 @@ export async function createBattlefield(
       if (boss) {
         // A boss has its own HP bar, drawn every frame.
         if (hpChanged) display.bossParts!.body.tint = tint;
+        display.bossParts!.body.alpha = 1 - (1 - fade) * BOSS_FADE_SHARE;
         updateBoss(display.bossParts!, display, pathogen, boss, typeConfigs[pathogen.pathogenTypeId].radius, visualTime);
         continue;
       }
       const wobble = pathogen.inContact ? 0.6 : 0.25;
       display.body.position.set(pathogen.x, pathogen.y);
+      display.body.alpha = fade;
       display.body.rotation = display.baseRotation + Math.sin(visualTime * 0.8 + display.wobblePhase) * wobble;
       if (hpChanged) {
         display.body.tint = tint;
@@ -424,6 +435,8 @@ export async function createBattlefield(
       if (display.hpTrack.visible) {
         display.hpTrack.position.set(pathogen.x + display.hpBarX, pathogen.y + display.hpBarY);
         display.hpFill.position.set(pathogen.x + display.hpBarX, pathogen.y + display.hpBarY);
+        display.hpTrack.alpha = HP_TRACK_ALPHA * fade;
+        display.hpFill.alpha = HP_FILL_ALPHA * fade;
       }
     }
     for (const [id, display] of pathogenDisplays) {
@@ -464,6 +477,7 @@ export async function createBattlefield(
     updateProjectiles([]);
     for (let i = activeBursts.length - 1; i >= 0; i--) releaseBurst(i);
     burstThinning.reset();
+    swarmFade.reset();
   };
 
   const unsubscribe = controller.onFrame((run, realSeconds) => {
@@ -487,6 +501,14 @@ export async function createBattlefield(
     immuneCellLayer.update(run, visualTime, world.scale.x);
     if (run.nets.length > 0 || netsShown) drawNets(netLayer, run.nets);
     netsShown = run.nets.length > 0;
+    // The swarm fades over the Slot under the pointer and the one whose menu is open (touch has no hover).
+    focusedSlots.clear();
+    if (run.runEnd === null) {
+      for (const index of [controller.hoveredSlotIndex, controller.slotMenuSlotIndex]) {
+        if (index !== null && run.slots[index]?.unlocked) focusedSlots.add(index);
+      }
+    }
+    swarmFade.update(run.slots, focusedSlots, realSeconds);
     updatePathogens(run.pathogens, run.config.pathogenTypes, run.elapsedSeconds);
     // Game time: bursts freeze while paused and speed up with the game, like the oxidative burst.
     updateBursts(run.elapsedSeconds);
@@ -713,7 +735,7 @@ function drawY(
  * its own shape (a knotted ring, antibody Ys, droplets), so they read without
  * colour too; each turns slowly and fades out as its status runs out.
  */
-function updateStatusMarks(display: PathogenDisplay, pathogen: Pathogen, time: number): void {
+function updateStatusMarks(display: PathogenDisplay, pathogen: Pathogen, time: number, fade: number): void {
   // Most of a swarm has no status: skip building the marks.
   if (!pathogen.slow && !pathogen.opsonization && !pathogen.degranulation) {
     if (display.marked) hideMarks(display);
@@ -722,10 +744,10 @@ function updateStatusMarks(display: PathogenDisplay, pathogen: Pathogen, time: n
   const marks = statusMarks(pathogen);
   display.marked = true;
   const { x, y } = pathogen;
-  showMark(display.slowMark, marks.slow, x, y, display.baseRotation + time * 0.4, 1);
-  showMark(display.opsonizationMarks, marks.opsonization, x, y, display.baseRotation - time * 0.3, 1);
+  showMark(display.slowMark, marks.slow, x, y, display.baseRotation + time * 0.4, 1, fade);
+  showMark(display.opsonizationMarks, marks.opsonization, x, y, display.baseRotation - time * 0.3, 1, fade);
   const pulse = 1 + 0.06 * Math.sin(time * 4 + display.wobblePhase);
-  showMark(display.degranulationDroplets, marks.degranulation, x, y, display.baseRotation + time * 0.5, pulse);
+  showMark(display.degranulationDroplets, marks.degranulation, x, y, display.baseRotation + time * 0.5, pulse, fade);
 }
 
 function hideMarks(display: PathogenDisplay): void {
@@ -736,18 +758,18 @@ function hideMarks(display: PathogenDisplay): void {
   }
 }
 
-function showMark(display: MarkDisplay, mark: { readonly alpha: number } | null, x: number, y: number, rotation: number, scale: number): void {
-  placeMarkSprite(display.halo, mark, x, y, rotation, scale);
-  placeMarkSprite(display.color, mark, x, y, rotation, scale);
+function showMark(display: MarkDisplay, mark: { readonly alpha: number } | null, x: number, y: number, rotation: number, scale: number, fade: number): void {
+  placeMarkSprite(display.halo, mark, x, y, rotation, scale, fade);
+  placeMarkSprite(display.color, mark, x, y, rotation, scale, fade);
 }
 
-function placeMarkSprite(sprite: Sprite, mark: { readonly alpha: number } | null, x: number, y: number, rotation: number, scale: number): void {
+function placeMarkSprite(sprite: Sprite, mark: { readonly alpha: number } | null, x: number, y: number, rotation: number, scale: number, fade: number): void {
   sprite.visible = mark !== null;
   if (!mark) return;
   sprite.position.set(x, y);
   sprite.rotation = rotation;
   sprite.scale.set(scale);
-  sprite.alpha = mark.alpha;
+  sprite.alpha = mark.alpha * fade;
 }
 
 function showMarkShape(baker: ShapeBaker, display: MarkDisplay, shape: MarkShape): void {
@@ -977,10 +999,8 @@ function showPathogenHpBar(display: PathogenDisplay, pathogenRadius: number, fra
   display.hpBarY = -pathogenRadius - 6;
   display.hpTrack.setSize(width, height);
   display.hpTrack.tint = palette.hpTrack;
-  display.hpTrack.alpha = 0.8;
   display.hpFill.setSize(width * Math.max(fraction, 0), height);
   display.hpFill.tint = lerpColor(palette.hpCritical, palette.hpHealthy, fraction);
-  display.hpFill.alpha = 0.95;
 }
 
 /** Drawn extent of the boss shape from its centre along its length (x) and across it (y). */

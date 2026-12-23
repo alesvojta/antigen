@@ -1,6 +1,7 @@
 // The Level number lit up in the centre of the selected Immune Cell
+// and of the one under the pointer
 // (docs/design/immune-cells.md, Úroveň ve vybrané Immune Cell). Visual only:
-// reads the selected Slot, owns no logic.
+// reads the Slot, owns no logic.
 
 /** One gentle breath of the Level number, in real seconds. */
 export const LEVEL_MARK_PULSE_SECONDS = 1.6;

@@ -91,7 +91,7 @@ const DENDRITIC_CELL_RADIUS = 8;
 const PLASMACYTOID_DENDRITIC_CELL_RADIUS = 10;
 /** How long a B Cell pulses after releasing an antibody, in game seconds. */
 const ANTIBODY_RELEASE_SECONDS = 0.25;
-/** Height of the Level number in the selected Immune Cell, in battlefield units (smaller for three digits, to fit inside). */
+/** Height of the Level number in the selected or hovered Immune Cell, in battlefield units (smaller for three digits, to fit inside). */
 const LEVEL_MARK_SIZE = 10;
 const LEVEL_MARK_SIZE_3_DIGITS = 8.5;
 /** …but never below this many CSS pixels on screen, like the HTML UI (docs/design/accessibility.md). */
@@ -158,22 +158,12 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
   const bodies = new Graphics();
   const strikes = new Graphics();
   const hitAreas = new Container();
-  // The Level of the selected Immune Cell: one Text, reused; white and tinted, so a colour change needs no re-render.
-  const levelMark = new Text({
-    text: '',
-    style: {
-      fontFamily: 'system-ui, sans-serif',
-      fontWeight: '500',
-      fontSize: LEVEL_MARK_SIZE * LEVEL_MARK_OVERSAMPLE,
-      fill: 0xffffff,
-      stroke: { color: palette.statusMarkHalo, width: 2 * LEVEL_MARK_OVERSAMPLE, join: 'round' },
-    },
-    anchor: 0.5,
-  });
-  levelMark.visible = false;
-  container.addChild(motifs, slotMarkers, range, presentation, apoptosisLayer, strikes, bodies, levelMark, hitAreas);
+  // The Level of the selected Immune Cell and of the one under the pointer.
+  const selectedLevelText = createLevelMarkText();
+  const hoveredLevelText = createLevelMarkText();
+  container.addChild(motifs, slotMarkers, range, presentation, apoptosisLayer, strikes, bodies, selectedLevelText, hoveredLevelText, hitAreas);
   // Visuals never take pointer events: only the Slot hit areas do (see createBattlefield).
-  for (const visual of [motifs, slotMarkers, range, presentation, apoptosisLayer, strikes, bodies, levelMark]) visual.eventMode = 'none';
+  for (const visual of [motifs, slotMarkers, range, presentation, apoptosisLayer, strikes, bodies, selectedLevelText, hoveredLevelText]) visual.eventMode = 'none';
   // The Slot Site motifs only change with the Run (its layout) or the first unlocked Slot.
   let motifsDrawnFor: { run: Run; anyUnlocked: boolean } | null = null;
 
@@ -299,7 +289,8 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
           if (marker) drawDifferentiationMarker(slotMarkers, slot, marker, visualTime);
         }
       }
-      updateLevelMark(levelMark, run, selectedIndex, visualTime, worldScale);
+      updateLevelMark(selectedLevelText, run, selectedIndex, visualTime, worldScale);
+      updateLevelMark(hoveredLevelText, run, hoveredSlotIndex === selectedIndex ? null : hoveredSlotIndex, visualTime, worldScale);
     },
     destroy() {
       container.destroy({ children: true });
@@ -307,8 +298,26 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
   };
 }
 
-function updateLevelMark(levelMark: Text, run: Run, selectedIndex: number | null, visualTime: number, worldScale: number): void {
-  const slot = selectedIndex === null ? null : (run.slots[selectedIndex] ?? null);
+/** A Level number, reused; white and tinted, so a colour change needs no re-render. */
+function createLevelMarkText(): Text {
+  const text = new Text({
+    text: '',
+    style: {
+      fontFamily: 'system-ui, sans-serif',
+      fontWeight: '500',
+      fontSize: LEVEL_MARK_SIZE * LEVEL_MARK_OVERSAMPLE,
+      fill: 0xffffff,
+      stroke: { color: palette.statusMarkHalo, width: 2 * LEVEL_MARK_OVERSAMPLE, join: 'round' },
+    },
+    anchor: 0.5,
+  });
+  text.visible = false;
+  return text;
+}
+
+/** Shows the Level of the Immune Cell in a Slot on `levelMark`; hidden for null or an empty Slot. */
+function updateLevelMark(levelMark: Text, run: Run, slotIndex: number | null, visualTime: number, worldScale: number): void {
+  const slot = slotIndex === null ? null : (run.slots[slotIndex] ?? null);
   const immuneCell = slot?.unlocked ? slot.immuneCell : null;
   // Gold under the same condition as the ◆ Differentiation marker.
   const differentiable = immuneCell !== null && run.runEnd === null && canDifferentiate(immuneCell, run.config);

@@ -69,3 +69,9 @@ Podrobnosti o Influenze, Candidě, tematických Waves a legendě Pathogenů; př
 - HP lišta je dvojice bílých spritů (stopa a zbytek HP) s tintem a měřítkem, zásah nic nepřetesselovává. Boss (Schistosoma) se dál kreslí jako Graphics každý snímek.
 - Části Pathogenu leží přímo ve vrstvě Pathogenů v pořadí kreslení (tělo, lišta), bez vlastního kontejneru. Vrstvy Pathogenů, prasknutí, značek a projektilů jsou samostatné render groups, takže každosnímkové překreslování Lymph Node, Immune Cells a efektů Abilities nepřestavuje jejich seznam instrukcí. Neaktivní efekty (Tissue Repair, Inflammation, NETy) se nemažou každý snímek.
 
+## Prolnutí roje nad Slotem (dojmy z hraní po M5-5, 2026-12-23)
+
+- **Dojem:** hustý roj kolem Lymph Node zakrývá Immune Cells a jejich výběr je nepřehledný. Uživatel navrhl radiální přechod průhlednosti při najetí na buňku.
+- **Řešení:** kolem Slotu pod kurzorem a Slotu s otevřenou nabídkou (na dotyku není najetí) roj zprůhlední: do 20 jednotek od Slotu na 15 %, pak plynule do plné viditelnosti v 55 jednotkách. Měří se od okraje Pathogenu. Přechod trvá 0,15 s.
+- Prolíná se tělo, HP lišta, značky i prasknutí. Boss jen z 60 %, aby hlavní hrozba nezmizela, jeho ukazatel HP zůstává.
+- Je to průhlednost po jednotlivých Pathogenech, ne maska, takže roj se dál kreslí v dávkách. Logika je v `src/render/swarmFade.ts` s testy.
