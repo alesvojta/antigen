@@ -138,7 +138,7 @@ export const cs: ImmunopediaTexts = {
       summary:
         'Schistosoma neboli krevnička je cizopasný červ, krevní motolice. Její larvy plavou ve sladké vodě, provrtají se kůží a putují krevním řečištěm. Dospělí červi žijí v cévách a většinu škod způsobuje reakce těla na jejich vajíčka.',
       inGame:
-        'Schistosoma je boss každé vlny s bossem: obrovská, pomalá a regeneruje se. Opsonizace její regeneraci zastaví a pohltit ji nelze.',
+        'Schistosoma je boss každé vlny s bossem: obrovská, pomalá a regeneruje se. Opsonizace její regeneraci zastaví a pohltit ji nelze. Když doleze k uzlině, rychle ji ničí.',
       inReality:
         'Schistosoma není mikrob, ale mnohobuněčný živočich, mnohem větší než kterákoli imunitní buňka, takže ji fagocyty spolknout nemůžou. Před imunitou se schovává tak, že se pokrývá molekulami, které vypadají jako vlastní molekuly těla. Hra z toho dělá regeneraci, kterou protilátky zastaví.',
       funFact: 'Krevničky jsou jediné motolice, které člověka nakazí provrtáním kůže. Všechny ostatní se dostanou do těla s jídlem.',

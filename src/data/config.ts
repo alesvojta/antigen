@@ -414,6 +414,16 @@ export interface BossConfig {
   readonly slowFactor: number;
   /** True: Engulf never works on it; the attack is a normal hit instead. */
   readonly engulfImmune: boolean;
+  /**
+   * Its HP is multiplied by this for every Boss Wave before its own, on top of
+   * `waves.hpGrowth`, so later bosses keep up with the player's Milestones.
+   */
+  readonly hpGrowthPerBossWave: number;
+  /**
+   * While in contact it also deals this fraction of the Lymph Node's max HP per
+   * second (0.05 = 5 %), so it stays dangerous however much max HP the player has.
+   */
+  readonly contactMaxHpFractionPerSecond: number;
 }
 
 /** GLOSSARY: Boss Wave. Every `interval`-th Wave starts with one boss on the battlefield edge. */
@@ -797,12 +807,12 @@ export const config: GameConfig = {
     // Only spawned at the start of a Boss Wave (its spawn weight is unused).
     schistosoma: {
       radius: 26,
-      hp: 80,
+      hp: 100,
       speed: 14,
       contactDamagePerSecond: 10,
       atpReward: 40,
       spawnWeight: 1,
-      boss: { regenerationFractionPerSecond: 0.02, slowFactor: 0.5, engulfImmune: true },
+      boss: { regenerationFractionPerSecond: 0.02, slowFactor: 0.5, engulfImmune: true, hpGrowthPerBossWave: 1.8, contactMaxHpFractionPerSecond: 0.04 },
     },
   },
   waves: {

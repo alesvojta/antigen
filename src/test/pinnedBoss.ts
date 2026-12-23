@@ -17,7 +17,7 @@ export function pinBoss(config: GameConfig): GameConfig {
         contactDamagePerSecond: 10,
         atpReward: 40,
         spawnWeight: 1,
-        boss: { regenerationFractionPerSecond: 0.02, slowFactor: 0.5, engulfImmune: true },
+        boss: { regenerationFractionPerSecond: 0.02, slowFactor: 0.5, engulfImmune: true, hpGrowthPerBossWave: 1, contactMaxHpFractionPerSecond: 0 },
       },
     },
     bossWave: { interval: 10, pathogenTypeId: 'schistosoma', spawnRateFactor: 0.6 },

@@ -102,6 +102,29 @@ describe('Pathogen Types of a Boss Wave (legend)', () => {
 });
 
 describe('Schistosoma', () => {
+  /** The arena with the given boss numbers changed. */
+  const withBoss = (cfg: GameConfig, boss: Partial<NonNullable<GameConfig['pathogenTypes']['schistosoma']['boss']>>, speed = 14): GameConfig => {
+    const { schistosoma } = cfg.pathogenTypes;
+    return { ...cfg, pathogenTypes: { ...cfg.pathogenTypes, schistosoma: { ...schistosoma, speed, boss: { ...schistosoma.boss!, ...boss } } } };
+  };
+
+  it('gains extra HP with every Boss Wave before its own', () => {
+    const run = createRun(withBoss(arena(), { hpGrowthPerBossWave: 1.5 }), 1);
+    advanceRun(run, 50.1); // Waves 2, 4 and 6
+    const hpPerWave = (wave: number) => 80 * 2 ** (wave - 1);
+    expect(bosses(run).map((boss) => boss.maxHp)).toEqual([hpPerWave(2), hpPerWave(4) * 1.5, hpPerWave(6) * 1.5 ** 2]);
+  });
+
+  it('takes a share of the Lymph Node’s max HP per second in contact, on top of its contact damage', () => {
+    const cfg = withBoss(arena(), { contactMaxHpFractionPerSecond: 0.05 }, 1000);
+    const run = createRun({ ...cfg, lymphNode: { ...cfg.lymphNode, maxHp: 1000 } }, 1);
+    advanceRun(run, 11); // it reaches the Lymph Node within the first second of Wave 2
+    expect(bosses(run)[0]!.inContact).toBe(true);
+    const hp = run.lymphNode.hp;
+    advanceRun(run, 2);
+    expect(hp - run.lymphNode.hp).toBeCloseTo((10 + 50) * 2, 5);
+  });
+
   it('regenerates 2 % of its max HP per second, up to max HP', () => {
     const run = createRun(withImmuneCells(arena(), { macrophage: oneStrike }), 1, unlocked);
     advanceRun(run, 10.05);

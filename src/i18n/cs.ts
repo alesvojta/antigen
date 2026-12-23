@@ -89,7 +89,7 @@ export const cs: Dictionary = {
     },
     schistosoma: {
       name: 'Schistosoma',
-      description: 'Boss: obrovská a pomalá, regeneruje se. Opsonizace regeneraci zastaví, pohltit ji nelze.',
+      description: 'Boss: obrovská a pomalá, regeneruje se. Opsonizace regeneraci zastaví, pohltit ji nelze. Nepusť ji k uzlině!',
     },
   },
   notices: {

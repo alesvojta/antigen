@@ -1380,10 +1380,12 @@ function destroyPathogen(state: RunState, pathogen: PathogenState): void {
   }
 }
 
-/** Creates a Pathogen at full HP for its Pathogen Type, scaled to `wave`. */
+/** Creates a Pathogen at full HP for its Pathogen Type, scaled to `wave` (a boss also by `hpGrowthPerBossWave`). */
 function addPathogen(state: RunState, pathogenTypeId: PathogenTypeId, x: number, y: number, wave: number): void {
-  const { pathogenTypes, waves } = state.config;
-  const hp = pathogenTypes[pathogenTypeId].hp * waves.hpGrowth ** (wave - 1);
+  const { pathogenTypes, waves, bossWave } = state.config;
+  const { hp: baseHp, boss } = pathogenTypes[pathogenTypeId];
+  const bossGrowth = boss ? boss.hpGrowthPerBossWave ** (wave / bossWave.interval - 1) : 1;
+  const hp = baseHp * waves.hpGrowth ** (wave - 1) * bossGrowth;
   state.pathogens.push({
     id: state.nextEntityId++,
     pathogenTypeId,
@@ -1476,11 +1478,14 @@ function expireStatuses(state: RunState, dt: number): void {
   }
 }
 
+/** Every Pathogen in contact damages the Lymph Node; a boss also takes a share of its max HP. */
 function dealContactDamage(state: RunState, dt: number): void {
   const { pathogenTypes } = state.config;
   for (const pathogen of state.pathogens) {
     if (!pathogen.inContact) continue;
-    const damage = pathogenTypes[pathogen.pathogenTypeId].contactDamagePerSecond * dt;
+    const { contactDamagePerSecond, boss } = pathogenTypes[pathogen.pathogenTypeId];
+    const maxHpShare = (boss?.contactMaxHpFractionPerSecond ?? 0) * state.lymphNode.maxHp;
+    const damage = (contactDamagePerSecond + maxHpShare) * dt;
     state.lymphNode.hp = Math.max(0, state.lymphNode.hp - damage);
   }
 }

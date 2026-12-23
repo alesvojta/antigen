@@ -176,7 +176,7 @@ Stačí poznámky u čísla hesla (E1–E19) nebo zajímavosti (F1–F20), třeb
 
 **Jak to funguje:** Schistosoma neboli krevnička je cizopasný červ, krevní motolice. Její larvy plavou ve sladké vodě, provrtají se kůží a putují krevním řečištěm. Dospělí červi žijí v cévách a většinu škod způsobuje reakce těla na jejich vajíčka.
 
-**Ve hře:** Schistosoma je boss každé vlny s bossem: obrovská, pomalá a regeneruje se. Opsonizace její regeneraci zastaví a pohltit ji nelze.
+**Ve hře:** Schistosoma je boss každé vlny s bossem: obrovská, pomalá a regeneruje se. Opsonizace její regeneraci zastaví a pohltit ji nelze. Když doleze k uzlině, rychle ji ničí.
 
 **Ve skutečnosti:** Schistosoma není mikrob, ale mnohobuněčný živočich, mnohem větší než kterákoli imunitní buňka, takže ji fagocyty spolknout nemůžou. Před imunitou se schovává tak, že se pokrývá molekulami, které vypadají jako vlastní molekuly těla. Hra z toho dělá regeneraci, kterou protilátky zastaví.
 

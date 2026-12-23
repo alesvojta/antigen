@@ -48,3 +48,29 @@ Podrobnosti o Boss Wave a bossovi Schistosoma (vlastnosti, Memory Payout, hláš
   - Obrazovka Memory Tree ukazuje celkový počet poražených bossů (nové pole v MetaProgress a v uložené hře).
   - Hláška porážky: „Boss Schistosoma byl poražen“ (EN „Boss Schistosoma defeated“), aby čeština nezávisela na rodu jména bosse.
   - Sledovat: pokud B Cell zastaví regeneraci vždy hned, regenerace nic neznamená. Zatím se nemění, protože bez B Cell regenerace boss prodlužuje. Ověřit, až budou hráči hrát i bez B Cell.
+
+## Silnější boss (dojmy z hraní po M5-5, 2026-12-23)
+
+- **Dojem:** boss je slabý a nepředstavuje výzvu.
+- **Zjištění (headless bot, Adaptations Runů 4–24, seedy 10–15):** od Runu 8 umíral boss Wave 10 dřív, než došel k Lymph Node, a boss Wave 20 od Runu 16 za 12–17 s. A i když došel, 10 poškození/s proti 2 000–7 000 max. HP uzliny nic neznamenalo.
+- **Rozhodnutí:**
+  - HP 80 → 100.
+  - `hpGrowthPerBossWave` 1,8: každý další boss má navíc 1,8× HP (Wave 20 ×1,8, Wave 30 ×3,24), aby držel krok s milníky Levelů.
+  - `contactMaxHpFractionPerSecond` 0,04: v kontaktu bere kromě 10/s ještě 4 % max. HP uzliny za sekundu. Hrozba tak neslábne s Resilience ani Run Upgrade Maximální HP. Bez regenerace uzlina vydrží nejvýš 25 s.
+  - Rychlost, regenerace, odměna a pravidla (Opsonization, Engulf, Slow) se nemění. Legenda a Entry varují před kontaktem.
+- **Výsledek (poraženo ze seedů, které na bosse došly / průměrná doba zabití / průměrný kontakt):**
+
+| Adaptations Runu | Wave 10 | Wave 20 | Wave 30 |
+|---|---|---|---|
+| 4 | 6/6, 24 s, 7,8 s | – | – |
+| 6 | 6/6, 27 s, 10,6 s | – | – |
+| 10 | 6/6, 12 s, 0 s | – | – |
+| 13 | 6/6, 11 s, 0 s | 0/6, –, 4,5 s | – |
+| 16 | 6/6, 9 s, 0 s | 4/6, 23 s, 10,2 s | – |
+| 19 | 6/6, 8 s, 0 s | 6/6, 17 s, 0,2 s | 0/6, –, 7,7 s |
+| 24 | 6/6, 7 s, 0 s | 6/6, 15 s, 0 s | 4/6, 31 s, 15,8 s |
+| 30 | 6/6, 6 s, 0 s | 6/6, 13 s, 0 s | 5/6, 27 s, 11,9 s |
+
+  Boss je tedy zkouška pokaždé, když k jeho Wave hráč dojde poprvé, a později ho přeroste. Run 10 bota dojde do Wave 19 (cíl 16–20). Strop bota klesl z Wave 33 zhruba na 31–33.
+- **HP nad 100 nebo 5 % v kontaktu** porušují cíle v `headless.test.ts` (Slot Sites, Abilities, Dendritic Cell), prahy se neměnily.
+- **Připravená páka, kdyby boss zůstal slabý:** svlékání povrchu (tegumentu) při 66 % a 33 % HP, které shodí Opsonization a na chvíli obnoví regeneraci. Řešilo by to i to, že regeneraci s B Cell hráč skoro nevidí.

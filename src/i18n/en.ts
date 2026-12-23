@@ -89,7 +89,7 @@ export const en = {
     },
     schistosoma: {
       name: 'Schistosoma',
-      description: 'Boss: huge and slow, regenerates. Opsonization stops the regeneration; it cannot be engulfed.',
+      description: 'Boss: huge and slow, regenerates. Opsonization stops the regeneration; it cannot be engulfed. Keep it away from the Lymph Node!',
     },
   },
   notices: {

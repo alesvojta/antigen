@@ -138,7 +138,7 @@ export const en: ImmunopediaTexts = {
       summary:
         'Schistosoma is a parasitic worm, a blood fluke. Its larvae swim in fresh water, bore through the skin and travel through the bloodstream. Adult worms live in blood vessels, and most of the harm is caused by the body’s reaction to their eggs.',
       inGame:
-        'Schistosoma is the boss of every Boss Wave: huge, slow and regenerating. Opsonization stops its regeneration, and it cannot be Engulfed.',
+        'Schistosoma is the boss of every Boss Wave: huge, slow and regenerating. Opsonization stops its regeneration, and it cannot be Engulfed. Once it reaches the Lymph Node, it destroys it quickly.',
       inReality:
         'Schistosoma is not a microbe but a multicellular animal, far larger than any immune cell, so phagocytes cannot swallow it. It hides from the immune system by covering itself with molecules that look like the body’s own; the game turns this into regeneration that antibodies can stop.',
       funFact: 'Schistosoma is the only fluke that infects people by boring through the skin; all others are swallowed.',
