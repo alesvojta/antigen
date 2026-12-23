@@ -13,10 +13,7 @@ export const en = {
     waveLabel: 'Wave',
     /** The marker in the battlefield HUD while the current Wave is a Boss Wave. */
     bossWave: 'Boss Wave',
-    /** The battlefield HUD (Wave and ATP) for screen readers. */
-    battlefieldLabel: 'Wave and ATP',
     atp: 'ATP',
-    memory: 'Memory',
     lymphNodeHp: 'Lymph Node',
     hpValue: '{hp} / {maxHp} HP',
     elapsed: 'Time',

@@ -284,7 +284,7 @@ M5 se dělí na kroky (pořadí rozhodnuto 2026-12-22). Playtest s dalšími hr�
 
 #### Dojmy z hraní (po M5-5, 2026-12-23)
 
-- Wave a ATP byly dvakrát. **Rozhodnutí:** jen v HUD na bojišti, z panelu pryč ([progressive-reveal.md](docs/design/progressive-reveal.md)).
+- Wave a ATP byly dvakrát. **Rozhodnutí:** jen v HUD na bojišti, z panelu pryč. Později téhož dne: ATP se přesunulo z HUD do nadpisu rozbalených Run Upgrades, zůstatek Memory je jen v Memory Tree ([progressive-reveal.md](docs/design/progressive-reveal.md)).
 - Boss byl slabý. **Rozhodnutí:** víc HP, růst s každým bossem a kontakt podle max. HP uzliny ([boss-wave.md](docs/design/boss-wave.md#silnější-boss-dojmy-z-hraní-po-m5-5-2026-12-23)).
 - Hustý roj zakrýval Immune Cells. **Rozhodnutí:** roj nad Slotem pod kurzorem nebo s otevřenou nabídkou zprůhlední ([pathogens.md](docs/design/pathogens.md#prolnutí-roje-nad-slotem-dojmy-z-hraní-po-m5-5-2026-12-23)).
 - Tablet: dvojité ťuknutí nepřibližuje, obrazovka v běžícím Runu nezhasne. Pravé tlačítko myši je vypnuté ([accessibility.md](docs/design/accessibility.md#tablet-a-pravé-tlačítko-dojmy-z-hraní-po-m5-5-2026-12-23)).

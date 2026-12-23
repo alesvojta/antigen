@@ -2,13 +2,25 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { config, type GameConfig } from '../data/config';
 import { setLanguage } from '../i18n';
 import { createRun, type Run } from '../sim';
-import { affordableRunUpgradeCount, regenerationValueText } from './runUpgradeView';
+import { affordableRunUpgradeCount, atpText, regenerationValueText } from './runUpgradeView';
 
 beforeEach(() => setLanguage('en'));
 afterEach(() => setLanguage('en'));
 
 // Base costs: damage 5, maxHp 5, attackSpeed 8, regeneration 8, range 10, atpGain 15.
 const withAtp = (run: Run, atp: number): Run => ({ ...run, atp });
+
+describe('atpText', () => {
+  it('rounds the ATP down, so the shown amount is affordable', () => {
+    expect(atpText({ atp: 6.97 })).toBe('6');
+  });
+
+  it('formats large numbers for the current language', () => {
+    expect(atpText({ atp: 1234.9 })).toBe('1.23K');
+    setLanguage('cs');
+    expect(atpText({ atp: 1234.9 })).toBe('1,23K');
+  });
+});
 
 describe('affordableRunUpgradeCount', () => {
   it('counts the Run Upgrades the current ATP can buy', () => {

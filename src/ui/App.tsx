@@ -147,8 +147,6 @@ export function App({
   const ended = run.runEnd !== null || screen !== 'run' || controller.immunopediaOpen;
   // Progressive reveal: speeds appear only once Acceleration unlocks more than 1×.
   const unlockedSpeeds = speeds.filter((speed) => speed <= controller.maxSpeed);
-  // Memory appears after the first Run End.
-  const showMemory = progress.bestWave > 0 || progress.memory > 0;
   const latestNotice = runNotice(run, progress.adaptations);
   const notice = latestNotice && noticeContent(latestNotice);
 
@@ -243,17 +241,11 @@ export function App({
           </div>
         </header>
 
-        {/* Wave and ATP are in the battlefield HUD only (docs/design/progressive-reveal.md). */}
+        {/* Wave is in the battlefield HUD, ATP on the Run Upgrades heading, Memory on the Memory Tree (docs/design/progressive-reveal.md). */}
         <dl class="hud">
-          {showMemory && (
-            <>
-              <dt>{t('hud.memory')}</dt>
-              <dd>{formatNumber(progress.memory, language)}</dd>
-            </>
-          )}
           <dt>{t('hud.lymphNodeHp')}</dt>
-          <dd>
-            {formatLymphNodeHp(lymphNode.hp, lymphNode.maxHp)}
+          <dd>{formatLymphNodeHp(lymphNode.hp, lymphNode.maxHp)}</dd>
+          <dd class="hud-hp-bar">
             <meter min={0} max={lymphNode.maxHp} low={lymphNode.maxHp * 0.3} high={lymphNode.maxHp * 0.6} optimum={lymphNode.maxHp} value={lymphNode.hp} />
           </dd>
           <dt>{t('hud.elapsed')}</dt>

@@ -2,13 +2,15 @@ import type { ComponentChildren } from 'preact';
 
 /**
  * A side panel section whose heading collapses it (a saved UI preference).
- * While collapsed, the heading shows an optional compact summary instead.
+ * While collapsed, the heading shows an optional compact summary instead; while
+ * expanded, it can show an `expandedSummary` in the same place.
  */
 export function CollapsibleSection({
   id,
   class: className,
   title,
   summary,
+  expandedSummary,
   collapsed,
   onCollapsedChange,
   children,
@@ -18,10 +20,12 @@ export function CollapsibleSection({
   class: string;
   title: string;
   summary?: string;
+  expandedSummary?: ComponentChildren;
   collapsed: boolean;
   onCollapsedChange: (collapsed: boolean) => void;
   children: ComponentChildren;
 }) {
+  const shownSummary = collapsed ? summary : expandedSummary;
   const contentId = `${id}-content`;
   return (
     <section class={`collapsible-section ${className}`}>
@@ -35,7 +39,7 @@ export function CollapsibleSection({
         >
           <span class="chevron" aria-hidden="true" />
           <span>{title}</span>
-          {collapsed && summary !== undefined && <span class="section-summary">{summary}</span>}
+          {shownSummary !== undefined && <span class="section-summary">{shownSummary}</span>}
         </button>
       </h2>
       <div id={contentId} hidden={collapsed}>

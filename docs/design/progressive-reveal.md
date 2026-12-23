@@ -4,7 +4,7 @@ Navazuje na DESIGN.md, sekce UX „Onboarding“ (žádný tutoriál, panel se o
 
 ## Inventura (před M4-3)
 
-Už se odhalovalo: rychlosti až s Acceleration, Memory v HUD až po prvním Run End, lišta Abilities až s první Ability, motivy Slot Sites až s prvním Slotem, okno Poškození a panel Imunitní buňky až s prvním Immune Cell Type, Rezistence až s Mutation.
+Už se odhalovalo: rychlosti až s Acceleration, lišta Abilities až s první Ability, motivy Slot Sites až s prvním Slotem, okno Poškození a panel Imunitní buňky až s prvním Immune Cell Type, Rezistence až s Mutation.
 
 Zbytečně brzy se ukazovalo:
 - **Memory Tree po prvním Runu:** 11 Adaptations najednou, přičemž hráč má asi 27 Memory a koupí dvě.
@@ -36,7 +36,8 @@ Co v prvním Runu zůstává: legenda Pathogenů (hned relevantní), tlačítko 
 
 ## Rozhodnutí M5-1: HUD na bojišti a místo pro okna
 
-- **HUD na bojišti:** hráči hrají přes nabídku Slotu a pravý panel přehlížejí, proto Wave a ATP jsou i nahoře uprostřed bojiště (malá poloprůhledná lišta jako plovoucí okna, písmo 13,6 px). ATP zaokrouhlené dolů. V Boss Wave je u čísla Wave červený štítek „Vlna s bossem“. Po dojmech z hraní (po M5-5) jsou Wave a ATP jen tady, z panelu zmizely jako dvojí informace.
+- **HUD na bojišti:** hráči hrají přes nabídku Slotu a pravý panel přehlížejí, proto je Wave nahoře uprostřed bojiště (malá poloprůhledná lišta jako plovoucí okna, písmo 13,6 px). V Boss Wave je u čísla Wave červený štítek „Vlna s bossem“. Po dojmech z hraní (po M5-5) je Wave jen tady, z panelu zmizela jako dvojí informace.
+- **ATP a Memory (z hraní, 2026-12-23):** ATP (zaokrouhlené dolů) je v nadpisu Run Upgrades v panelu, když je seznam rozbalený; sbalený ukazuje počet dostupných nákupů. V HUD na bojišti už není. Zůstatek Memory je jen v Memory Tree, během Runu se s ním nedá nic dělat.
 - HUD je jen během hry, stejně jako plovoucí okna: ne na Run End (překryv shrnutí) ani v Memory Tree. Logika v `battlefieldHudView.ts`.
 - **Pauza** se ukazuje jako štítek „Pozastaveno“ přímo v HUD, ne jako samostatný odznak pod ním: na úzkém bojišti by odznak ležel přes legendu Pathogenů a okna by při každé pauze poskakovala. **Hlášky** (Mutation, Boss Wave…) jsou hned pod HUD ve stejném sloupci, takže je HUD nepřekryje ani zalomený.
 - HUD má po stranách místo pro tlačítko Immunopedie (vpravo nahoře). Na velmi úzkém bojišti (Boss Wave, pauza, 360 px) se zalomí na dva řádky.

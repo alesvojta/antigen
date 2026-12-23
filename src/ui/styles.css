@@ -172,10 +172,16 @@ button:focus-visible {
   font-variant-numeric: tabular-nums;
 }
 
+/* The Lymph Node's HP bar: a thin line across the whole panel under its label and value. */
+.hud .hud-hp-bar {
+  grid-column: 1 / -1;
+}
+
 .hud meter {
   display: block;
   width: 100%;
-  margin-top: 0.2rem;
+  /* Browsers draw the bar at about half of this height. */
+  height: 0.75rem;
 }
 
 .controls {
@@ -238,11 +244,13 @@ button:focus-visible {
 
 /* A section heading that collapses its section (aria-expanded), styled like the plain h2. */
 .section-toggle {
-  width: 100%;
+  /* The hover background reaches past the text on both sides; the text stays aligned with the panel. */
+  width: calc(100% + 1rem);
+  margin-inline: -0.5rem;
   display: flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.1rem 0;
+  padding: 0.25rem calc(0.5rem - 1px);
   background: transparent;
   border-color: transparent;
   font-size: inherit;
@@ -254,7 +262,6 @@ button:focus-visible {
 }
 
 .section-toggle:hover:not(:disabled) {
-  background: transparent;
   color: var(--accent);
 }
 
@@ -279,6 +286,11 @@ button:focus-visible {
   letter-spacing: normal;
   font-weight: normal;
   font-variant-numeric: tabular-nums;
+}
+
+.atp-balance {
+  color: #dce6f0;
+  font-weight: 600;
 }
 
 .collapsible-section h2:has(.section-toggle[aria-expanded='false']) {

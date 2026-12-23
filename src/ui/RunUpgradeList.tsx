@@ -3,7 +3,7 @@ import type { GameController } from '../game/controller';
 import { formatNumber, formatStat, getLanguage, t, type FormatStatOptions } from '../i18n';
 import { runUpgradeStat, tissueRepair } from '../sim';
 import { CollapsibleSection } from './CollapsibleSection';
-import { affordableRunUpgradeCount, regenerationValueText } from './runUpgradeView';
+import { affordableRunUpgradeCount, atpText, regenerationValueText } from './runUpgradeView';
 
 /**
  * Attack speed and the ATP Gain multiplier show two decimals, so their small
@@ -12,7 +12,7 @@ import { affordableRunUpgradeCount, regenerationValueText } from './runUpgradeVi
 const twoDecimals: FormatStatOptions = { smallValueDecimals: 2 };
 const statFormat: Partial<Record<RunUpgradeId, FormatStatOptions>> = { attackSpeed: twoDecimals, atpGain: twoDecimals };
 
-/** Run Upgrades of the Lymph Node; the heading collapses the section (a saved UI preference). */
+/** Run Upgrades of the Lymph Node; the heading collapses the section (a saved UI preference) and shows the ATP while expanded. */
 export function RunUpgradeList({
   controller,
   disabled,
@@ -36,6 +36,11 @@ export function RunUpgradeList({
       summary={t('runUpgrades.affordableSummary', {
         affordable: formatNumber(ended ? 0 : affordableRunUpgradeCount(run), language),
       })}
+      expandedSummary={
+        <>
+          {t('hud.atp')} <strong class="atp-balance">{atpText(run)}</strong>
+        </>
+      }
       collapsed={collapsed}
       onCollapsedChange={onCollapsedChange}
     >
