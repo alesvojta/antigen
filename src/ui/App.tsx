@@ -243,12 +243,8 @@ export function App({
           </div>
         </header>
 
+        {/* Wave and ATP are in the battlefield HUD only (docs/design/progressive-reveal.md). */}
         <dl class="hud">
-          <dt>{t('hud.waveLabel')}</dt>
-          <dd>{formatNumber(run.wave, language)}</dd>
-          <dt>{t('hud.atp')}</dt>
-          {/* Rounded down: Run Upgrade costs are whole ATP, so "6 ATP" shown means a 6 ATP cost is affordable. */}
-          <dd>{formatNumber(Math.floor(run.atp), language)}</dd>
           {showMemory && (
             <>
               <dt>{t('hud.memory')}</dt>

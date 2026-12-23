@@ -36,7 +36,7 @@ Co v prvním Runu zůstává: legenda Pathogenů (hned relevantní), tlačítko 
 
 ## Rozhodnutí M5-1: HUD na bojišti a místo pro okna
 
-- **HUD na bojišti:** hráči hrají přes nabídku Slotu a pravý panel přehlížejí, proto Wave a ATP jsou i nahoře uprostřed bojiště (malá poloprůhledná lišta jako plovoucí okna, písmo 13,6 px). ATP zaokrouhlené dolů jako v panelu. V Boss Wave je u čísla Wave červený štítek „Vlna s bossem“. HUD v panelu zůstává beze změny.
+- **HUD na bojišti:** hráči hrají přes nabídku Slotu a pravý panel přehlížejí, proto Wave a ATP jsou i nahoře uprostřed bojiště (malá poloprůhledná lišta jako plovoucí okna, písmo 13,6 px). ATP zaokrouhlené dolů. V Boss Wave je u čísla Wave červený štítek „Vlna s bossem“. Po dojmech z hraní (po M5-5) jsou Wave a ATP jen tady, z panelu zmizely jako dvojí informace.
 - HUD je jen během hry, stejně jako plovoucí okna: ne na Run End (překryv shrnutí) ani v Memory Tree. Logika v `battlefieldHudView.ts`.
 - **Pauza** se ukazuje jako štítek „Pozastaveno“ přímo v HUD, ne jako samostatný odznak pod ním: na úzkém bojišti by odznak ležel přes legendu Pathogenů a okna by při každé pauze poskakovala. **Hlášky** (Mutation, Boss Wave…) jsou hned pod HUD ve stejném sloupci, takže je HUD nepřekryje ani zalomený.
 - HUD má po stranách místo pro tlačítko Immunopedie (vpravo nahoře). Na velmi úzkém bojišti (Boss Wave, pauza, 360 px) se zalomí na dva řádky.

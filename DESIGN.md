@@ -67,6 +67,7 @@ Podrobnosti: [docs/design/slot-sites.md](docs/design/slot-sites.md).
 - Regeneruje se a Opsonization regeneraci zastaví. Nedá se pohltit a Slow na něj působí poloviční silou.
 - Poražený boss přidá Memory. Run End i Memory Tree ukazují poražené bosse.
 - Boss má vlastní červený pruh HP s ikonou stavu regenerace.
+- Každý další boss má navíc 1,8× HP a v kontaktu bere 4 % max. HP uzliny za sekundu, takže je hrozbou i v pozdní hře.
 
 Podrobnosti: [docs/design/boss-wave.md](docs/design/boss-wave.md).
 
@@ -278,5 +279,13 @@ M5 se dělí na kroky (pořadí rozhodnuto 2026-12-22). Playtest s dalšími hr�
 
 - HUD na bojišti, Boss Wave, pauza v HUD, přetahování oken i značky v roji jsou v pořádku.
 - Sekci Imunitní buňky v panelu hráč skoro nepoužíval a v pozdní hře přetékala do strany. **Rozhodnutí:** sekce je jen přehled (Level, statistiky, ◆ u dostupné Differentiation, klik vybere Slot), nákupy jen v nabídce Slotu. Viz [immune-cells.md](docs/design/immune-cells.md).
-- Chyběl viditelný přehled Levelů. **Rozhodnutí:** přehled v panelu a po výběru Slotu svítí uprostřed buňky číslo Levelu (zelené, zlaté při dostupné Differentiation). Trvalé štítky na bojišti zatím ne, rušily by.
+- Chyběl viditelný přehled Levelů. **Rozhodnutí:** přehled v panelu a po výběru Slotu svítí uprostřed buňky číslo Levelu (zelené, zlaté při dostupné Differentiation). Trvalé štítky na bojišti zatím ne, rušily by. Po M5-5 (2026-12-23) číslo svítí už při najetí myší.
 - Štítek prezentace v nabídce Slotu je vždy na vlastním řádku bez odsazení.
+
+#### Dojmy z hraní (po M5-5, 2026-12-23)
+
+- Wave a ATP byly dvakrát. **Rozhodnutí:** jen v HUD na bojišti, z panelu pryč ([progressive-reveal.md](docs/design/progressive-reveal.md)).
+- Boss byl slabý. **Rozhodnutí:** víc HP, růst s každým bossem a kontakt podle max. HP uzliny ([boss-wave.md](docs/design/boss-wave.md#silnější-boss-dojmy-z-hraní-po-m5-5-2026-12-23)).
+- Hustý roj zakrýval Immune Cells. **Rozhodnutí:** roj nad Slotem pod kurzorem nebo s otevřenou nabídkou zprůhlední ([pathogens.md](docs/design/pathogens.md#prolnutí-roje-nad-slotem-dojmy-z-hraní-po-m5-5-2026-12-23)).
+- Tablet: dvojité ťuknutí nepřibližuje, obrazovka v běžícím Runu nezhasne. Pravé tlačítko myši je vypnuté ([accessibility.md](docs/design/accessibility.md#tablet-a-pravé-tlačítko-dojmy-z-hraní-po-m5-5-2026-12-23)).
+- Druhé kolo: průhlednost roje sedí. Boss působí silněji, čísla zůstávají a dál se sleduje.

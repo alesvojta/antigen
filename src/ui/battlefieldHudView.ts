@@ -4,7 +4,7 @@ import { isBossWave, type Run } from '../sim';
 /** The compact HUD at the top centre of the battlefield (docs/design/progressive-reveal.md, Rozhodnutí M5-1). */
 export interface BattlefieldHud {
   readonly wave: string;
-  /** Rounded down like the panel: Run Upgrade costs are whole ATP. */
+  /** Rounded down: Run Upgrade costs are whole ATP, so "6 ATP" shown means a 6 ATP cost is affordable. */
   readonly atp: string;
   /** The Boss Wave label while the current Wave is one, else null. */
   readonly bossWave: string | null;
