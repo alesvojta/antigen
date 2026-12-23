@@ -9,10 +9,10 @@ Podrobnosti o Immunopedii (Entries, odemykání, obrazovka, zdroje) a Facts na R
   - **Imunitní buňky:** Macrophage, Neutrophil, B Cell, Dendritic Cell a ke každé jedna Entry o její Differentiation. Ta popíše obě varianty dvojice (M1/M2, NETotic/Degranulating, Plasma/Memory B Cell, Conventional/Plasmacytoid) a přizná, kde se hra odchyluje.
   - **Patogeny:** Streptococcus, Influenza, Candida (se sporami), Schistosoma.
   - **Mechaniky:** Resistance a Mutation, Fever, Inflammation, Vaccination, imunologická Memory, Apoptosis.
-  - Herní efekty bez vlastní Entry patří do Entry své Immune Cell: Engulf k Macrophage, oxidační výbuch k Neutrophil, Opsonization k B Cell, Antigen Presentation k Dendritic Cell, NETs a Degranulation k Differentiation Neutrophilu.
-  - Proč ne Entry na každý pojem: 19 Entries se dá dopsat i ověřit odborníkem a každý herní pojem v nich má místo. Rozšiřování přijde s novým obsahem.
+  - Herní efekty bez vlastní Entry patří do Entry své Immune Cell: Engulf k Macrophage, oxidační vzplanutí k Neutrophil, Opsonization k B Cell, Antigen Presentation k Dendritic Cell, NETs a Degranulation k Differentiation Neutrophilu.
+  - Proč ne Entry na každý pojem: 19 Entries se dá dopsat i ověřit a každý herní pojem v nich má místo. Rozšiřování přijde s novým obsahem.
 - **Obsah Entry:** název, „jak to funguje“ (2–4 krátké věty), „ve hře“, „ve skutečnosti“ (přizná odchylky hry), zajímavost a aspoň jeden zdroj. Texty jsou pro hráče 12+, v samostatných souborech na jazyk (`src/i18n/immunopedia/en.ts`, `cs.ts`). Zdroje jsou v datech a nepřekládají se.
-- **Zdroje:** primárně OpenStax Microbiology a OpenStax Biology 2e (volně dostupné, odkaz na konkrétní kapitolu), doplňkově přehledy CDC/WHO u patogenů. Před vydáním obsah zkontroluje odborník (M5).
+- **Zdroje:** primárně OpenStax Microbiology a OpenStax Biology 2e (volně dostupné, odkaz na konkrétní kapitolu), doplňkově přehledy CDC/WHO u patogenů. Kontrola obsahu viz [níže](#kontrola-obsahu-pomocí-ai-m5).
 - **Odemykání při prvním setkání** (trvalé, v uložené hře):
   - Lymph Node: hned na začátku prvního Runu.
   - Immune Cell Type: při prvním umístění. Differentiation: při první Differentiation dané Immune Cell Type.
@@ -27,28 +27,40 @@ Podrobnosti o Immunopedii (Entries, odemykání, obrazovka, zdroje) a Facts na R
 
 ## Mimo rozsah M4-2
 
-- Skutečné ilustrace (M5) a kontrola odborníkem (M5).
+- Skutečné ilustrace (M5) a kontrola obsahu (M5).
 - Kvízy (po MVP).
 
 ## Obsah a zdroje (M4-2)
 
 19 Entries a 20 Facts v EN i CS, každá položka má aspoň jeden zdroj: 28 sekcí OpenStax Microbiology a Biology 2e, přehledy CDC a WHO, dva přehledové články v PMC (M1/M2 makrofágy, plazmacytoidní dendritické buňky) a mykologický atlas University of Adelaide (Candida). Všechny URL byly ověřené proti textu zdroje. `inGame` neuvádí čísla balancu, `inReality` přiznává odchylky hry.
 
-### K ověření odborníkem (M5)
+## Kontrola obsahu pomocí AI (M5)
 
-1. Differentiation Neutrophilu: „tentýž neutrofil může pohlcovat, degranulovat nebo vymrštit síť“. OpenStax uvádí všechny tři mechanismy, ale ne, že je umí každý neutrofil.
-2. Differentiation Dendritic Cell: pDC „opouštějí kostní dřeň hotové“ (Reizis 2019 zmiňuje i přeměnu in vitro). Vazba interferon → pomalejší Mutation je herní zjednodušení a tak je i popsaná.
-3. Schistosoma: maskování molekulami podobnými hostiteli doložené pro helminty obecně (OpenStax 15.4), ne konkrétně pro schistosomu.
-4. Candida: termín „blastospora“ (= blastokonidie) je ze zdroje Adelaide, OpenStax popisuje jen pučení.
-5. Fact `bacteriaDoubling`: „za sedm hodin přes dva miliony“ je výpočet (2^21) z doloženého zdvojení za 20 minut.
-6. Fact `bacteriaInTheBody`: poměr bakterií a lidských buněk zhruba 1 : 1, starší odhad 10 : 1.
-7. Immunological Memory: „některé nemoci prodělá člověk obvykle jen jednou“ nemá přímou citaci.
-8. Fact `antibioticsAndGutBacteria`: zdroj používá název Clostridium difficile, dnes Clostridioides difficile.
-9. Dendritic Cell, zajímavost: „antigen pro T-lymfocyty prezentují jen tři druhy buněk“ (profesionální APC), možná upřesnit.
-10. Fact `strepStrains`: třídění podle povrchových bílkovin (Lancefieldová, 1933) je zjednodušené.
-11. Pravopis „T-lymfocyty“ a „B-lymfocyt“ se spojovníkem.
+Odborník na kontrolu není. Texty proto 2026-12-22 nezávisle posoudily Claude, ChatGPT a Grok a 2026-12-23 se jejich připomínky zapracovaly do CS i EN. **Nikde (hra, README, web) neuvádíme, že texty zkontroloval odborník.** Shoda více AI není důkaz: o sporných tvrzeních rozhodoval text zdroje.
 
-Podklad pro odborníka s celým českým obsahem a těmito body je v [expert-review.md](../expert-review.md). Po úpravě textů ho přegenerovat (výpis z `src/i18n/immunopedia/cs.ts` a `src/data/immunopedia.ts`).
+**Hlavní opravy:**
+
+- Antigen Presentation aktivuje T-lymfocyty. B-lymfocyty poznávají celý antigen samy a pomáhají jim T-lymfocyty. Tři druhy buněk jsou jen *profesionální* antigen prezentující buňky.
+- Lymfocyty se patogen neučí poznávat, vyberou a namnoží se ty, které ho poznat umějí.
+- Mnoho tkáňových makrofágů pochází z embryonálního vývoje, ne z monocytů.
+- Lancefieldová třídila streptokoky podle sacharidů buněčné stěny, M protein rozlišuje typy uvnitř skupiny A.
+- Paměť může zabrat i na příbuzný patogen (kravské a pravé neštovice). Po infekci přežívá i část plazmatických buněk.
+- Schistosoma se maskuje hostitelskými molekulami (doloženo přímo pro ni) a povrch obnovuje z kmenových buněk. Vymyšlené je jen to, že regeneraci zastaví protilátky.
+- Zmírněná tvrzení: sítě NET, očkování (i mRNA a vzteklina), variolace v Číně, rezistence na penicilin, Candida, násobek protilátek při druhé odpovědi.
+- Názvosloví: oxidační **vzplanutí** (dřív výbuch), blastokonidie, Clostridioides difficile.
+
+**Kde jsme se od připomínek odchýlili:**
+
+- Rezistence na penicilin bez konkrétního roku: recenze a zdroje uvádějí 1942, 1944 i 1945. „Většina“ místo „přes 90 %“, podíl se liší podle země a období.
+- Horečka: zůstává 42 °C (OpenStax), jen už ne jako ostrá hranice. Návrh 41 °C byl bez zdroje.
+- Brzlík: „asi 95 %“ podle Palmera (2003), ne 98 %.
+- Delší život plazmatických buněk z opakované infekce uvádí OpenStax 18.4, přidalo se jen „obvykle“.
+- pDC „opouštějí kostní dřeň už hotové“ a makrofágy „se později promění“ zůstávají, zdroje je podporují.
+- Kurzíva latinských názvů se nezavádí, texty hry jsou bez formátování.
+
+OpenStax byl u některých tvrzení sám nepřesný nebo zastaralý (původ makrofágů, Lancefieldová, 10. století v Číně, rok 1945), proto u nich přibyly přesnější zdroje. Stránku CDC k typům emm nešlo automaticky otevřít, počet přes 275 je z výsledku vyhledávání této stránky.
+
+Podklad s celým českým obsahem je v [content-review.md](../content-review.md). Po úpravě textů ho přegenerovat (výpis z `src/i18n/immunopedia/cs.ts` a `src/data/immunopedia.ts`).
 
 ## Implementace M4-2
 

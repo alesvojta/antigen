@@ -117,7 +117,7 @@ Konkrétní instance Pathogen Type na bojišti, která se pohybuje k Lymph Node.
 _Avoid_: Enemy, Mob, Creep, Germ, Virus (jako obecné označení)
 
 **Candida Spore** (cz: Spora Candidy):
-Pathogen Type, na který se rozpadne zničená Candida. Je malý a rychlý a má málo HP. Odborně jde o blastosporu, což vysvětluje Entry.
+Pathogen Type, na který se rozpadne zničená Candida. Je malý a rychlý a má málo HP. Odborně jde o blastokonidii (starší název blastospora), což vysvětluje Entry.
 _Avoid_: Spore (samostatně), Blastospore, Child, Spawnling
 
 ## Boj
@@ -154,7 +154,7 @@ _Avoid_: Execute, Instakill
 Doba po Engulf, během které Immune Cell neútočí.
 _Avoid_: Cooldown, Stun
 
-**Oxidative Burst** (cz: Oxidační výbuch):
+**Oxidative Burst** (cz: Oxidační vzplanutí):
 Útok Neutrophilu, který poškodí cílový Pathogen i všechny Pathogeny v malém okruhu kolem něj a zpomalí je.
 _Avoid_: Splash, Explosion, AoE
 

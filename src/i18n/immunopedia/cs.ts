@@ -10,14 +10,14 @@ export const cs: ImmunopediaTexts = {
       inGame:
         'Uzlina stojí uprostřed bojiště a sama střílí po patogenech neutrálním poškozením. Brání ji imunitní buňky na pozicích kolem ní. Když padne, run končí kolapsem.',
       inReality:
-        'Skutečná uzlina po ničem nestřílí: je to místo setkání, kde imunitní buňky nacházejí patogeny a učí se je poznávat. Patogeny k ní ani nelezou přes otevřený prostor, přinese je míza.',
+        'Skutečná uzlina po ničem nestřílí: je to místo setkání, kde se najdou a namnoží právě ty lymfocyty, které umějí daný patogen rozpoznat. Patogeny k ní ani nelezou přes otevřený prostor, přinese je míza.',
       funFact:
-        'Slezina funguje jako obří mízní uzlina pro krev: filtruje krev a zachytává v ní patogeny, stejně jako uzliny filtrují mízu.',
+        'Slezina dělá pro krev něco podobného jako uzliny pro mízu: filtruje ji a zachytává v ní patogeny.',
     },
     macrophage: {
       title: 'Makrofág',
       summary:
-        'Makrofág je velká bílá krvinka, která požírá patogeny. Obalí mikroba, vtáhne ho dovnitř do váčku a rozloží ho enzymy. Makrofágy vznikají z monocytů, které opustí krev a usadí se ve tkáních.',
+        'Makrofág je velká bílá krvinka, která požírá patogeny. Obalí mikroba, vtáhne ho dovnitř do váčku a rozloží ho enzymy. Mnoho makrofágů žije ve tkáních už od doby před narozením. Další vznikají z monocytů, které opustí krev, třeba při infekci.',
       inGame:
         'Makrofág dává fagocytózní poškození na krátký dosah. Oslabený patogen pohltí celý a pak chvíli tráví, než znovu zaútočí.',
       inReality:
@@ -28,11 +28,11 @@ export const cs: ImmunopediaTexts = {
     neutrophil: {
       title: 'Neutrofil',
       summary:
-        'Neutrofily jsou bílé krvinky, které rychle spěchají k infekci, hlavně proti bakteriím. Mikroby pohlcují a zabíjejí je jedovatými formami kyslíku, které vznikají při takzvaném oxidačním výbuchu. V zrníčkách nosí další látky proti mikrobům.',
+        'Neutrofily jsou bílé krvinky, které rychle spěchají k infekci, hlavně proti bakteriím. Mikroby pohlcují a zabíjejí je jedovatými formami kyslíku, které vznikají při takzvaném oxidačním vzplanutí. V zrníčkách nosí další látky proti mikrobům.',
       inGame:
-        'Neutrofil dává chemické poškození oxidačním výbuchem: zasáhne cíl i všechny patogeny v malém okruhu kolem něj a nakrátko je zpomalí.',
+        'Neutrofil dává chemické poškození oxidačním vzplanutím: zasáhne cíl i všechny patogeny v malém okruhu kolem něj a nakrátko je zpomalí.',
       inReality:
-        'Skutečný oxidační výbuch probíhá hlavně uvnitř neutrofilu, ve váčku se spolknutým mikrobem, ne jako exploze v okolí. Patogeny nezpomaluje. Zpomalení i plošné poškození přidává hra kvůli hratelnosti.',
+        'Skutečné oxidační vzplanutí probíhá hlavně uvnitř neutrofilu, ve váčku se spolknutým mikrobem, ne jako exploze v okolí. Patogeny nezpomaluje. Zpomalení i plošné poškození přidává hra kvůli hratelnosti.',
       funFact:
         'Jádro neutrofilu je rozdělené na tři až pět laloků spojených tenkými vlákny, takže se pod mikroskopem snadno pozná.',
     },
@@ -43,20 +43,20 @@ export const cs: ImmunopediaTexts = {
       inGame:
         'B-lymfocyt střílí protilátky jako projektily na dlouhý dosah a dává cílené poškození. Zasažený patogen je chvíli opsonizovaný a dostává víc poškození ze všech zdrojů, i od uzliny.',
       inReality:
-        'B-lymfocyt protilátky sám nestřílí. Vypouštějí je do krve a mízy jeho potomci, plazmatické buňky. Protilátky samy patogen skoro nepoškodí: neutralizují ho, označí pro fagocyty a spustí další obranu.',
+        'B-lymfocyt protilátky sám nestřílí. Vypouštějí je do krve a mízy jeho potomci, plazmatické buňky. Protilátky patogen obvykle nezabijí samy: zabrání mu proniknout do buněk, označí ho pro fagocyty a spustí další obranu.',
       funFact:
         'Fagocyt chytá opsonizovaný patogen za nožičku písmene Y na protilátce, zatímco její dvě ramena drží patogen.',
     },
     dendriticCell: {
       title: 'Dendritická buňka',
       summary:
-        'Dendritické buňky hlídají v kůži a sliznicích, kudy do těla vstupuje mnoho patogenů. Patogeny pohlcují, s mízou putují do mízní uzliny a tam ukazují jejich kousky lymfocytům. Tato prezentace antigenu aktivuje T a B lymfocyty proti danému patogenu.',
+        'Dendritické buňky hlídají v kůži a sliznicích, kudy do těla vstupuje mnoho patogenů. Patogeny pohlcují, s mízou putují do mízní uzliny a tam ukazují jejich kousky T-lymfocytům. Tato prezentace antigenu aktivuje T-lymfocyty proti danému patogenu a část z nich pak pomáhá aktivovat B-lymfocyty.',
       inGame:
         'Dendritická buňka neútočí. Její prezentace antigenu zvyšuje poškození imunitních buněk na blízkých pozicích a zmenšuje nárůst rezistence při každé mutaci.',
       inReality:
-        'Dendritické buňky aktivují hlavně lymfocyty, ne sousední makrofágy nebo neutrofily, a pracují hlavně v mízních uzlinách, ne vedle útočníků. Na to, jak patogeny mutují, nemají vliv. Tuhle část si hra vymyslela.',
+        'Dendritické buňky aktivují hlavně T-lymfocyty, ne sousední makrofágy nebo neutrofily. Dělají to v mízních uzlinách, kam kousky patogenů přinesou z místa infekce. Na to, jak patogeny mutují, nemají vliv. Tuhle část si hra vymyslela.',
       funFact:
-        'Antigen tak, aby aktivovaly T-lymfocyty, umějí prezentovat jen tři druhy buněk: dendritické buňky, makrofágy a B-lymfocyty.',
+        'Kousky bílkovin ukazuje na svém povrchu skoro každá buňka těla. Profesionálové na prezentaci antigenu jsou ale jen tři: dendritické buňky, makrofágy a B-lymfocyty.',
     },
     macrophageDifferentiation: {
       title: 'Diferenciace makrofágu',
@@ -76,9 +76,9 @@ export const cs: ImmunopediaTexts = {
       inGame:
         'NETotický neutrofil útočí pomaleji, ale každým útokem rozprostře síť NET, která silně zpomaluje patogeny a sama nepoškozuje. Zásahy degranulujícího neutrofilu způsobují degranulaci, chemické poškození v čase, ale už nezpomalují.',
       inReality:
-        'Nejde o dva různé druhy neutrofilů: tentýž neutrofil může podle situace pohlcovat, degranulovat nebo vymrštit síť. Skutečná síť NET mikroby jen nedrží, její bílkoviny je zabíjejí.',
+        'Nejde o dva různé druhy neutrofilů: neutrofily můžou podle situace pohlcovat, degranulovat nebo vymrštit síť, a při tom často zahynou. Skutečná síť NET mikroby zachytí a její bílkoviny je můžou i zabíjet.',
       funFact:
-        'Sítě NET i jedy z degranulace můžou poškodit i vlastní buňky těla. Tyto škody se ale po skončení infekce opraví.',
+        'Sítě NET i jedy z degranulace můžou poškodit i vlastní buňky těla. Tělo je většinou opraví, ale když je sítí příliš, můžou přispívat ke krevním sraženinám a autoimunitním nemocem.',
     },
     bCellDifferentiation: {
       title: 'Diferenciace B-lymfocytu',
@@ -89,12 +89,12 @@ export const cs: ImmunopediaTexts = {
       inReality:
         'Oba druhy vznikají ze stejných množících se B-lymfocytů a tělo tvoří oba najednou, bez volby. Paměťové B-lymfocyty v první bitvě nebojují. Jejich výhoda se ukáže až při další infekci, kdy se promění v plazmatické buňky a tvoří protilátky, které se váží pevněji.',
       funFact:
-        'Plazmatické buňky z opakované infekce žijí déle než ty z první, takže hladina protilátek zůstává vysoko déle.',
+        'Plazmatické buňky z opakované infekce obvykle žijí déle než ty z první, takže hladina protilátek zůstává vysoko déle.',
     },
     dendriticCellDifferentiation: {
       title: 'Diferenciace dendritické buňky',
       summary:
-        'Dendritických buněk je víc druhů. Konvenční dendritické buňky se specializují na prezentaci antigenu, která aktivuje lymfocyty. Plazmacytoidní dendritické buňky se specializují na poplach proti virům: v krátké době vypustí obrovské množství interferonu.',
+        'Dendritických buněk je víc druhů. Konvenční dendritické buňky se specializují na prezentaci antigenu, která aktivuje T-lymfocyty. Plazmacytoidní dendritické buňky se specializují na poplach proti virům: v krátké době vypustí obrovské množství interferonu.',
       inGame:
         'Konvenční dendritická buňka posiluje sousedy víc, ale už nezpomaluje mutaci. Plazmacytoidní dendritická buňka posiluje sousedy jen trochu, zato mutaci silně zpomaluje.',
       inReality:
@@ -110,7 +110,8 @@ export const cs: ImmunopediaTexts = {
         'Streptokok je základní patogen s průměrnou rychlostí i zdravím. První vlny tvoří jen streptokoky a později doplňují každou vlnu.',
       inReality:
         'Skutečné streptokoky na mízní uzlinu nepochodují, množí se v krku, na kůži nebo v ráně. Některé se fagocytům brání lepkavým pouzdrem nebo povrchovými M proteiny.',
-      funFact: 'Název Streptococcus pochází z řečtiny a znamená „zakroucený řetízek“ podle toho, jak se jeho buňky řadí za sebou.',
+      funFact:
+        'Název Streptococcus pochází z řečtiny: streptos znamená „zakroucený“ a kokkos „zrnko“. Kulaté buňky se totiž řadí za sebou do zakroucených řetízků.',
     },
     influenza: {
       title: 'Chřipka',
@@ -119,8 +120,9 @@ export const cs: ImmunopediaTexts = {
       inGame:
         'Chřipka přichází v rojích: je rychlá a slabá a chodí ve skupinách. Proti ní pomáhá plošné poškození.',
       inReality:
-        'Virus je mnohem menší než kterákoli imunitní buňka a většinu života tráví uvnitř buněk těla, kde se fagocytům schová. Imunitní systém proti němu bojuje hlavně protilátkami, interferonem a zabíjením napadených buněk.',
-      funFact: 'Viry chřipky typu A napadají nejen lidi, ale i prasata, koně, a dokonce velryby a delfíny.',
+        'Virus je mnohem menší než kterákoli imunitní buňka a množí se uvnitř buněk těla, kde se fagocytům schová. Imunitní systém proti němu bojuje hlavně protilátkami, interferonem a zabíjením napadených buněk.',
+      funFact:
+        'Viry chřipky typu A napadají nejen lidi, ale i prasata, koně, a dokonce velryby. Přirozeně ale žijí hlavně v divokých vodních ptácích.',
     },
     candida: {
       title: 'Candida',
@@ -129,9 +131,9 @@ export const cs: ImmunopediaTexts = {
       inGame:
         'Candida je tank: pomalá, velká a odolná. Po zničení se rozpadne na několik malých rychlých spor Candidy.',
       inReality:
-        'Mrtvá Candida se na spory nerozpadá. Kvasinky se množí pučením: z mateřské buňky vyroste menší dceřiná buňka. Těmto pučícím buňkám se říká blastospory a z nich vycházejí spory Candidy ve hře.',
+        'Mrtvá Candida se na spory nerozpadá. Kvasinky se množí pučením: z mateřské buňky vyroste menší dceřiná buňka. Těmto pučícím buňkám se říká blastokonidie a z nich vycházejí spory Candidy ve hře.',
       funFact:
-        'Candida umí měnit podobu: kromě jednotlivých kulatých kvasinkových buněk může růst i jako mnohobuněčná houba s řetízky buněk.',
+        'Candida albicans umí měnit podobu: kromě jednotlivých kulatých buněk může růst i jako řetízky protáhlých buněk nebo dlouhá vlákna.',
     },
     schistosoma: {
       title: 'Schistosoma',
@@ -140,8 +142,9 @@ export const cs: ImmunopediaTexts = {
       inGame:
         'Schistosoma je boss každé vlny s bossem: obrovská, pomalá a regeneruje se. Opsonizace její regeneraci zastaví a pohltit ji nelze. Když doleze k uzlině, rychle ji ničí.',
       inReality:
-        'Schistosoma není mikrob, ale mnohobuněčný živočich, mnohem větší než kterákoli imunitní buňka, takže ji fagocyty spolknout nemůžou. Před imunitou se schovává tak, že se pokrývá molekulami, které vypadají jako vlastní molekuly těla. Hra z toho dělá regeneraci, kterou protilátky zastaví.',
-      funFact: 'Krevničky jsou jediné motolice, které člověka nakazí provrtáním kůže. Všechny ostatní se dostanou do těla s jídlem.',
+        'Schistosoma není mikrob, ale mnohobuněčný živočich, mnohem větší než kterákoli imunitní buňka, takže ji fagocyty spolknout nemůžou. Před imunitou se schovává tak, že se pokrývá molekulami, které vypadají jako vlastní molekuly těla. Poškozený povrch si umí obnovovat pomocí kmenových buněk. Že jeho obnovu zastaví protilátky, si vymyslela hra.',
+      funFact:
+        'Krevničky člověka nakazí provrtáním kůže. Ostatní motolice, které lidem škodí, se do těla dostávají hlavně s jídlem, třeba se syrovou rybou, krabem nebo vodními rostlinami.',
     },
     resistanceMutation: {
       title: 'Rezistence a mutace',
@@ -161,9 +164,9 @@ export const cs: ImmunopediaTexts = {
       inGame:
         'Horečka je schopnost: na krátkou dobu zpomalí všechny patogeny na bojišti. Pak se musí nabít, než ji půjde použít znovu.',
       inReality:
-        'Horečka patogeny při pohybu nezpomaluje, ztěžuje jim život jinak, třeba tím, že brzdí jejich růst. Příliš vysoká horečka je nebezpečná: nad zhruba 42 °C může ohrozit život.',
+        'Horečka patogeny při pohybu nezpomaluje, ztěžuje jim život jinak, třeba tím, že brzdí jejich růst. Velmi vysoká horečka je nebezpečná a kolem 42 °C už ohrožuje život.',
       funFact:
-        'Většině mikrobů, které napadají člověka, se nejlépe daří kolem 35 °C, tedy zhruba při teplotě těla. Proto je pár stupňů navíc dokáže přibrzdit.',
+        'Většině mikrobů, které napadají člověka, se nejlépe daří zhruba při běžné teplotě těla. Pár stupňů navíc proto může některé z nich přibrzdit.',
     },
     inflammation: {
       title: 'Zánět',
@@ -173,16 +176,16 @@ export const cs: ImmunopediaTexts = {
         'Zánět je schopnost: na krátkou dobu zvýší veškeré poškození, které patogeny dostávají. Pak se musí nabít, než ho půjde použít znovu.',
       inReality:
         'Zánět nezesiluje každý útok, přivádí na místo víc obránců a zásob. Příliš silný nebo dlouhý zánět poškozuje i vlastní tkáň.',
-      funFact: 'Zánět má pět viditelných znaků: zarudnutí, otok, teplo, bolest a omezenou funkci postižené části těla.',
+      funFact: 'Zánět má pět klasických příznaků: zarudnutí, otok, teplo, bolest a omezenou funkci postižené části těla.',
     },
     vaccination: {
       title: 'Očkování',
       summary:
-        'Vakcína ukáže imunitnímu systému neškodnou podobu nebo část patogenu. Tělo zareaguje jako na mírnou infekci a vytvoří paměťové buňky. Když pak přijde skutečný patogen, imunita odpoví mnohem rychleji a silněji.',
+        'Vakcína ukáže imunitnímu systému neškodnou podobu nebo část patogenu, případně dá tělu návod, jak si takovou část samo vyrobit. Tělo na ni zareaguje a vytvoří paměťové buňky. Když pak přijde skutečný patogen, imunita odpoví mnohem rychleji a silněji.',
       inGame:
         'Očkování je schopnost, která hned sníží nejvyšší rezistenci všech patogenů. Pak se musí nabít, než ji půjde použít znovu.',
       inReality:
-        'Vakcína patogen ani jeho odolnost neoslabí, předem trénuje imunitní paměť. Dostává se před infekcí, ne uprostřed boje.',
+        'Vakcína patogen ani jeho odolnost neoslabí, předem trénuje imunitní paměť. Dostává se většinou před infekcí, ne uprostřed boje. Výjimkou je třeba vzteklina, proti které se očkuje i hned po kousnutí.',
       funFact:
         'Když je imunních dost lidí, nemoc se skoro nemá jak šířit, a to chrání i ty, kdo očkovaní být nemůžou. Říká se tomu kolektivní imunita.',
     },
@@ -193,26 +196,27 @@ export const cs: ImmunopediaTexts = {
       inGame:
         'Paměť je měna, kterou získáš při každém konci runu podle nejvyšší dosažené vlny a poražených bossů. Utrácíš ji za adaptace ve stromu paměti, které posílí každý další run.',
       inReality:
-        'Skutečná paměť je specifická: chrání jen proti patogenu, se kterým se setkala, ne proti všemu. Ve hře paměť posiluje celou obranu najednou.',
-      funFact: 'Paměť funguje jen proti stejnému patogenu: kdo prodělal plané neštovice, není tím chráněný proti spalničkám.',
+        'Skutečná paměť je specifická: chrání proti patogenu, se kterým se setkala, někdy i proti jeho blízkým příbuzným, ale ne proti všemu. Ve hře paměť posiluje celou obranu najednou.',
+      funFact:
+        'Paměť někdy zabere i na blízkého příbuzného: kdo prodělal mírné kravské neštovice, byl chráněný i před pravými. Proti spalničkám mu to ale nepomohlo.',
     },
     apoptosis: {
       title: 'Apoptóza',
       summary:
-        'Apoptóza je programovaná buněčná smrt, řízená „sebevražda“ buňky. Buňka se úhledně rozloží zevnitř, aniž by se její obsah vylil ven, a zbytky uklidí fagocyty. Cytotoxické T-lymfocyty a přirození zabíječi (NK buňky) ji používají ke zničení napadených buněk, aniž by se patogeny uvnitř dostaly ven.',
+        'Apoptóza je programovaná buněčná smrt, řízená „sebevražda“ buňky. Buňka se úhledně rozloží zevnitř, aniž by se její obsah vylil ven, a zbytky uklidí fagocyty. Cytotoxické T-lymfocyty a přirození zabíječi (NK buňky) ji používají ke zničení napadených buněk, a brání tak patogenům uvnitř v množení a šíření.',
       inGame:
         'Apoptóza na tvůj pokyn během runu odstraní imunitní buňku. Uvolní její pozici a vrátí část ATP do ní vložených, takže můžeš změnit sestavu, třeba po mutaci.',
       inReality:
-        'Po skončení infekce většina imunitních buněk, které bojovaly, opravdu zahyne apoptózou, protože už nejsou potřeba. Zůstanou jen paměťové buňky. Vrácení ATP je ale pravidlo hry.',
+        'Po skončení infekce většina lymfocytů, které bojovaly, opravdu zahyne apoptózou, protože už nejsou potřeba. Zůstanou hlavně paměťové buňky a část plazmatických buněk, které dál tvoří protilátky. Vrácení ATP je ale pravidlo hry.',
       funFact:
-        'Apoptóza odstraňuje i vadné T-lymfocyty dřív, než dozrají: odhaduje se, že v brzlíku zanikne asi 98 % vyvíjejících se T-lymfocytů.',
+        'Apoptóza odstraňuje i nevhodné T-lymfocyty dřív, než dozrají: odhaduje se, že v brzlíku zanikne asi 95 % vyvíjejících se T-lymfocytů.',
     },
   },
   facts: {
     swollenLymphNodes:
-      'Při nemoci můžou mízní uzliny na krku otéct. Otok způsobuje zánět uvnitř uzlin, které s infekcí bojují.',
+      'Při nemoci můžou mízní uzliny na krku otéct. Množí se v nich totiž lymfocyty, které s infekcí bojují.',
     phagocytosisInStarfish:
-      'Fagocytózu, tedy jak buňky požírají mikroby, poprvé pozoroval v 80. letech 19. století Ilja Mečnikov. Viděl ji u mořských hvězdic a později dostal Nobelovu cenu.',
+      'Že buňky požírají vetřelce, a tím brání tělo, objevil v 80. letech 19. století Ilja Mečnikov. Všiml si toho u larev mořských hvězdic a v roce 1908 dostal Nobelovu cenu.',
     tissueMacrophageNames:
       'Makrofágy mají v různých orgánech různá jména: v mozku jsou to buňky mikroglie, v játrech Kupfferovy buňky a v plicích „prachové buňky“.',
     pusIsNeutrophils:
@@ -226,28 +230,28 @@ export const cs: ImmunopediaTexts = {
     bacteriaInTheBody:
       'V tvém těle a na něm žije zhruba tolik bakterií, kolik máš lidských buněk. Starší odhady uváděly dokonce desetkrát víc.',
     smallpoxEradicated:
-      'Pravé neštovice byly první infekční nemocí v dějinách, kterou se podařilo vymýtit z běžné populace, a to v roce 1977 díky celosvětovému očkování.',
+      'Pravé neštovice byly první infekční nemocí v dějinách, kterou se podařilo vymýtit, a to díky celosvětovému očkování. Poslední přirozený případ byl v roce 1977 a v roce 1980 je WHO prohlásila za vymýcené.',
     neutrophilNets:
-      'Neutrofily umějí vymrštit síť z vlastní DNA posetou bílkovinami proti mikrobům, do které mikroby chytí a zabijí.',
+      'Neutrofily umějí vymrštit síť z vlastní DNA posetou bílkovinami proti mikrobům, do které mikroby chytí a můžou je tam i zabít.',
     variolationInChina:
-      'V Číně se už v 10. století lidé chránili před pravými neštovicemi úmyslnou nákazou materiálem ze strupů nemocných, staletí před moderními vakcínami.',
+      'V Číně se lidé chránili před pravými neštovicemi úmyslnou nákazou materiálem ze strupů nemocných nejpozději v 16. století, dávno před první vakcínou.',
     secondaryResponse:
-      'Když paměťové B-lymfocyty potkají patogen podruhé, vyrobí desetkrát až stokrát víc protilátek než při první odpovědi.',
+      'Když paměťové B-lymfocyty potkají patogen podruhé, jejich potomci vyrobí protilátky rychleji a mnohem víc než při první odpovědi.',
     fluVaccineEveryYear:
       'Očkování proti chřipce se doporučuje každý rok, protože viry chřipky se neustále mění a ochrana z vakcíny časem slábne.',
     candidaLivesInUs:
-      'Kvasinku Candida nosí na kůži a v těle skoro každý. Většinou nezpůsobuje vůbec žádné potíže.',
+      'Kvasinku Candida nosí na kůži nebo v těle většina lidí. Většinou nezpůsobuje vůbec žádné potíže.',
     interferonWarning:
       'Buňka napadená virem vypouští interferony, poplašné signály, které sousedním buňkám říkají, ať se proti viru připraví.',
     penicillinResistance:
-      'Rezistence na penicilin byla poprvé zaznamenána už v roce 1945. Dnes penicilinu odolává přes 90 % bakterií Staphylococcus aureus z nemocných.',
+      'Bakterie odolné vůči penicilinu se objevily už ve 40. letech 20. století, jen pár let po jeho zavedení. Dnes mu odolává většina bakterií Staphylococcus aureus z nemocných.',
     schistosomaEggs:
       'Krevničky škodí hlavně svými vajíčky: příznaky nemoci způsobuje především reakce těla na ně.',
     helminthDisguise:
-      'Někteří cizopasní červi si povrch pokrývají cukry, které vypadají jako vlastní molekuly těla, a imunitní systém je tak přehlédne.',
+      'Někteří cizopasní červi si povrch pokrývají cukry, které vypadají jako vlastní molekuly těla, takže je imunitní systém hůř pozná.',
     strepStrains:
-      'Rebecca Lancefieldová začala v roce 1933 třídit streptokoky podle povrchových bílkovin. Dnes známe přes 80 kmenů streptokoků skupiny A.',
+      'Rebecca Lancefieldová v roce 1933 rozdělila streptokoky do skupin podle cukrů v jejich buněčné stěně. Jen ve skupině A dnes podle povrchového M proteinu rozlišujeme přes 275 typů.',
     antibioticsAndGutBacteria:
-      'Antibiotika můžou zahubit i užitečné střevní bakterie. Přirozeně odolná bakterie Clostridium difficile se pak může přemnožit a způsobit těžký průjem.',
+      'Antibiotika můžou zahubit i užitečné střevní bakterie, které brání množení těch škodlivých. Odolná bakterie Clostridioides difficile se pak může přemnožit a způsobit těžký průjem.',
   },
 };

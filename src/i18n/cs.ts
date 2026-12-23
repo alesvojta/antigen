@@ -252,7 +252,7 @@ export const cs: Dictionary = {
       range: 'Dosah',
       engulf: 'Pohlcení',
       digestion: 'Trávení',
-      splashRadius: 'Okruh výbuchu',
+      splashRadius: 'Okruh zásahu',
       slow: 'Zpomalení',
       opsonization: 'Opsonizace',
       net: 'Síť NET',
@@ -464,7 +464,7 @@ export const cs: Dictionary = {
     },
     descriptions: {
       macrophage: 'Odemyká imunitní buňku makrofág a první pozici',
-      neutrophil: 'Odemyká imunitní buňku neutrofil: oxidační výbuch zasáhne a zpomalí patogeny kolem cíle',
+      neutrophil: 'Odemyká imunitní buňku neutrofil: oxidační vzplanutí zasáhne a zpomalí patogeny kolem cíle',
       bCell: 'Odemyká imunitní buňku B-lymfocyt: protilátky na dlouhý dosah opsonizují patogeny, takže dostávají víc poškození ze všech zdrojů',
       dendriticCell:
         'Odemyká dendritickou buňku: neútočí, ale její prezentace antigenu zvýší poškození sousedních imunitních buněk a zpomalí mutaci',

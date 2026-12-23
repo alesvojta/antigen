@@ -10,14 +10,14 @@ export const en: ImmunopediaTexts = {
       inGame:
         'The Lymph Node stands in the middle of the battlefield and fires at Pathogens with its own Neutral damage. Immune Cells in the Slots around it defend it, and if it falls, the Run ends in Collapse.',
       inReality:
-        'A real lymph node does not shoot at anything: it is a meeting place where immune cells find pathogens and learn to recognise them. Pathogens also do not crawl towards it across open space; they arrive carried by the lymph.',
+        'A real lymph node does not shoot at anything: it is a meeting place where exactly those lymphocytes that can recognise a given pathogen are found and multiply. Pathogens also do not crawl towards it across open space; they arrive carried by the lymph.',
       funFact:
-        'The spleen works like a giant lymph node for blood: it filters the blood and captures pathogens, just as lymph nodes filter lymph.',
+        'The spleen does for blood something similar to what lymph nodes do for lymph: it filters it and captures pathogens.',
     },
     macrophage: {
       title: 'Macrophage',
       summary:
-        'A macrophage is a large white blood cell that eats pathogens. It wraps itself around a microbe, pulls it inside a bubble and digests it with enzymes. Macrophages develop from monocytes that leave the blood and settle in tissues.',
+        'A macrophage is a large white blood cell that eats pathogens. It wraps itself around a microbe, pulls it inside a bubble and digests it with enzymes. Many macrophages have lived in the tissues since before birth. Others develop from monocytes that leave the blood, for example during an infection.',
       inGame:
         'The Macrophage deals Phagocytosis damage at short range. A weakened Pathogen it Engulfs whole, then spends a moment on Digestion before it attacks again.',
       inReality:
@@ -43,20 +43,20 @@ export const en: ImmunopediaTexts = {
       inGame:
         'The B Cell fires antibodies as projectiles at long range and deals Targeted damage. A hit Pathogen becomes Opsonized for a while and takes more damage from all sources, including the Lymph Node.',
       inReality:
-        'A B cell does not fire antibodies itself: its descendants, plasma cells, release them into the blood and lymph. Antibodies barely harm a pathogen on their own; they neutralise it, mark it for phagocytes and activate other defences.',
+        'A B cell does not fire antibodies itself: its descendants, plasma cells, release them into the blood and lymph. Antibodies usually do not kill a pathogen on their own; they keep it from entering cells, mark it for phagocytes and activate other defences.',
       funFact:
         'Phagocytes grab an opsonized pathogen by the trunk of the antibody’s Y, while its two arms hold on to the pathogen.',
     },
     dendriticCell: {
       title: 'Dendritic Cell',
       summary:
-        'Dendritic cells keep watch in the skin and mucous membranes, where many pathogens enter. They swallow pathogens, travel with the lymph to a lymph node and show pieces of them to lymphocytes there. This antigen presentation activates T cells and B cells against that particular pathogen.',
+        'Dendritic cells keep watch in the skin and mucous membranes, where many pathogens enter. They swallow pathogens, travel with the lymph to a lymph node and show pieces of them to T cells there. This antigen presentation activates T cells against that particular pathogen, and some of these then help activate B cells.',
       inGame:
         'The Dendritic Cell does not attack. Its Antigen Presentation increases the damage of Immune Cells in nearby Slots and makes Resistance grow less at each Mutation.',
       inReality:
-        'Dendritic cells mainly activate lymphocytes, not the neighbouring macrophages or neutrophils, and they work mostly in lymph nodes rather than next to the attackers. They do not affect how pathogens mutate; that part of the game is invented.',
+        'Dendritic cells mainly activate T cells, not the neighbouring macrophages or neutrophils. They do so in lymph nodes, where they bring pieces of pathogens from the site of infection. They do not affect how pathogens mutate; that part of the game is invented.',
       funFact:
-        'Only three kinds of cells can present antigens to activate T cells: dendritic cells, macrophages and B cells.',
+        'Almost every cell in the body shows pieces of proteins on its surface. But there are only three professionals at antigen presentation: dendritic cells, macrophages and B cells.',
     },
     macrophageDifferentiation: {
       title: 'Macrophage Differentiation',
@@ -76,9 +76,9 @@ export const en: ImmunopediaTexts = {
       inGame:
         'The NETotic Neutrophil attacks more slowly, but each attack lays a NET that strongly Slows Pathogens and deals no damage. Hits from the Degranulating Neutrophil cause Degranulation, Chemical damage over time, but no longer Slow.',
       inReality:
-        'These are not two separate kinds of neutrophil: the same neutrophil can swallow, degranulate or cast a NET depending on the situation. A real NET does not just hold microbes; its proteins kill them.',
+        'These are not two separate kinds of neutrophil: depending on the situation, neutrophils can swallow, degranulate or cast a NET, and they often die casting it. A real NET traps microbes, and its proteins can also kill them.',
       funFact:
-        'NETs and the toxins from degranulation can also harm the body’s own cells, but this damage is repaired once the infection is over.',
+        'NETs and the toxins from degranulation can also harm the body’s own cells. The body usually repairs the damage, but too many NETs can contribute to blood clots and autoimmune diseases.',
     },
     bCellDifferentiation: {
       title: 'B Cell Differentiation',
@@ -89,12 +89,12 @@ export const en: ImmunopediaTexts = {
       inReality:
         'Both kinds arise from the same multiplying B cells, and the body makes both at once, without a choice. Memory B cells do not fight in the first battle; their advantage shows on reinfection, when they turn into plasma cells and make antibodies that bind more strongly.',
       funFact:
-        'Plasma cells made during a repeated infection live longer than those from the first one, so antibody levels stay high for longer.',
+        'Plasma cells made during a repeated infection usually live longer than those from the first one, so antibody levels stay high for longer.',
     },
     dendriticCellDifferentiation: {
       title: 'Dendritic Cell Differentiation',
       summary:
-        'There are several kinds of dendritic cells. Conventional dendritic cells specialise in antigen presentation, which activates lymphocytes. Plasmacytoid dendritic cells specialise in raising the alarm against viruses: in a short time, they release huge amounts of interferon.',
+        'There are several kinds of dendritic cells. Conventional dendritic cells specialise in antigen presentation, which activates T cells. Plasmacytoid dendritic cells specialise in raising the alarm against viruses: in a short time, they release huge amounts of interferon.',
       inGame:
         'The Conventional Dendritic Cell boosts its neighbours more strongly but no longer slows Mutation. The Plasmacytoid Dendritic Cell boosts its neighbours only a little, but strongly slows Mutation.',
       inReality:
@@ -110,7 +110,8 @@ export const en: ImmunopediaTexts = {
         'Streptococcus is the basic Pathogen with average speed and health. The first Waves are made only of Streptococci, and later they make up the rest of every Wave.',
       inReality:
         'Real streptococci do not march on a lymph node; they multiply in the throat, on the skin or in a wound. Some defend themselves against phagocytes with a sticky capsule or with surface M proteins.',
-      funFact: 'The name Streptococcus comes from Greek and means “twisted chain”, after the way its cells line up.',
+      funFact:
+        'The name Streptococcus comes from Greek: streptos means “twisted” and kokkos “grain”, because its round cells line up in twisted chains.',
     },
     influenza: {
       title: 'Influenza',
@@ -119,8 +120,9 @@ export const en: ImmunopediaTexts = {
       inGame:
         'Influenza comes in swarms: it is fast and weak and arrives in groups. Area damage helps against it.',
       inReality:
-        'A virus is far smaller than any immune cell, and most of its life happens inside the body’s cells, where it hides from phagocytes. The immune system fights it mainly with antibodies, interferon and by killing infected cells.',
-      funFact: 'Influenza A viruses infect not only people but also pigs, horses, and even whales and dolphins.',
+        'A virus is far smaller than any immune cell, and it multiplies inside the body’s cells, where it hides from phagocytes. The immune system fights it mainly with antibodies, interferon and by killing infected cells.',
+      funFact:
+        'Influenza A viruses infect not only people but also pigs, horses, and even whales. Their main natural home, though, is wild water birds.',
     },
     candida: {
       title: 'Candida',
@@ -129,9 +131,9 @@ export const en: ImmunopediaTexts = {
       inGame:
         'Candida is a tank: slow, large and tough. When destroyed, it breaks into several small, fast Candida Spores.',
       inReality:
-        'A dead Candida does not burst into spores. Yeasts multiply by budding: a smaller daughter cell grows out of the mother cell. These budding cells are called blastospores, and they are what the game’s Candida Spores are based on.',
+        'A dead Candida does not burst into spores. Yeasts multiply by budding: a smaller daughter cell grows out of the mother cell. These budding cells are called blastoconidia, and they are what the game’s Candida Spores are based on.',
       funFact:
-        'Candida can change shape: besides single round yeast cells, it can grow as a multicellular fungus with chains of cells.',
+        'Candida albicans can change shape: besides single round cells, it can also grow as chains of elongated cells or as long filaments.',
     },
     schistosoma: {
       title: 'Schistosoma',
@@ -140,8 +142,9 @@ export const en: ImmunopediaTexts = {
       inGame:
         'Schistosoma is the boss of every Boss Wave: huge, slow and regenerating. Opsonization stops its regeneration, and it cannot be Engulfed. Once it reaches the Lymph Node, it destroys it quickly.',
       inReality:
-        'Schistosoma is not a microbe but a multicellular animal, far larger than any immune cell, so phagocytes cannot swallow it. It hides from the immune system by covering itself with molecules that look like the body’s own; the game turns this into regeneration that antibodies can stop.',
-      funFact: 'Schistosoma is the only fluke that infects people by boring through the skin; all others are swallowed.',
+        'Schistosoma is not a microbe but a multicellular animal, far larger than any immune cell, so phagocytes cannot swallow it. It hides from the immune system by covering itself with molecules that look like the body’s own. It can renew its damaged surface with the help of stem cells; that antibodies stop this renewal is the game’s invention.',
+      funFact:
+        'Schistosoma infects people by boring through the skin. Other flukes that harm people get into the body mainly with food, such as raw fish, crab or water plants.',
     },
     resistanceMutation: {
       title: 'Resistance and Mutation',
@@ -161,9 +164,9 @@ export const en: ImmunopediaTexts = {
       inGame:
         'Fever is an Ability: for a short time, all Pathogens on the battlefield move slower. Then it needs a Cooldown before it can be used again.',
       inReality:
-        'Fever does not slow pathogens down as they move; it makes life harder for them in other ways, for example by slowing their growth. Very high fever is dangerous: above about 42 °C it can be life-threatening.',
+        'Fever does not slow pathogens down as they move; it makes life harder for them in other ways, for example by slowing their growth. Very high fever is dangerous, and at around 42 °C it is already life-threatening.',
       funFact:
-        'Most microbes that infect people grow best at around body temperature, about 35 °C, which is why a few extra degrees can hold them back.',
+        'Most microbes that infect people grow best at around normal body temperature, which is why a few extra degrees can hold some of them back.',
     },
     inflammation: {
       title: 'Inflammation',
@@ -174,16 +177,16 @@ export const en: ImmunopediaTexts = {
       inReality:
         'Inflammation does not make every attack stronger; it brings more defenders and supplies to the spot. Too much or long-lasting inflammation damages the body’s own tissue.',
       funFact:
-        'Inflammation has five visible signs: redness, swelling, heat, pain and impaired function of the affected part.',
+        'Inflammation has five classic signs: redness, swelling, heat, pain and impaired function of the affected part.',
     },
     vaccination: {
       title: 'Vaccination',
       summary:
-        'A vaccine shows the immune system a harmless version or part of a pathogen. The body responds as if to a mild infection and makes memory cells. If the real pathogen comes, the immune system responds much faster and more strongly.',
+        'A vaccine shows the immune system a harmless version or part of a pathogen, or gives the body instructions to make such a part itself. The body responds to it and makes memory cells. If the real pathogen comes, the immune system responds much faster and more strongly.',
       inGame:
         'Vaccination is an Ability that at once lowers the highest Resistance of all Pathogens. Then it needs a Cooldown before it can be used again.',
       inReality:
-        'A vaccine does not weaken the pathogen or its resistance; it trains the immune memory in advance. It is given before an infection, not in the middle of a fight.',
+        'A vaccine does not weaken the pathogen or its resistance; it trains the immune memory in advance. It is usually given before an infection, not in the middle of a fight. One exception is rabies, where people are also vaccinated right after a bite.',
       funFact:
         'When enough people are immune, a disease can hardly spread, which also protects those who cannot be vaccinated. This is called herd immunity.',
     },
@@ -194,26 +197,27 @@ export const en: ImmunopediaTexts = {
       inGame:
         'Memory is the currency you earn at each Run End based on the highest Wave reached and the bosses defeated. You spend it on Adaptations in the Memory Tree, which make every following Run stronger.',
       inReality:
-        'Real memory is specific: it protects only against the pathogen it met, not against everything. In the game, Memory strengthens the whole defence at once.',
-      funFact: 'Memory works only against the same pathogen: having had chickenpox does not protect you from measles.',
+        'Real memory is specific: it protects against the pathogen it met, sometimes also against its close relatives, but not against everything. In the game, Memory strengthens the whole defence at once.',
+      funFact:
+        'Memory sometimes works against a close relative too: people who had had mild cowpox were also protected against smallpox. It did not help them against measles, though.',
     },
     apoptosis: {
       title: 'Apoptosis',
       summary:
-        'Apoptosis is programmed cell death, a controlled “cell suicide”. The cell breaks down neatly from the inside, without spilling its contents, and phagocytes clean up the remains. Killer T cells and natural killer cells use it to destroy infected cells without releasing the pathogens inside.',
+        'Apoptosis is programmed cell death, a controlled “cell suicide”. The cell breaks down neatly from the inside, without spilling its contents, and phagocytes clean up the remains. Killer T cells and natural killer cells use it to destroy infected cells, which keeps the pathogens inside from multiplying and spreading.',
       inGame:
         'Apoptosis removes an Immune Cell during a Run on your command. Its Slot is freed and you get part of the ATP you put into it back, so you can change your lineup, for example after a Mutation.',
       inReality:
-        'Once an infection is over, most of the immune cells that fought it really do die by apoptosis, because they are no longer needed; only memory cells remain. Getting ATP back is a game rule, though.',
+        'Once an infection is over, most of the lymphocytes that fought it really do die by apoptosis, because they are no longer needed. What remains is mainly memory cells and some plasma cells, which keep making antibodies. Getting ATP back is a game rule, though.',
       funFact:
-        'Apoptosis also removes faulty T cells before they mature: it is estimated that about 98 % of developing T cells in the thymus are eliminated.',
+        'Apoptosis also removes unsuitable T cells before they mature: it is estimated that about 95 % of developing T cells in the thymus are eliminated.',
     },
   },
   facts: {
     swollenLymphNodes:
-      'When you are ill, the lymph nodes in your neck can swell up. The swelling comes from inflammation inside them as they fight the infection.',
+      'When you are ill, the lymph nodes in your neck can swell up. That is because lymphocytes multiply inside them to fight the infection.',
     phagocytosisInStarfish:
-      'Phagocytosis, cells eating microbes, was first observed in the 1880s by Ilya Metchnikoff. He saw it in starfish, and later won a Nobel Prize.',
+      'That cells eat invaders and so defend the body was discovered in the 1880s by Ilya Metchnikoff. He noticed it in starfish larvae, and won a Nobel Prize in 1908.',
     tissueMacrophageNames:
       'Macrophages have different names in different organs: in the brain they are microglial cells, in the liver Kupffer cells and in the lungs “dust cells”.',
     pusIsNeutrophils:
@@ -227,28 +231,28 @@ export const en: ImmunopediaTexts = {
     bacteriaInTheBody:
       'There are roughly as many bacteria in and on your body as there are human cells. Older estimates even said ten times as many.',
     smallpoxEradicated:
-      'Smallpox was the first infectious disease in history wiped out from the general population, in 1977, thanks to worldwide vaccination.',
+      'Smallpox was the first infectious disease in history to be wiped out, thanks to worldwide vaccination. The last natural case was in 1977, and in 1980 the WHO declared it eradicated.',
     neutrophilNets:
-      'Neutrophils can throw out a net made of their own DNA, studded with antimicrobial proteins, to trap and kill microbes.',
+      'Neutrophils can throw out a net made of their own DNA, studded with antimicrobial proteins, which traps microbes and can also kill them.',
     variolationInChina:
-      'In 10th-century China, people were already protected against smallpox by deliberate infection with material from smallpox scabs, centuries before modern vaccines.',
+      'In China, people protected themselves against smallpox by deliberate infection with material from smallpox scabs by the 16th century at the latest, long before the first vaccine.',
     secondaryResponse:
-      'When memory B cells meet a pathogen for the second time, they produce tens to hundreds of times more antibodies than in the first response.',
+      'When memory B cells meet a pathogen for the second time, their descendants make antibodies faster and in much larger amounts than in the first response.',
     fluVaccineEveryYear:
       'A flu vaccine is recommended every year, because flu viruses keep changing and protection from the vaccine fades over time.',
     candidaLivesInUs:
-      'Almost everyone carries the yeast Candida on their skin and in their body. Most of the time, it causes no trouble at all.',
+      'Most people carry the yeast Candida on their skin or in their body. Most of the time, it causes no trouble at all.',
     interferonWarning:
       'A cell infected with a virus releases interferons, alarm signals that tell neighbouring cells to prepare their defences against the virus.',
     penicillinResistance:
-      'Penicillin resistance was first recorded as early as 1945. Today, more than 90 % of Staphylococcus aureus bacteria from patients resist penicillin.',
+      'Bacteria resistant to penicillin appeared as early as the 1940s, only a few years after it was introduced. Today, most Staphylococcus aureus bacteria from patients resist it.',
     schistosomaEggs:
       'Schistosoma worms do most of their harm through their eggs: the symptoms are caused mainly by the body’s reaction to them.',
     helminthDisguise:
-      'Some parasitic worms cover their surface with sugars that look like the body’s own molecules, so the immune system overlooks them.',
+      'Some parasitic worms cover their surface with sugars that look like the body’s own molecules, so the immune system finds them harder to recognise.',
     strepStrains:
-      'In 1933, Rebecca Lancefield started sorting streptococci by their surface proteins. Today, more than 80 strains of group A Streptococcus are known.',
+      'In 1933, Rebecca Lancefield sorted streptococci into groups by the sugars in their cell walls. In group A alone, more than 275 types are now told apart by their surface M protein.',
     antibioticsAndGutBacteria:
-      'Antibiotics can wipe out helpful gut bacteria too. The bacterium Clostridium difficile, naturally resistant, can then overgrow and cause severe diarrhoea.',
+      'Antibiotics can also wipe out helpful gut bacteria that keep harmful ones in check. The resistant bacterium Clostridioides difficile can then overgrow and cause severe diarrhoea.',
   },
 };

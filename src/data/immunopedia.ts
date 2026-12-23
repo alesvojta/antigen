@@ -155,15 +155,91 @@ const CDC_ANTIMICROBIAL_RESISTANCE: Source = {
   title: 'CDC, About Antimicrobial Resistance',
   url: 'https://www.cdc.gov/antimicrobial-resistance/about/index.html',
 };
+const TISSUE_MACROPHAGES: Source = {
+  title: 'Epelman et al. (2014), Origin and Functions of Tissue Macrophages, Immunity',
+  url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4470379/',
+};
+const NEUTROPHIL_TRAPS: Source = {
+  title: 'Sørensen and Borregaard (2016), Neutrophil extracellular traps – the dark side of neutrophils, Journal of Clinical Investigation',
+  url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4855925/',
+};
+const SCHISTOSOME_DISGUISE: Source = {
+  title: 'Loukas et al. (2001), Receptor for Fc on the Surfaces of Schistosomes, Infection and Immunity',
+  url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC98357/',
+};
+const SCHISTOSOME_STEM_CELLS: Source = {
+  title: 'Collins et al. (2016), Stem cell progeny contribute to the schistosome host-parasite interface, eLife',
+  url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4841766/',
+};
+const THYMIC_SELECTION: Source = {
+  title: 'Palmer (2003), Negative selection – clearing out the bad apples from the T-cell repertoire, Nature Reviews Immunology',
+  url: 'https://www.nature.com/articles/nri1085',
+};
+const CANDIDA_CARRIAGE: Source = {
+  title: 'Delavy et al. (2023), Unveiling Candida albicans intestinal carriage in healthy volunteers, Gut Microbes',
+  url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC10732203/',
+};
+const VARIOLATION_IN_CHINA: Source = {
+  title: 'Variolation Techniques, Medical Explanations, and Dissemination in Late Imperial China (2026), Emerging Infectious Diseases',
+  url: 'https://wwwnc.cdc.gov/eid/article/32/10/26-0729_article',
+};
+const PENICILLIN_RESISTANT_STAPHYLOCOCCUS: Source = {
+  title: 'Shaffer (2013), The Challenge of Antibiotic-Resistant Staphylococcus, Yale Journal of Biology and Medicine',
+  url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC3670445/',
+};
+const GROUP_A_STREP_TYPES: Source = {
+  title: 'Bessen et al. (2015), Molecular epidemiology and genomics of group A Streptococcus, Infection, Genetics and Evolution',
+  url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC4416080/',
+};
+const LANCEFIELD_GROUPS: Source = {
+  title: 'Lancefield (1933), A Serological Differentiation of Human and Other Groups of Hemolytic Streptococci, Journal of Experimental Medicine',
+  url: 'https://pmc.ncbi.nlm.nih.gov/articles/PMC2132252/',
+};
+const CDC_EMM_TYPING: Source = {
+  title: 'CDC, Group A Strep: emm Typing',
+  url: 'https://www.cdc.gov/strep-lab/php/group-a-strep/emm-typing.html',
+};
+const CLOSTRIDIOIDES_NAME: Source = {
+  title: 'Lawson et al. (2016), Reclassification of Clostridium difficile as Clostridioides difficile, Anaerobe',
+  url: 'https://pubmed.ncbi.nlm.nih.gov/27370902/',
+};
+const NOBEL_METCHNIKOFF: Source = {
+  title: 'NobelPrize.org, Ilya Mechnikov – Biographical',
+  url: 'https://www.nobelprize.org/prizes/medicine/1908/mechnikov/biographical/',
+};
+const MEDLINEPLUS_LYMPH_NODES: Source = {
+  title: 'MedlinePlus, Lymphoid hyperplasia',
+  url: 'https://medlineplus.gov/ency/article/001320.htm',
+};
+const WHO_SMALLPOX: Source = {
+  title: 'WHO, Smallpox',
+  url: 'https://www.who.int/health-topics/smallpox',
+};
+const WHO_FOODBORNE_FLUKES: Source = {
+  title: 'WHO, Foodborne trematode infections fact sheet',
+  url: 'https://www.who.int/news-room/fact-sheets/detail/foodborne-trematode-infections',
+};
+const WHO_ZOONOTIC_INFLUENZA: Source = {
+  title: 'WHO, Influenza (avian and other zoonotic) fact sheet',
+  url: 'https://www.who.int/news-room/fact-sheets/detail/influenza-(avian-and-other-zoonotic)',
+};
+const WHO_VACCINES: Source = {
+  title: 'WHO, How do vaccines work?',
+  url: 'https://www.who.int/news-room/feature-stories/detail/how-do-vaccines-work',
+};
+const WHO_RABIES: Source = {
+  title: 'WHO, Rabies fact sheet',
+  url: 'https://www.who.int/news-room/fact-sheets/detail/rabies',
+};
 
 export const entries: Readonly<Record<EntryId, EntryData>> = {
   lymphNode: { category: 'body', sources: [MICRO_LYMPHATIC_ANATOMY, BIO_ADAPTIVE] },
-  macrophage: { category: 'immuneCells', sources: [MICRO_CELLULAR_DEFENSES, MICRO_PHAGOCYTOSIS, MICRO_INFLAMMATION_FEVER] },
+  macrophage: { category: 'immuneCells', sources: [MICRO_CELLULAR_DEFENSES, MICRO_PHAGOCYTOSIS, MICRO_INFLAMMATION_FEVER, TISSUE_MACROPHAGES] },
   neutrophil: { category: 'immuneCells', sources: [MICRO_CELLULAR_DEFENSES, MICRO_PHAGOCYTOSIS] },
   bCell: { category: 'immuneCells', sources: [MICRO_B_CELLS, MICRO_ADAPTIVE_OVERVIEW, BIO_ANTIBODIES] },
   dendriticCell: { category: 'immuneCells', sources: [MICRO_CELLULAR_DEFENSES, MICRO_ANTIGEN_PRESENTING, BIO_ADAPTIVE] },
   macrophageDifferentiation: { category: 'immuneCells', sources: [MACROPHAGE_POLARIZATION, MICRO_INFLAMMATION_FEVER] },
-  neutrophilDifferentiation: { category: 'immuneCells', sources: [MICRO_CELLULAR_DEFENSES] },
+  neutrophilDifferentiation: { category: 'immuneCells', sources: [MICRO_CELLULAR_DEFENSES, NEUTROPHIL_TRAPS] },
   bCellDifferentiation: { category: 'immuneCells', sources: [MICRO_B_CELLS, BIO_ADAPTIVE] },
   dendriticCellDifferentiation: {
     category: 'immuneCells',
@@ -173,11 +249,18 @@ export const entries: Readonly<Record<EntryId, EntryData>> = {
     category: 'pathogens',
     sources: [microbiology('4.4 Gram-Positive Bacteria', '4-4-gram-positive-bacteria'), MICRO_VIRULENCE, CDC_GROUP_A_STREP],
   },
-  influenza: { category: 'pathogens', sources: [MICRO_RESPIRATORY_VIRUSES, MICRO_VIRUSES, CDC_INFLUENZA] },
+  influenza: { category: 'pathogens', sources: [MICRO_RESPIRATORY_VIRUSES, MICRO_VIRUSES, CDC_INFLUENZA, WHO_ZOONOTIC_INFLUENZA] },
   candida: { category: 'pathogens', sources: [MICRO_FUNGI, MICRO_UROGENITAL_FUNGI, CDC_CANDIDIASIS, CANDIDA_MYCOLOGY] },
   schistosoma: {
     category: 'pathogens',
-    sources: [MICRO_LYMPHATIC_PARASITES, MICRO_EUKARYOTIC_VIRULENCE, MICRO_HELMINTHS, WHO_SCHISTOSOMIASIS],
+    sources: [
+      MICRO_LYMPHATIC_PARASITES,
+      MICRO_HELMINTHS,
+      WHO_SCHISTOSOMIASIS,
+      SCHISTOSOME_DISGUISE,
+      SCHISTOSOME_STEM_CELLS,
+      WHO_FOODBORNE_FLUKES,
+    ],
   },
   resistanceMutation: {
     category: 'mechanics',
@@ -185,9 +268,9 @@ export const entries: Readonly<Record<EntryId, EntryData>> = {
   },
   fever: { category: 'mechanics', sources: [MICRO_INFLAMMATION_FEVER] },
   inflammation: { category: 'mechanics', sources: [MICRO_INFLAMMATION_FEVER] },
-  vaccination: { category: 'mechanics', sources: [MICRO_VACCINES, BIO_ADAPTIVE] },
-  immunologicalMemory: { category: 'mechanics', sources: [MICRO_ADAPTIVE_OVERVIEW, MICRO_B_CELLS, BIO_ADAPTIVE] },
-  apoptosis: { category: 'mechanics', sources: [MICRO_T_CELLS, MICRO_CELLULAR_DEFENSES, BIO_ADAPTIVE, BIO_INNATE] },
+  vaccination: { category: 'mechanics', sources: [MICRO_VACCINES, BIO_ADAPTIVE, WHO_VACCINES, WHO_RABIES] },
+  immunologicalMemory: { category: 'mechanics', sources: [MICRO_ADAPTIVE_OVERVIEW, MICRO_B_CELLS, BIO_ADAPTIVE, MICRO_VACCINES] },
+  apoptosis: { category: 'mechanics', sources: [MICRO_T_CELLS, MICRO_CELLULAR_DEFENSES, BIO_ADAPTIVE, BIO_INNATE, THYMIC_SELECTION] },
 };
 
 export type FactId =
@@ -241,8 +324,8 @@ export interface FactData {
 }
 
 export const facts: Readonly<Record<FactId, FactData>> = {
-  swollenLymphNodes: { sources: [MICRO_LYMPHATIC_ANATOMY] },
-  phagocytosisInStarfish: { sources: [MICRO_PHAGOCYTOSIS] },
+  swollenLymphNodes: { sources: [MEDLINEPLUS_LYMPH_NODES, MICRO_LYMPHATIC_ANATOMY] },
+  phagocytosisInStarfish: { sources: [NOBEL_METCHNIKOFF, MICRO_PHAGOCYTOSIS] },
   tissueMacrophageNames: { sources: [MICRO_CELLULAR_DEFENSES] },
   pusIsNeutrophils: { sources: [MICRO_INFLAMMATION_FEVER, MICRO_CELLULAR_DEFENSES] },
   vaccineNamedAfterCows: { sources: [MICRO_VACCINES] },
@@ -253,18 +336,18 @@ export const facts: Readonly<Record<FactId, FactData>> = {
       microbiology('4.1 Prokaryote Habitats, Relationships, and Microbiomes', '4-1-prokaryote-habitats-relationships-and-microbiomes'),
     ],
   },
-  smallpoxEradicated: { sources: [MICRO_RESPIRATORY_VIRUSES] },
-  neutrophilNets: { sources: [MICRO_CELLULAR_DEFENSES] },
-  variolationInChina: { sources: [MICRO_VACCINES] },
-  secondaryResponse: { sources: [BIO_ADAPTIVE] },
+  smallpoxEradicated: { sources: [WHO_SMALLPOX, MICRO_RESPIRATORY_VIRUSES] },
+  neutrophilNets: { sources: [MICRO_CELLULAR_DEFENSES, NEUTROPHIL_TRAPS] },
+  variolationInChina: { sources: [VARIOLATION_IN_CHINA] },
+  secondaryResponse: { sources: [MICRO_B_CELLS, BIO_ADAPTIVE] },
   fluVaccineEveryYear: { sources: [CDC_FLU_VACCINE, MICRO_VIRULENCE] },
-  candidaLivesInUs: { sources: [CDC_CANDIDIASIS, MICRO_UROGENITAL_FUNGI] },
+  candidaLivesInUs: { sources: [CANDIDA_CARRIAGE, CDC_CANDIDIASIS, MICRO_UROGENITAL_FUNGI] },
   interferonWarning: { sources: [MICRO_CHEMICAL_DEFENSES] },
-  penicillinResistance: { sources: [MICRO_DRUG_RESISTANCE] },
+  penicillinResistance: { sources: [PENICILLIN_RESISTANT_STAPHYLOCOCCUS, MICRO_DRUG_RESISTANCE] },
   schistosomaEggs: { sources: [WHO_SCHISTOSOMIASIS] },
   helminthDisguise: { sources: [MICRO_EUKARYOTIC_VIRULENCE] },
-  strepStrains: {
-    sources: [microbiology('3.3 Unique Characteristics of Prokaryotic Cells', '3-3-unique-characteristics-of-prokaryotic-cells')],
+  strepStrains: { sources: [LANCEFIELD_GROUPS, GROUP_A_STREP_TYPES, CDC_EMM_TYPING] },
+  antibioticsAndGutBacteria: {
+    sources: [biology('22.5 Beneficial Prokaryotes', '22-5-beneficial-prokaryotes'), CLOSTRIDIOIDES_NAME],
   },
-  antibioticsAndGutBacteria: { sources: [biology('22.5 Beneficial Prokaryotes', '22-5-beneficial-prokaryotes')] },
 };

@@ -6,7 +6,7 @@ Podrobnosti o Neutrophilu, B Cell, Opsonization, Levelech, Adaptations, Apoptosi
 
 ## Neutrophil (M2b)
 
-- **Neutrophil** (Chemical) stojí 30 ATP. Má 10 poškození, 1,0 útoku/s a dosah 80. Oxidační výbuch zasáhne nejbližší Pathogen a všechny Pathogeny v okruhu 35 kolem něj. Zasažené Pathogeny zpomalí o 40 % na 1,5 s. Zpomalení se nesčítá: platí nejsilnější a opakovaný zásah jen obnoví trvání. Poškození v čase a NETs přijdou až s Differentiation (M2c).
+- **Neutrophil** (Chemical) stojí 30 ATP. Má 10 poškození, 1,0 útoku/s a dosah 80. Oxidační vzplanutí zasáhne nejbližší Pathogen a všechny Pathogeny v okruhu 35 kolem něj. Zasažené Pathogeny zpomalí o 40 % na 1,5 s. Zpomalení se nesčítá: platí nejsilnější a opakovaný zásah jen obnoví trvání. Poškození v čase a NETs přijdou až s Differentiation (M2c).
 
 ## B Cell (M2b)
 
@@ -28,7 +28,7 @@ Podrobnosti o Neutrophilu, B Cell, Opsonization, Levelech, Adaptations, Apoptosi
 ## Vizuál (M2b)
 
 - **Vizuál:**
-  - Neutrophil má trojlaločné jádro a zrníčka. Jeho výbuch je rozpínající se kruh.
+  - Neutrophil má trojlaločné jádro a zrníčka. Jeho oxidační vzplanutí je rozpínající se kruh.
   - B Cell má velké jádro a střílí protilátky ve tvaru Y.
   - Opsonized Pathogen má na obvodu malá Y a zpomalený prstýnek s uzlíky (od M5-1, viz [pathogens.md](pathogens.md)). Oba stavy jsou poznat podle tvaru, ne jen podle barvy.
 

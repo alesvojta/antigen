@@ -97,7 +97,7 @@ Na Levelu 5 si hráč u každé Immune Cell jednou zvolí jeden ze dvou Differen
 | Damage Type | Charakter | Efekt |
 |---|---|---|
 | **Phagocytosis** | Krátký dosah, vysoké poškození jednomu cíli | Engulf pod určitým % HP |
-| **Chemical** | Plošné poškození (oxidační výbuch, NETs) | Poškození v čase, zpomalení |
+| **Chemical** | Plošné poškození (oxidační vzplanutí, NETs) | Poškození v čase, zpomalení |
 | **Targeted** | Dlouhý dosah | Opsonization: Opsonized Pathogen dostává víc poškození ze všech zdrojů |
 | **Neutral** | Útok Lymph Node | Nepodléhá Resistance |
 
@@ -136,7 +136,7 @@ Odemykají se v Memory Tree a mají cooldown. Auto-cast je pozdější Adaptatio
 
 ### Co dnes platí
 
-- **Neutrophil:** oxidační výbuch zasáhne cíl i okolí a zpomalí. **B Cell:** protilátky na dlouhý dosah, Opsonization zesiluje poškození ze všech zdrojů a B Cell rozkládá zásahy na víc cílů.
+- **Neutrophil:** oxidační vzplanutí zasáhne cíl i okolí a zpomalí. **B Cell:** protilátky na dlouhý dosah, Opsonization zesiluje poškození ze všech zdrojů a B Cell rozkládá zásahy na víc cílů.
 - Bojující Immune Cells sdílejí vzorec Levelů a Milestones. Splash, Slow a Opsonization s Levelem nerostou.
 - **Apoptosis:** obsazený Slot jde uvolnit za vrácení poloviny vložených ATP, s potvrzením druhým klikem.
 - **Dendritic Cell** neútočí: posiluje poškození Immune Cells v okolních Slotech a zpomaluje Mutation. Víc Dendritic Cells se nesčítá a bonus roste s Levelem.
@@ -203,7 +203,7 @@ Druhá prestižní vrstva: vynuluje Memory a Adaptations výměnou za DNA a perm
 - (M4-2) 19 Entries ve čtyřech sekcích (Tělo, Imunitní buňky, Patogeny, Mechaniky), odemykané při prvním setkání a uložené v uložené hře (verze 5). Tlačítko na bojišti a v Memory Tree, otevřená Imunopedie pozastaví hru. Na Run End jeden Fact v pevném pořadí. Viz [immunopedia.md](docs/design/immunopedia.md).
 - Kvízy zatím ne. Volitelný kvíz za bonus Memory lze zvážit po MVP.
 - Mechaniky se odvozují z reality, kde to jde (Differentiation, Opsonization, Antigen Presentation, Mutation, Fever, Inflammation, Vaccination, imunologická Memory). Kde se hra od reality odchyluje, Entry to otevřeně přizná.
-- **Odborná správnost:** každá Entry má v datech zdroj (OpenStax Biology/Microbiology, učebnice). Před vydáním obsah zkontroluje odborník (učitel biologie, lékař, student medicíny).
+- **Odborná správnost:** každá Entry má v datech zdroj (OpenStax Biology/Microbiology, učebnice). Lidský odborník není k dispozici: obsah v prosinci 2026 zkontrolovaly tři AI (Claude, ChatGPT, Grok) a sporná tvrzení se ověřila ve zdrojích. Nikde neuvádíme, že texty kontroloval odborník. Viz [immunopedia.md](docs/design/immunopedia.md#kontrola-obsahu-pomocí-ai-m5).
 
 ## UX
 
@@ -245,7 +245,7 @@ Platí pro všechny systémy (stanoveno v M2b). Soubory v [docs/design/](docs/de
 2. **M2 – Immune Cells a Resistance:** Slots, 4 Immune Cell Types, Differentiation, 3 Pathogen Types a boss, Resistance a Mutation.
 3. **M3 – Meta:** Memory Tree, odemykání, Offline Gain, uložená hra a migrace, headless simulace pro balancování.
 4. **M4 – Obsah a učení:** Immunopedia, Facts, kompletní čeština, postupné odhalování UI, Abilities.
-5. **M5 – Polish a vydání:** vizuální efekty, zvuk, přístupnost, playtest, kontrola faktů odborníkem, vydání jako open source na GitHubu.
+5. **M5 – Polish a vydání:** vizuální efekty, zvuk, přístupnost, playtest, kontrola faktů (AI a zdroje), vydání jako open source na GitHubu.
 
 ### Stav M2
 
@@ -263,16 +263,16 @@ Hotovo: M4-1 Abilities (hráče posunuly z Rekordní Wave 22 na 31, čísla zůs
 
 ### Stav M5
 
-M5 se dělí na kroky (pořadí rozhodnuto 2026-12-22). Playtest s dalšími hráči začíná co nejdřív, protože na jejich dojmy se čeká. Ze stejného důvodu jde hned ven podklad pro odborníka.
+M5 se dělí na kroky (pořadí rozhodnuto 2026-12-22). Playtest s dalšími hráči začíná co nejdřív, protože na jejich dojmy se čeká.
 
-- **Hned:** podklad pro kontrolu odborníkem, [expert-review.md](docs/expert-review.md).
+- **Kontrola obsahu Imunopedie** (hotovo 2026-12-23)**:** tři nezávislé AI recenze a ověření sporných tvrzení ve zdrojích, viz [immunopedia.md](docs/design/immunopedia.md#kontrola-obsahu-pomocí-ai-m5). Podklad: [content-review.md](docs/content-review.md).
 - **M5-1 Bojiště pro nové hráče** (hotovo, viz [progressive-reveal.md](docs/design/progressive-reveal.md) a [pathogens.md](docs/design/pathogens.md))**:** Wave a ATP přímo na bojišti (pravý panel hráči přehlížejí), lišta Abilities se na úzkém displeji nepřekrývá s oknem Poškození, čitelné značky Opsonized a Slow v hustém roji.
 - **M5-2 Přístupnost a nastavení** (hotovo, viz [accessibility.md](docs/design/accessibility.md))**:** minimální velikost písma 12 px, paleta ověřená simulací deuteranopie, přepínač zápisu čísel (suffixy / vědecký zápis, formátovač ho už umí, v nastavení chybí), klávesnice do vypnutého tlačítka typu ve Slotu, nápovědy dostupné i bez najetí myší, drobnosti ze sekce UI v [known-issues.md](docs/known-issues.md).
 - **M5-3 Playtest build** (repozitář a Pages venku 2026-12-22, ikona: Lymph Node se zeleným kroužkem HP kreslená kódem hry, `public/`)**:** ikona a favicon, ověření názvu, příprava repozitáře ke zveřejnění (licence, README, kontrola historie), nasazení na GitHub Pages, sonda pozdních Runů (riziko z M4-1: aktivní hráč s Abilities to má moc snadné). Pak hrají další hráči, dál se pracuje souběžně.
 - **Sonda pozdní hry (M5-3):** Abilities hru nezlehčují, skok na Wave ~31 dělá milník Levelu 30, strop kolem Wave 33. Čísla se před playtestem nemění, páky jsou připravené. Viz [late-game.md](docs/design/late-game.md).
 - **M5-4 Zvuk** (hotovo 2026-12-23)**:** signály Abilities, ambientní loop, doladění mixu ([audio.md](docs/design/audio.md)). Začíná se loopem: „tělo zevnitř“ (hluboké hučení, dýchání tkáně), jemně reaguje na Boss Wave a hustotu Pathogenů, hraje hluboko v pozadí. Nad ním řídká generativní melodie v H aiolské (v Boss Wave frygické), hučení je její prima a kvinta. Loop hotový (mix doladil uživatel). Abilities mají signály seslání (Fever, Inflammation, Vaccination), konec účinku zvuk nemá (je vidět). Mix: skupiny podle hierarchie (`AUDIO_MIX`), tep sílí z úrovně roje na úroveň velkých akcí, roj s hustotou řídne, kritické signály a seslání ztiší loop, limiter na masteru.
 - **M5-5 Vizuál a efekty:** ilustrace Apoptosis jako rozpadající se buňka, výkon při 500–1000 Pathogenech, drobnosti ze sekce Vizuál v known-issues, efekty podle dojmů z playtestu. Ilustrace Imunopedie zůstávají kreslené kódem bojiště (rozhodnutí M4-2), samostatné „skutečné ilustrace“ se nedělají. Hotovo: prasknutí zničeného Pathogenu (kapky v barvě typu, v roji řídne), doplňuje zvuk zničení, viz [pathogens.md](docs/design/pathogens.md#prasknutí-při-zničení-m5-5). Hotovo: Apoptosis jako rozpad buňky na bojišti i v Imunopedii, čárkovaný výběr Slotu, větší jádro Plasma Cell, viz [immune-cells.md](docs/design/immune-cells.md#rozpad-buňky-m5-5).
-- **M5-6 Vydání:** README jako stránka hry (EN, s odkazem na hru a screenshoty), zmínka o kontrole odborníkem až po jejím skutečném proběhnutí, opravy podle playtestu a odborníka.
+- **M5-6 Vydání:** README jako stránka hry (EN, s odkazem na hru a screenshoty), bez tvrzení, že obsah kontroloval odborník, opravy podle playtestu.
 
 
 #### Dojmy z hraní (po M5-1, 2026-12-22)
