@@ -54,3 +54,11 @@ Podrobnosti o Influenze, Candidě, tematických Waves a legendě Pathogenů; př
   - Boss má značky stejně. Jeho ukazatel HP s „Y“ zůstal beze změny.
 - **Výkon:** sdílené `GraphicsContext` pro každou kombinaci značky a poloměru (jen pár Pathogen Types), kontejner značek je součástí poolu zobrazení Pathogenu. Pathogen bez stavu má kontejner skrytý, takže se neprochází.
 - **Logika** (průhlednost při doznívání, obvod značek) je v `src/render/statusMarks.ts` s testy.
+
+## Prasknutí při zničení (M5-5)
+
+- **Vzhled (schválil uživatel):** zničený Pathogen se roztrhne na 3–4 kapky v barvě svého typu, které se rozletí kousek od středu, zmenší se a za 0,3 s herního času vyblednou. Na začátku krátce probleskne slabý kroužek membrány. Boss má 7 kapek a 0,5 s. Při pauze efekt zamrzne.
+- **Detekce v renderu:** simulace odstraňuje Pathogeny jen při zničení, takže render bere zmizení Pathogenu v rámci stejného Runu jako zničení. Nový Run efekt nespouští. Simulace se nemění.
+- **Hustý roj:** efekt řídne jako zvuk. Prvních 8 zničení za posledních 0,5 s praskne vždy, z dalších jen podíl 8/počet (vybraný deterministicky podle id), souběžně nejvýš 40 efektů. Boss praskne vždy.
+- **Výkon:** kapky sdílejí jeden `GraphicsContext` s tintem, každý snímek se mění jen pozice, měřítko a průhlednost, efekty jsou v poolu (`src/render/pathogenBursts.ts`).
+- **Dojem z hraní:** efekt sedí a doplňuje zvuk zničení Pathogenu, který dřív bez obrazu působil „mimo mísu“.

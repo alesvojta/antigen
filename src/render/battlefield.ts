@@ -10,6 +10,18 @@ import { bossHpBar } from './bossHpBar';
 import { statusMarkRim, statusMarks } from './statusMarks';
 import { cocciChainLengths, pathogenShape, schistosomaShape, shapeBounds, type PathogenShape } from './pathogenShapes';
 import { drawLymphNodeBody } from './lymphNode';
+import {
+  BurstThinning,
+  MAX_BURST_DROPLETS,
+  burstColors,
+  burstDroplet,
+  burstDropletCount,
+  burstRing,
+  burstSeconds,
+  type BurstDroplet,
+  type BurstPathogen,
+  type BurstRing,
+} from './pathogenBursts';
 import { palette } from './palette';
 
 /**
@@ -55,6 +67,9 @@ const SCHISTOSOMA_UNDULATION_SPEED = 0.9;
 const SCHISTOSOMA_PULSE_SPEED = 3.2;
 /** The boss HP bar sits this far above the boss's drawn outline. */
 const BOSS_HP_BAR_GAP = 6;
+/** The shared burst ring is drawn at this radius with a hairline stroke and scaled, so its stroke grows with the Pathogen. */
+const BURST_RING_BASE_RADIUS = 10;
+const BURST_RING_WIDTH = 1;
 
 interface PathogenDisplay {
   readonly root: Container;
@@ -80,6 +95,24 @@ interface PathogenDisplay {
   seenFrame: number;
   baseRotation: number;
   wobblePhase: number;
+  /** What the Pathogen was, for its burst when it is destroyed. */
+  pathogenTypeId: PathogenTypeId;
+  radius: number;
+  boss: boolean;
+}
+
+/**
+ * The burst of a destroyed Pathogen (src/render/pathogenBursts.ts): droplets and
+ * a faint membrane ring, all sharing two contexts and moved by transforms only.
+ */
+interface BurstDisplay {
+  readonly root: Container;
+  readonly ring: Graphics;
+  readonly droplets: readonly Graphics[];
+  readonly pathogen: { id: number; radius: number; boss: boolean };
+  dropletCount: number;
+  /** Run time (`elapsedSeconds`) of the destruction. */
+  startSeconds: number;
 }
 
 interface ProjectileDisplay {
@@ -117,6 +150,8 @@ export async function createBattlefield(
   const immuneCellLayer = createImmuneCellLayer(controller);
   const netLayer = new Graphics();
   const pathogenLayer = new Container();
+  // Bursts lie over the Pathogen bodies (a neighbour never hides one) but under the status marks.
+  const burstLayer = new Container();
   const markLayer = new Container();
   const projectileLayer = new Container();
   world.addChild(
@@ -129,6 +164,7 @@ export async function createBattlefield(
     immuneCellLayer.container,
     netLayer,
     pathogenLayer,
+    burstLayer,
     markLayer,
     projectileLayer,
   );
@@ -138,7 +174,7 @@ export async function createBattlefield(
   // hit-tests every descendant of an interactive parent, so a visual drawn over a
   // Slot (a NET, a Pathogen, a projectile) would otherwise win the hit test and
   // turn a tap on the Immune Cell under it into a tap on the empty battlefield.
-  const decorations = [background, feverEdge, inflammationCue, slide, rangeRing, lymphNodeBody, tissueRepairCue, hpRing, netLayer, pathogenLayer, markLayer, projectileLayer];
+  const decorations = [background, feverEdge, inflammationCue, slide, rangeRing, lymphNodeBody, tissueRepairCue, hpRing, netLayer, pathogenLayer, burstLayer, markLayer, projectileLayer];
   for (const decoration of decorations) decoration.eventMode = 'none';
   // A tap on the battlefield outside any Slot clears the selection and closes the Slot menu (Slot taps bubble here too).
   app.stage.eventMode = 'static';
@@ -150,11 +186,20 @@ export async function createBattlefield(
   const pathogenContexts = createPathogenContexts();
   const projectileContexts = createProjectileContexts();
   const markContexts = createStatusMarkContexts();
+  const burstDropletContext = new GraphicsContext().circle(0, 0, 1).fill(0xffffff);
+  const burstRingContext = new GraphicsContext()
+    .circle(0, 0, BURST_RING_BASE_RADIUS)
+    .stroke({ color: 0xffffff, width: BURST_RING_WIDTH });
 
   const pathogenDisplays = new Map<number, PathogenDisplay>();
   const pathogenPool: PathogenDisplay[] = [];
   const projectileDisplays = new Map<number, ProjectileDisplay>();
   const projectilePool: ProjectileDisplay[] = [];
+  const activeBursts: BurstDisplay[] = [];
+  const burstPool: BurstDisplay[] = [];
+  const burstThinning = new BurstThinning();
+  const burstDropletState: BurstDroplet = { x: 0, y: 0, scale: 0, alpha: 0 };
+  const burstRingState: BurstRing = { radius: 0, alpha: 0 };
 
   let frame = 0;
   let visualTime = 0;
@@ -218,13 +263,76 @@ export async function createBattlefield(
     display.lastMaxHp = pathogen.maxHp;
     display.baseRotation = idUnit(pathogen.id, 1) * Math.PI * 2;
     display.wobblePhase = idUnit(pathogen.id, 2) * Math.PI * 2;
+    display.pathogenTypeId = pathogen.pathogenTypeId;
+    display.radius = typeConfig.radius;
+    display.boss = isBoss;
     display.root.visible = true;
     pathogenLayer.addChild(display.root);
     markLayer.addChild(display.marks);
     return display;
   };
 
-  const updatePathogens = (pathogens: readonly Pathogen[], typeConfigs: Run['config']['pathogenTypes']) => {
+  const startBurst = (display: PathogenDisplay, nowSeconds: number) => {
+    const pathogen: BurstPathogen = display;
+    if (!burstThinning.admit(pathogen, nowSeconds, activeBursts.length)) return;
+    const burst = burstPool.pop() ?? createBurstDisplay(burstDropletContext, burstRingContext);
+    burst.pathogen.id = display.id;
+    burst.pathogen.radius = display.radius;
+    burst.pathogen.boss = display.boss;
+    burst.dropletCount = burstDropletCount(burst.pathogen);
+    burst.startSeconds = nowSeconds;
+    const colors = burstColors[display.pathogenTypeId];
+    burst.ring.tint = colors.ring;
+    for (let d = 0; d < MAX_BURST_DROPLETS; d++) {
+      const droplet = burst.droplets[d]!;
+      droplet.tint = colors.droplet;
+      droplet.visible = d < burst.dropletCount;
+    }
+    burst.root.position.copyFrom(display.root.position);
+    burstLayer.addChild(burst.root);
+    activeBursts.push(burst);
+  };
+
+  const releaseBurst = (index: number) => {
+    const burst = activeBursts[index]!;
+    activeBursts[index] = activeBursts[activeBursts.length - 1]!;
+    activeBursts.pop();
+    burstLayer.removeChild(burst.root);
+    burstPool.push(burst);
+  };
+
+  const updateBursts = (nowSeconds: number) => {
+    for (let i = activeBursts.length - 1; i >= 0; i--) {
+      const burst = activeBursts[i]!;
+      const age = nowSeconds - burst.startSeconds;
+      if (age >= burstSeconds(burst.pathogen) || age < 0) {
+        releaseBurst(i);
+        continue;
+      }
+      burstRing(burst.pathogen, age, burstRingState);
+      burst.ring.visible = burstRingState.alpha > 0;
+      burst.ring.scale.set(burstRingState.radius / BURST_RING_BASE_RADIUS);
+      burst.ring.alpha = burstRingState.alpha;
+      for (let d = 0; d < burst.dropletCount; d++) {
+        burstDroplet(burst.pathogen, d, age, burstDropletState);
+        const droplet = burst.droplets[d]!;
+        droplet.position.set(burstDropletState.x, burstDropletState.y);
+        droplet.scale.set(burstDropletState.scale);
+        droplet.alpha = burstDropletState.alpha;
+      }
+    }
+  };
+
+  /**
+   * Diffs the Pathogens into their displays. The simulation removes a Pathogen
+   * only when it is destroyed, so one missing within the same Run bursts
+   * (`destroyedAtSeconds`); `null` drops displays silently (a new Run).
+   */
+  const updatePathogens = (
+    pathogens: readonly Pathogen[],
+    typeConfigs: Run['config']['pathogenTypes'],
+    destroyedAtSeconds: number | null,
+  ) => {
     for (const pathogen of pathogens) {
       let display = pathogenDisplays.get(pathogen.id);
       if (!display) {
@@ -258,6 +366,7 @@ export async function createBattlefield(
     }
     for (const [id, display] of pathogenDisplays) {
       if (display.seenFrame === frame) continue;
+      if (destroyedAtSeconds !== null) startBurst(display, destroyedAtSeconds);
       pathogenDisplays.delete(id);
       pathogenLayer.removeChild(display.root);
       markLayer.removeChild(display.marks);
@@ -291,8 +400,10 @@ export async function createBattlefield(
 
   const clearEntities = () => {
     frame++;
-    updatePathogens([], lastRun!.config.pathogenTypes);
+    updatePathogens([], lastRun!.config.pathogenTypes, null);
     updateProjectiles([]);
+    for (let i = activeBursts.length - 1; i >= 0; i--) releaseBurst(i);
+    burstThinning.reset();
   };
 
   const unsubscribe = controller.onFrame((run, realSeconds) => {
@@ -311,7 +422,9 @@ export async function createBattlefield(
     drawInflammationCue(inflammationCue, run, inflammationGlow(effectIntensity(run, 'inflammation'), visualTime));
     immuneCellLayer.update(run, visualTime);
     drawNets(netLayer, run.nets);
-    updatePathogens(run.pathogens, run.config.pathogenTypes);
+    updatePathogens(run.pathogens, run.config.pathogenTypes, run.elapsedSeconds);
+    // Game time: bursts freeze while paused and speed up with the game, like the oxidative burst.
+    updateBursts(run.elapsedSeconds);
     updateProjectiles(run.projectiles);
     app.render();
   });
@@ -325,6 +438,9 @@ export async function createBattlefield(
       for (const root of pathogenRoots) root.destroy({ children: true });
       const projectileGraphics = [...projectileDisplays.values(), ...projectilePool].map((d) => d.graphics);
       for (const graphics of projectileGraphics) graphics.destroy();
+      for (const burst of [...activeBursts, ...burstPool]) burst.root.destroy({ children: true });
+      burstDropletContext.destroy();
+      burstRingContext.destroy();
       for (const context of pathogenContexts.cocci.values()) context.destroy();
       pathogenContexts.influenza.destroy();
       pathogenContexts.candida.destroy();
@@ -337,6 +453,14 @@ export async function createBattlefield(
       app.destroy(true, { children: true });
     },
   };
+}
+
+function createBurstDisplay(dropletContext: GraphicsContext, ringContext: GraphicsContext): BurstDisplay {
+  const root = new Container();
+  const ring = new Graphics(ringContext);
+  const droplets = Array.from({ length: MAX_BURST_DROPLETS }, () => new Graphics(dropletContext));
+  root.addChild(ring, ...droplets);
+  return { root, ring, droplets, pathogen: { id: 0, radius: 0, boss: false }, dropletCount: 0, startSeconds: 0 };
 }
 
 function createPathogenDisplay(): PathogenDisplay {
@@ -367,6 +491,9 @@ function createPathogenDisplay(): PathogenDisplay {
     seenFrame: 0,
     baseRotation: 0,
     wobblePhase: 0,
+    pathogenTypeId: 'streptococcus',
+    radius: 0,
+    boss: false,
   };
 }
 
