@@ -8,7 +8,8 @@
       button { font: inherit; margin: 0.25rem; padding: 0.5rem 0.9rem; background: #1d2a35; color: inherit; border: 1px solid #34495a; border-radius: 6px; cursor: pointer; }
       button:hover { background: #26384a; }
       label { display: block; margin: 1rem 0; }
-      #ambience label { margin: 0.5rem 0; }
+      #ambience label, #mix label { margin: 0.5rem 0; }
+      #mix input[type=range] { width: 16rem; }
       pre { color: #8fa3b4; }
     </style>
   </head>
@@ -32,6 +33,14 @@
       <p>Each slider goes from 0 to 3× the level in the code (start the loop first). Copy the line below into <code>ambienceSynth.ts</code>.</p>
       <div id="ambience-mix"></div>
       <pre id="ambience-mix-values"></pre>
+    </div>
+    <h2>Mix</h2>
+    <p>Group levels (docs/design/audio.md: M5-4: mix). Each slider goes from 0 to 3× the level in the code and applies live. A scenario plays a representative mix over and over until you stop it; it drives the loop and the heartbeat (the controls above follow). Copy the line below into <code>src/audio/mix.ts</code>.</p>
+    <div id="mix">
+      <div id="mix-scenarios"></div>
+      <p id="mix-playing">Stopped</p>
+      <div id="mix-groups"></div>
+      <pre id="mix-values"></pre>
     </div>
     <script type="module" src="/src/audio/audition.ts"></script>
   </body>

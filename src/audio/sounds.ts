@@ -219,9 +219,9 @@ export const soundRecipes: Readonly<Record<AudioCue, SoundRecipe>> = {
     duration: 0.4,
     wet: true,
     play(ctx, out, t) {
-      noise(ctx, out, t, { filter: 'bandpass', frequency: 250, sweepTo: 1100, q: 3, attack: 0.06, decay: 0.1, peak: 0.18 });
-      tone(ctx, out, t, { frequency: 160, glideTo: 90, attack: 0.004, decay: 0.14, peak: 0.35, delay: 0.08 });
-      squelch(ctx, out, t, { grains: 3, spread: 0.1, low: 300, high: 900, peak: 0.15, q: 5, delay: 0.08 });
+      noise(ctx, out, t, { filter: 'bandpass', frequency: 250, sweepTo: 1100, q: 3, attack: 0.06, decay: 0.1, peak: 0.13 });
+      tone(ctx, out, t, { frequency: 160, glideTo: 90, attack: 0.004, decay: 0.14, peak: 0.25, delay: 0.08 });
+      squelch(ctx, out, t, { grains: 3, spread: 0.1, low: 300, high: 900, peak: 0.1, q: 5, delay: 0.08 });
     },
   },
   // Absorbing: a low gulp.
@@ -249,9 +249,9 @@ export const soundRecipes: Readonly<Record<AudioCue, SoundRecipe>> = {
     duration: 1,
     wet: true,
     play(ctx, out, t) {
-      squelch(ctx, out, t, { grains: 18, spread: 0.8, low: 250, high: 1800, peak: 0.14 });
-      growl(ctx, out, t, { frequency: 55, glideTo: 85, roughness: 18, formants: [[280, 750], [700, 1200]], breath: 0.4, attack: 0.3, decay: 0.55, peak: 0.24 });
-      splat(ctx, out, t, 0.28, 0.75);
+      squelch(ctx, out, t, { grains: 18, spread: 0.8, low: 250, high: 1800, peak: 0.19 });
+      growl(ctx, out, t, { frequency: 55, glideTo: 85, roughness: 18, formants: [[280, 750], [700, 1200]], breath: 0.4, attack: 0.3, decay: 0.55, peak: 0.32 });
+      splat(ctx, out, t, 0.37, 0.75);
     },
   },
   // Deflating: a sinking, gurgling collapse of the cell.
@@ -269,9 +269,9 @@ export const soundRecipes: Readonly<Record<AudioCue, SoundRecipe>> = {
     duration: 1.4,
     wet: true,
     play(ctx, out, t) {
-      squelch(ctx, out, t, { grains: 14, spread: 1.1, low: 200, high: 700, peak: 0.16, q: 7, grainSeconds: [0.03, 0.09] });
-      growl(ctx, out, t, { frequency: 48, glideTo: 42, roughness: 30, formants: [[250, 400], [600, 900]], breath: 0.5, attack: 0.25, decay: 1, peak: 0.24 });
-      squelch(ctx, out, t, { grains: 8, spread: 0.3, low: 2500, high: 4500, peak: 0.05, q: 12, grainSeconds: [0.006, 0.012], delay: 0.2 });
+      squelch(ctx, out, t, { grains: 14, spread: 1.1, low: 200, high: 700, peak: 0.32, q: 7, grainSeconds: [0.03, 0.09] });
+      growl(ctx, out, t, { frequency: 48, glideTo: 42, roughness: 30, formants: [[250, 400], [600, 900]], breath: 0.5, attack: 0.25, decay: 1, peak: 0.48 });
+      squelch(ctx, out, t, { grains: 8, spread: 0.3, low: 2500, high: 4500, peak: 0.1, q: 12, grainSeconds: [0.006, 0.012], delay: 0.2 });
     },
   },
   // Something huge arriving: a roar closing from "ah" to "oo", a sub rumble, wet movement and a hiss.
@@ -306,8 +306,8 @@ export const soundRecipes: Readonly<Record<AudioCue, SoundRecipe>> = {
       const begin = t + 0.35;
       gain.gain.setValueAtTime(SILENT, t);
       gain.gain.setValueAtTime(SILENT, begin);
-      gain.gain.exponentialRampToValueAtTime(0.11, begin + 0.02);
-      gain.gain.setValueAtTime(0.11, begin + 2.2);
+      gain.gain.exponentialRampToValueAtTime(0.08, begin + 0.02);
+      gain.gain.setValueAtTime(0.08, begin + 2.2);
       gain.gain.exponentialRampToValueAtTime(SILENT, begin + 2.8);
       flatline.connect(gain).connect(out);
       flatline.start(t);

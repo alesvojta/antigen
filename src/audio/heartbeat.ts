@@ -7,18 +7,25 @@ export interface Heartbeat {
 
 const RESTING_BPM = 64;
 const RACING_BPM = 150;
-const QUIETEST_GAIN = 0.3;
+/**
+ * The quietest beat (near full HP) is this many dB below the loudest (just
+ * before Collapse): with the heartbeat group's gain (mix.ts) that runs from
+ * the swarm's level to the major cues' level (docs/design/audio.md: M5-4: mix).
+ */
+const LEVEL_SPREAD_DB = 8.2;
 
 /**
  * Tempo and loudness for the Lymph Node's HP fraction: silent at full HP and
- * while the Run is not running (paused, ended); the lower the HP, the faster and louder.
+ * while the Run is not running (paused, ended); the lower the HP, the faster
+ * (linearly) and louder (linearly in dB).
  */
 export function heartbeat(hpFraction: number, running: boolean): Heartbeat | null {
   if (!running || hpFraction >= 1 || hpFraction <= 0) return null;
   const danger = 1 - hpFraction;
   return {
     bpm: RESTING_BPM + (RACING_BPM - RESTING_BPM) * danger,
-    gain: QUIETEST_GAIN + (1 - QUIETEST_GAIN) * danger,
+    // Even steps in dB, so the ear hears a steady rise.
+    gain: 10 ** ((-LEVEL_SPREAD_DB * hpFraction) / 20),
   };
 }
 

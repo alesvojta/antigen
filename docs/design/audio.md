@@ -34,7 +34,7 @@ Jen události s největší zpětnou vazbou:
 Lymph Node má souvislý srdeční tep („lub-dub“) místo signálu pro jednotlivý zásah:
 
 - Ozve se, jakmile Lymph Node ztratí HP. Při plném HP utichne (např. po regeneraci).
-- Čím méně HP, tím rychlejší a hlasitější: lineárně od 64 tepů za minutu a 30 % hlasitosti u téměř plného HP po 150 tepů a plnou hlasitost těsně před Collapse.
+- Čím méně HP, tím rychlejší a hlasitější: tempo lineárně od 64 tepů za minutu u téměř plného HP po 150 tepů těsně před Collapse. Hlasitost rovnoměrně v dB z úrovně roje na úroveň velkých akcí (viz M5-4: mix, dřív lineárně 30–100 %).
 - Ztichne při pauze a po konci Runu. V Collapse na něj navazuje flatline.
 - Tempo závisí na HP, ne na rychlosti hry.
 - Údery se plánují kousek dopředu podle hodin Web Audio (`HeartbeatScheduler`), aby byl rytmus pravidelný i při nerovných snímcích. Po zaseknutí (tab na pozadí) se tepy nedohánějí.
@@ -113,7 +113,7 @@ Poslechová stránka `audition.html` (jen pro vývoj, `pnpm dev` → `/audition.
   - Boss na bojišti (`dread`): H frygická G2–H3 (98–247 Hz), začíná na H, C nebo F#, fráze 3–5 tónů, tóny 2–4 s, ticho 5–10 s.
   - Memory Tree a Run End (`still`): jako Run, ale fráze 3–4 tóny, tóny 2–4 s, ticho 11–18 s.
   - Pauza melodii nemění (ztiší ji hlasitost loopu). Při nulové hlasitosti loopu (po Collapse) nehraje, po návratu začne novou frázi. Po zapnutí nebo zaseknutí čeká půl ticha a začne novou frází, nic nedohání. Změna módu platí od dalšího tónu (nová fráze).
-- **Úroveň:** plná hlasitost loopu 0,08 do masteru (za hlasitostí a ztlumením, mimo limiter a dozvuk). Změřeno offline (OfflineAudioContext, 50 s), RMS nad 150 Hz / bez filtru:
+- **Úroveň:** plná hlasitost loopu 0,08 do skupiny `ambience` (od M5-4: mix, se zesílením 1 a duckingem; za ní hlasitost, ztlumení a limiter masteru, mimo limiter signálů a dozvuk). Změřeno offline (OfflineAudioContext, 50 s), RMS nad 150 Hz / bez filtru:
   - Celek: klid 0,008 / 0,027 (dřív 0,013 nad 150 Hz), plné zhoustnutí 0,010 / 0,030, Boss Wave 0,007 / 0,035. Nejhlasitější 0,5 s okno nad 150 Hz 0,013–0,015.
   - Vrstvy v klidu nad 150 Hz: hučení 0,003 (při plném zhoustnutí 0,006), šum 0,002, melodie 0,005 (nejhlasitější 0,5 s okno 0,012), bublání špička 0,023.
   - Pro srovnání `pathogenDestroyed`: RMS 0,023–0,029 během svých 0,2 s, špička 0,25–0,33. Melodie je tedy zhruba 6 dB pod nejtišším signálem, bublání ve špičce ~20 dB. Většina energie loopu (hučení) je pod 100 Hz, ta je spíš cítit.
@@ -157,3 +157,64 @@ Abilities jsou nejsilnější akce hráče, takže dostávají výraznější si
   - `feverCast` 0,043 / 0,116, `inflammationCast` 0,034 / 0,107, `vaccinationCast` 0,046 / 0,055 (špička píchnutí 0,19).
   - Pro srovnání: `milestoneReached` 0,043 / 0,065, `differentiation` 0,023 / 0,026, `levelPurchased` 0,041 / 0,048, `pathogenDestroyed` 0,031 / 0,033, `bossWave` 0,033 / 0,182.
   - Seslání tedy nad 150 Hz leží mezi `differentiation` a `milestoneReached`. Fever a Inflammation mají navíc silný spodek pod 150 Hz (jako `bossWave`), takže na sluchátkách jsou cítit víc.
+
+## M5-4: mix
+
+### Rozhodnutí
+
+- **Hierarchie hlasitosti** (od nejhlasitějšího):
+  1. kritické: `collapse`, `bossWave`, `bossDefeated`,
+  2. velké akce: seslání Abilities, `differentiation`, `milestoneReached`, `mutation`,
+  3. běžné akce hráče: `immuneCellPlaced`, `levelPurchased`, `apoptosis`,
+  4. roj: `pathogenDestroyed`,
+  5. pozadí: ambientní loop.
+  Srdeční tep stoupá s klesajícím HP z úrovně 4 až na úroveň 2. Těsně před Collapse má být slyšet přes všechno kromě kritických.
+- **Skupiny (busy):** každá úroveň má vlastní zesílení na jednom místě (`AUDIO_MIX`), recepty si drží jen vnitřní tvar. Ladí se po skupinách, ne po jednotlivých zvucích.
+- **Řidnutí roje:** když `pathogenDestroyed` zní hustě za sebou, každé další je tišší (podle počtu za poslední ~0,5 s) a po utišení se hlasitost vrátí. Roj Influenzy tak zní jako hustý déšť, ne jako kulomet. Limiter s rozestupem 70 ms zůstává.
+- **Ztišení pozadí (ducking):** kritické signály a seslání Abilities ztiší loop asi o 6 dB po dobu svého trvání a pak ho plynule vrátí. Velký moment tak vynikne bez zvyšování celkové hlasitosti.
+- **Ochrana proti přebuzení:** na masteru je kompresor nebo limiter, který zachytí špičky při souběhu (boss a roj a tep), aby zvuk nepraskal.
+- **Ladění uchem:** na poslechové stránce jsou posuvníky skupin a scénáře (klid, roj, Boss Wave, nízké HP), které pustí reprezentativní směs. Uživatel vyladí hodnoty a pošle řádek `AUDIO_MIX`.
+
+### Technika
+
+- **Soubory:** `src/audio/mix.ts` (čistá logika s testy v `mix.test.ts`: `AUDIO_MIX`, `cueGroup`, `ducksAmbience`, `swarmThinningDb`, `SwarmThinning`, `AmbienceDucking`, parametry `AMBIENCE_DUCKING` a `MASTER_LIMITER`), `src/audio/mixer.ts` (`AudioMixer`: graf Web Audio se skupinami, dozvukem, duckingem, hlasitostí a limiterem, běží i na OfflineAudioContext pro měření), `src/audio/heartbeat.ts` (úroveň tepu), poslech v `audition.html` (sekce Mix). `AudioEngine` si graf staví přes `AudioMixer` a nově má `setMix`.
+- **Skupiny a výchozí `AUDIO_MIX`:** `critical` 2,8, `major` 2, `action` 1, `swarm` 1, `heartbeat` 1,65, `ambience` 1. Přiřazení signálů podle hierarchie výše (`cueGroup`, test hlídá, že každý signál má skupinu). Každá skupina má suchou a vlhkou sběrnici se stejným zesílením (`wet` recepty jdou přes dozvuk jako dřív). Loop jde přes `ambience` a uzel duckingu do masteru, `AMBIENCE_MIX` uvnitř dál míchá vrstvy loopu a jeho úroveň je stejná jako před mixem.
+- **Proč tyto hodnoty:** dno je dané loopem (`ambience` 1, vyladil uživatel) a rojem nad ním, ten zůstal na 1. Skupiny nad ním jsou zesílené, aby mezi sousedními úrovněmi bylo 3–5 dB. Celek je tedy u velkých momentů hlasitější než dřív (kritické o ~9 dB, velké akce o 6 dB), běžné akce a roj zůstaly.
+- **Úpravy receptů** (jen signály zjevně mimo svou úroveň, tvar beze změny, všechny `peak` jednoho receptu stejným poměrem): `mutation` ×2 (+6 dB, byl ~9 dB pod svou skupinou a tišší než `pathogenDestroyed`), `differentiation` ×1,33 (+2,5 dB), `immuneCellPlaced` ×0,7 (−3 dB, byl hlasitější než všechny kritické signály), `collapse` 0,11 → 0,08 (−2,8 dB, stálý tón 960 Hz v nejcitlivějším pásmu sluchu byl ~6 dB nad ostatními kritickými).
+- **Změřené úrovně** (OfflineAudioContext v Chromiu, přes `AudioMixer` s výchozím `AUDIO_MIX` včetně dozvuku, odběr před hlasitostí a limiterem; nejhlasitější okno 100 ms, průměr 8 renderů, tep 4, loop 2 × 40 s):
+
+  | Úroveň | Signál | nad 150 Hz | bez filtru |
+  |---|---|---|---|
+  | kritické (~−18,6) | `collapse` | −15,9 dB | −16,0 dB |
+  | | `bossWave` | −20,5 dB | −5,8 dB |
+  | | `bossDefeated` | −19,5 dB | −18,7 dB |
+  | velké akce (~−22,7) | `vaccinationCast` | −20,7 dB | −19,1 dB |
+  | | `feverCast` | −21,0 dB | −12,8 dB |
+  | | `milestoneReached` | −21,3 dB | −17,7 dB |
+  | | `inflammationCast` | −23,4 dB | −13,3 dB |
+  | | `differentiation` | −24,6 dB | −24,5 dB |
+  | | `mutation` | −25,0 dB | −25,8 dB |
+  | běžné akce (~−25,9) | `immuneCellPlaced` | −24,5 dB | −25,2 dB |
+  | | `apoptosis` | −25,4 dB | −24,9 dB |
+  | | `levelPurchased` | −27,8 dB | −26,4 dB |
+  | roj | `pathogenDestroyed` | −30,6 dB | −29,7 dB |
+  | | roj 15/s (přes limiter a řidnutí) | −31,0 dB | −29,8 dB |
+  | tep | 95 % HP | −29,5 dB | −20,6 dB |
+  | | 50 % HP | −26,1 dB | −17,1 dB |
+  | | 5 % HP | −21,0 dB | −13,6 dB |
+  | pozadí | loop v klidu (RMS) | −32,1 dB (−37,1) | −20,8 dB (−25,4) |
+  | | loop v Boss Wave (RMS) | −33,5 dB (−38,2) | −20,1 dB (−24,8) |
+
+  Kroky mezi úrovněmi nad 150 Hz: kritické → velké akce 4,1 dB, → běžné akce 3,2 dB, → roj 4,7 dB, → loop 6,5 dB (RMS loopu, je souvislý). Tep jde od úrovně roje (95 % HP) přes běžné akce (50 %) po velké akce (5 %). Bez filtru vyčnívají `bossWave`, seslání Fever a Inflammation, tep a hučení loopu silným spodkem pod 150 Hz, ten je spíš cítit (sluchátka) a na reproduktorech notebooku skoro zmizí.
+- **Tep:** `heartbeat()` vrací úroveň rovnoměrně v dB, od −8,2 dB (téměř plné HP) po 0 dB (těsně před Collapse), skupina `heartbeat` 1,65 (+4,4 dB) ji posune na úrovně roje až velkých akcí. Tempo beze změny.
+- **Řidnutí roje:** útlum `pathogenDestroyed` podle počtu přehraných (po limiteru) za posledních 0,5 s reálného času včetně tohoto: −3 dB na zdvojnásobení (1 → 0 dB, 2 → −3, 4 → −6, 8 a víc → −9 dB). Celkový výkon roje tak zůstává zhruba stejný jako u jednoho zvuku (měřeno: roj 15/s −31,0 dB proti jednomu −30,6 dB). Každé přehrání dostane vlastní GainNode.
+- **Ducking:** `critical` a seslání Abilities ztiší skupinu `ambience` o 6 dB (`setTargetAtTime`: náběh s časovou konstantou 0,027 s, tedy ~80 ms, návrat 0,5 s, tedy ~1,5 s) a drží po dobu `duration` receptu. Překryvy se nesčítají, platí nejpozdější konec držení (`AmbienceDucking`). Změřeno offline na stálém tónu: −6 dB, po 50 ms −5,4 dB, po 100 ms −5,9 dB, drží 2,8 s (`bossWave`), za 1,5 s zpět na −0,2 dB.
+- **Limiter na masteru** (`MASTER_LIMITER`, za hlasitostí): DynamicsCompressorNode s thresholdem −6 dBFS, kolenem 3 dB, ratio 20, attack 3 ms, release 0,25 s (dřív kompresor −14 dB, ratio 4, koleno 30 dB, který ubíral už od ~−29 dBFS). Prohlížeč k němu sám přidává makeup gain (+2,9 dB), za limiterem ho vrací zpět trim −2,9 dB. Pod thresholdem je tak průhledný (malý signál: dřív +0,6 dB, teď 0 dB, loop tedy zní stejně) a strop výstupu je kolem −6 dBFS. Ověřeno offline (`limiter.reduction` každých 10 ms, bez první sekundy, kdy kompresor po vzniku dobíhá z plného útlumu):
+  - běžné hraní (loop se zhoustnutím, tep na 70 % HP, roj ~6/s, občas Level, umístění, milník a Mutation), 20 s: při hlasitosti 50 % i 100 % útlum nejvýš 0,8 dB, nad 1 dB 0 % času, výstup nejvýš −17,1 / −5,1 dBFS,
+  - zátěž (loop v Boss Wave, `bossWave`, roj 15/s, tep na 15 % HP, všechna tři seslání, milník, Level, Differentiation, poražený boss a Mutation), 10 s: při 50 % bez zásahu (výstup −11,8 dBFS), při 100 % vstup do limiteru +0,4 dBFS, výstup nejvýš −3,7 dBFS, útlum nejvýš 4,2 dB (nad 1 dB 69 % času, nad 3 dB 7 %).
+- **Poslech:** sekce Mix v `audition.html`: posuvníky skupin 0–3× výchozí hodnoty (živě přes `AudioEngine.setMix`, u každé změna v dB) s výpisem řádku `export const AUDIO_MIX: AudioMix = { … };` k vložení do `mix.ts`. Scénáře hrají dokola, dokud se nezastaví: klid (loop, občas Level a umístění), roj (`pathogenDestroyed` 8–15/s), Boss Wave (`bossWave` a po něm `bossDefeated` každých 9 s, roj, loop s bossem), nízké HP (tep na 15 % HP a roj), velký moment (seslání Fever každých 6 s v roji, tep na 50 %, občas milník).
+
+
+### Po poslechu (2026-12-23)
+
+Uživatel: mix je dobrý. Výchozí `AUDIO_MIX` zůstává beze změny. M5-4 je hotové.

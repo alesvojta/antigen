@@ -10,6 +10,7 @@ export { audioCueIds, type AudioCue } from './cues';
 export { ambienceTarget, type AmbienceParams, type AmbienceState } from './ambience';
 export { AMBIENCE_MIX, type AmbienceMix } from './ambienceSynth';
 export { melodyMood, type MelodyMood } from './melody';
+export { AUDIO_MIX, audioGroups, type AudioGroup, type AudioMix } from './mix';
 
 /**
  * Plays the cues for what changed in the Run each frame (docs/design/audio.md:

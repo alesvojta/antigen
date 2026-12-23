@@ -19,6 +19,13 @@ describe('heartbeat', () => {
     expect(dying.gain).toBeLessThanOrEqual(1);
   });
 
+  it('rises evenly in dB, about 8 dB from a scratch to the brink (swarm level to major level, docs/design/audio.md: M5-4: mix)', () => {
+    const db = (hp: number) => 20 * Math.log10(heartbeat(hp, true)!.gain);
+    expect(db(0.0001)).toBeCloseTo(0, 2);
+    expect(db(0.9999)).toBeCloseTo(-8, 0);
+    expect(db(0.5)).toBeCloseTo((db(0.9999) + db(0.0001)) / 2, 2);
+  });
+
   it('stays within a resting and a racing pulse', () => {
     expect(heartbeat(0.999, true)!.bpm).toBeGreaterThanOrEqual(60);
     expect(heartbeat(0.001, true)!.bpm).toBeLessThanOrEqual(160);
