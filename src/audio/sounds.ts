@@ -198,20 +198,21 @@ export function growl(ctx: BaseAudioContext, destination: AudioNode, start: numb
   }
 }
 
-/** A short, dull, wet impact: the start of a splat. */
-function splat(ctx: BaseAudioContext, destination: AudioNode, start: number, peak: number, delay = 0): void {
-  noise(ctx, destination, start, { filter: 'lowpass', frequency: 2400, sweepTo: 220, attack: 0.002, decay: 0.08, peak, delay });
+/** A short, dull, wet impact: the start of a splat; a lower `brightness` (Hz) muffles its onset. */
+function splat(ctx: BaseAudioContext, destination: AudioNode, start: number, peak: number, delay = 0, brightness = 2400): void {
+  noise(ctx, destination, start, { filter: 'lowpass', frequency: brightness, sweepTo: 220, attack: 0.002, decay: 0.08, peak, delay });
   tone(ctx, destination, start, { type: 'triangle', frequency: 140, glideTo: 55, attack: 0.002, decay: 0.07, peak: peak * 0.6, delay });
 }
 
 export const soundRecipes: Readonly<Record<AudioCue, SoundRecipe>> = {
-  // A Pathogen bursting: a wet splat with a spray of squelching grains.
+  // A Pathogen bursting: a wet, slightly hollow splat (a muffled onset over a short resonance, like a burst cavity) with a spray of squelching grains.
   pathogenDestroyed: {
     duration: 0.2,
     play(ctx, out, t) {
       const size = vary(0.2);
-      splat(ctx, out, t, 0.34 * size);
-      squelch(ctx, out, t, { grains: 5, spread: 0.09, low: 500 / size, high: 2200 / size, peak: 0.22 });
+      splat(ctx, out, t, 0.32 * size, 0, 1700);
+      noise(ctx, out, t, { filter: 'bandpass', frequency: 340 / size, sweepTo: 240 / size, q: 7, attack: 0.004, decay: 0.12, peak: 0.75 });
+      squelch(ctx, out, t, { grains: 5, spread: 0.09, low: 450 / size, high: 1700 / size, peak: 0.19 });
     },
   },
   // Settling into the tissue: a short suck, then a soft plop with a little squish.

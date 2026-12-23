@@ -12,7 +12,7 @@ Jen události s největší zpětnou vazbou:
 
 | Signál | Kdy | Charakter |
 |---|---|---|
-| `pathogenDestroyed` | Pathogen zničen (přírůstek `pathogensDestroyed`) | mokré plesknutí se spreškou mlaskavých zrn, bez dozvuku |
+| `pathogenDestroyed` | Pathogen zničen (přírůstek `pathogensDestroyed`) | mokré, lehce duté plesknutí se spreškou mlaskavých zrn, bez dozvuku |
 | `immuneCellPlaced` | v prázdném Slotu se objevila Immune Cell | krátké nasátí, pak měkké žbluňknutí s trochou mlasknutí |
 | `levelPurchased` | Immune Cell získala Level, nebo Run Upgrade další úroveň | nízké polknutí (vstřebání), bez dozvuku |
 | `milestoneReached` | Level dosáhl milníku | skokový růst: tkáň se nafoukne, krátké hrdelní natažení a dávka mlasknutí |
@@ -178,7 +178,7 @@ Abilities jsou nejsilnější akce hráče, takže dostávají výraznější si
 ### Technika
 
 - **Soubory:** `src/audio/mix.ts` (čistá logika s testy v `mix.test.ts`: `AUDIO_MIX`, `cueGroup`, `ducksAmbience`, `swarmThinningDb`, `SwarmThinning`, `AmbienceDucking`, parametry `AMBIENCE_DUCKING` a `MASTER_LIMITER`), `src/audio/mixer.ts` (`AudioMixer`: graf Web Audio se skupinami, dozvukem, duckingem, hlasitostí a limiterem, běží i na OfflineAudioContext pro měření), `src/audio/heartbeat.ts` (úroveň tepu), poslech v `audition.html` (sekce Mix). `AudioEngine` si graf staví přes `AudioMixer` a nově má `setMix`.
-- **Skupiny a výchozí `AUDIO_MIX`:** `critical` 2,8, `major` 2, `action` 1, `swarm` 1, `heartbeat` 1,65, `ambience` 1. Přiřazení signálů podle hierarchie výše (`cueGroup`, test hlídá, že každý signál má skupinu). Každá skupina má suchou a vlhkou sběrnici se stejným zesílením (`wet` recepty jdou přes dozvuk jako dřív). Loop jde přes `ambience` a uzel duckingu do masteru, `AMBIENCE_MIX` uvnitř dál míchá vrstvy loopu a jeho úroveň je stejná jako před mixem.
+- **Skupiny a výchozí `AUDIO_MIX`:** `critical` 2,8, `major` 2, `action` 1, `swarm` 0,75 (původně 1), `heartbeat` 1,65, `ambience` 1. Přiřazení signálů podle hierarchie výše (`cueGroup`, test hlídá, že každý signál má skupinu). Každá skupina má suchou a vlhkou sběrnici se stejným zesílením (`wet` recepty jdou přes dozvuk jako dřív). Loop jde přes `ambience` a uzel duckingu do masteru, `AMBIENCE_MIX` uvnitř dál míchá vrstvy loopu a jeho úroveň je stejná jako před mixem.
 - **Proč tyto hodnoty:** dno je dané loopem (`ambience` 1, vyladil uživatel) a rojem nad ním, ten zůstal na 1. Skupiny nad ním jsou zesílené, aby mezi sousedními úrovněmi bylo 3–5 dB. Celek je tedy u velkých momentů hlasitější než dřív (kritické o ~9 dB, velké akce o 6 dB), běžné akce a roj zůstaly.
 - **Úpravy receptů** (jen signály zjevně mimo svou úroveň, tvar beze změny, všechny `peak` jednoho receptu stejným poměrem): `mutation` ×2 (+6 dB, byl ~9 dB pod svou skupinou a tišší než `pathogenDestroyed`), `differentiation` ×1,33 (+2,5 dB), `immuneCellPlaced` ×0,7 (−3 dB, byl hlasitější než všechny kritické signály), `collapse` 0,11 → 0,08 (−2,8 dB, stálý tón 960 Hz v nejcitlivějším pásmu sluchu byl ~6 dB nad ostatními kritickými).
 - **Změřené úrovně** (OfflineAudioContext v Chromiu, přes `AudioMixer` s výchozím `AUDIO_MIX` včetně dozvuku, odběr před hlasitostí a limiterem; nejhlasitější okno 100 ms, průměr 8 renderů, tep 4, loop 2 × 40 s):
@@ -218,3 +218,5 @@ Abilities jsou nejsilnější akce hráče, takže dostávají výraznější si
 ### Po poslechu (2026-12-23)
 
 Uživatel: mix je dobrý. Výchozí `AUDIO_MIX` zůstává beze změny. M5-4 je hotové.
+
+Z dalšího hraní (2026-12-23): `pathogenDestroyed` o 25 % tišší, skupina `swarm` 1 → 0,75 (−2,5 dB). Hodnoty roje v tabulkách výše jsou z doby před změnou. Zvuk je také o něco dutější: tlumenější náběh (lowpass od 1700 místo 2400 Hz), zrna do 1700 Hz a krátká rezonance kolem 340 → 240 Hz jako prasklá dutina.

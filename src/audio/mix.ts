@@ -10,7 +10,7 @@ export type AudioGroup = (typeof audioGroups)[number];
 export type AudioMix = Readonly<Record<AudioGroup, number>>;
 
 /** Gain of each group; the audition page tunes them by ear and prints this line. */
-export const AUDIO_MIX: AudioMix = { critical: 2.8, major: 2, action: 1, swarm: 1, heartbeat: 1.65, ambience: 1 };
+export const AUDIO_MIX: AudioMix = { critical: 2.8, major: 2, action: 1, swarm: 0.75, heartbeat: 1.65, ambience: 1 };
 
 /** The group each cue plays through (the heartbeat and the ambient loop have their own). */
 export const cueGroup: Readonly<Record<AudioCue, AudioGroup>> = {
