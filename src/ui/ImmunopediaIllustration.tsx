@@ -1,21 +1,18 @@
 import type { EntryId } from '../data/immunopedia';
 import { t } from '../i18n';
-import { palette } from '../render/palette';
 import { AbilityIcon } from './AbilityBar';
 import { BattlefieldIllustration, illustrationExtent } from './BattlefieldIllustration';
 import { entryIllustration } from './immunopediaView';
 import { PathogenIcon } from './PathogenIcon';
 import { DamageTypeIcon } from './ResistanceIndicators';
 
-const hex = (color: number) => `#${color.toString(16).padStart(6, '0')}`;
-
 /** Canvas size of a battlefield illustration, in CSS pixels: the round backdrop (8rem) less its border. */
 const CANVAS_SIZE = 126;
 
 /**
  * An Entry's picture until real illustrations come (M5): the game's own
- * shapes and colours (docs/design/immunopedia.md: Obrazovka); Immune Cells and
- * the Lymph Node drawn by the battlefield's own code. Decorative: the title is next to it.
+ * shapes and colours (docs/design/immunopedia.md: Obrazovka); Immune Cells,
+ * Apoptosis and the Lymph Node drawn by the battlefield's own code. Decorative: the title is next to it.
  */
 export function ImmunopediaIllustration({ entryId }: { entryId: EntryId }) {
   const illustration = entryIllustration(entryId);
@@ -64,7 +61,7 @@ export function ImmunopediaIllustration({ entryId }: { entryId: EntryId }) {
           case 'memory':
             return <MemoryIcon />;
           case 'apoptosis':
-            return <ApoptosisIcon />;
+            return <BattlefieldIllustration subject={{ kind: 'apoptosis', immuneCellKindId: 'macrophage' }} size={CANVAS_SIZE} />;
         }
       })()}
     </div>
@@ -88,35 +85,6 @@ function MemoryIcon() {
           transform={`rotate(${angle + 45})`}
         />
       ))}
-    </svg>
-  );
-}
-
-/** Apoptosis: a cell broken into membrane-wrapped fragments (apoptotic bodies). */
-function ApoptosisIcon() {
-  const fragments: readonly [number, number, number][] = [
-    [-3.5, -3, 4],
-    [4, -2.5, 3],
-    [2.5, 5, 3.2],
-    [-4.5, 5, 2.2],
-    [7.5, 4.5, 1.5],
-  ];
-  return (
-    <svg class="immune-cell-icon" viewBox="-12 -12 24 24">
-      {fragments.map(([x, y, r]) => (
-        <circle
-          key={`${x},${y}`}
-          cx={x}
-          cy={y}
-          r={r}
-          fill={hex(palette.macrophage)}
-          fill-opacity="0.45"
-          stroke={hex(palette.macrophageMembrane)}
-          stroke-width="0.8"
-        />
-      ))}
-      <circle cx="-3.5" cy="-3" r="1.6" fill={hex(palette.macrophageNucleus)} />
-      <circle cx="4" cy="-2.5" r="1.1" fill={hex(palette.macrophageNucleus)} />
     </svg>
   );
 }

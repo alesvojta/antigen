@@ -9,6 +9,15 @@ import {
   type Run,
   type Slot,
 } from '../sim';
+import {
+  APOPTOTIC_BODY_COUNT,
+  BLEB_COUNT,
+  NUCLEUS_FRAGMENT_EVERY,
+  apoptosisBleb,
+  apoptosisCell,
+  apoptoticBody,
+  createApoptosisTracker,
+} from './apoptosis';
 import { dendrites, presentationLinkPoints, presentationLinks, type DendriticCellKindId } from './antigenPresentation';
 import { createDifferentiationMarkers, type DifferentiationMarker } from './differentiationMarker';
 import { dashedCircleArcs, idUnit, SLOT_HIT_RADIUS } from './geometry';
@@ -64,6 +73,14 @@ const NEUTROPHIL_GRANULE_COUNT = 16;
 const BURST_SECONDS = 0.35;
 /** B Cells (lymphocytes) are the smallest Immune Cells: mostly nucleus. */
 const B_CELL_RADIUS = 11;
+/** Plasma Cells are larger than B Cells: an oval body full of antibody-making cytoplasm. */
+const PLASMA_CELL_RADIUS = 13;
+/** Memory B Cells are small, dense resting lymphocytes. */
+const MEMORY_B_CELL_RADIUS = 9;
+/** Dendritic Cells have a small body; their long dendrites make them look large. */
+const DENDRITIC_CELL_RADIUS = 8;
+/** The Plasmacytoid Dendritic Cell is a rounder, plumper cell with short dendrites. */
+const PLASMACYTOID_DENDRITIC_CELL_RADIUS = 10;
 /** How long a B Cell pulses after releasing an antibody, in game seconds. */
 const ANTIBODY_RELEASE_SECONDS = 0.25;
 /** Height of the Level number in the selected Immune Cell, in battlefield units (smaller for three digits, to fit inside). */
@@ -124,6 +141,10 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
   const slotMarkers = new Graphics();
   const range = new Graphics();
   const presentation = new Graphics();
+  // Immune Cells dying by Apoptosis, one display each, reused; under the living, so one placed in the freed Slot covers the remains.
+  const apoptosisLayer = new Container();
+  const apoptosisDisplays: ApoptosisDisplay[] = [];
+  const apoptosisTracker = createApoptosisTracker();
   const bodies = new Graphics();
   const strikes = new Graphics();
   const hitAreas = new Container();
@@ -140,9 +161,9 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
     anchor: 0.5,
   });
   levelMark.visible = false;
-  container.addChild(motifs, slotMarkers, range, presentation, strikes, bodies, levelMark, hitAreas);
+  container.addChild(motifs, slotMarkers, range, presentation, apoptosisLayer, strikes, bodies, levelMark, hitAreas);
   // Visuals never take pointer events: only the Slot hit areas do (see createBattlefield).
-  for (const visual of [motifs, slotMarkers, range, presentation, strikes, bodies, levelMark]) visual.eventMode = 'none';
+  for (const visual of [motifs, slotMarkers, range, presentation, apoptosisLayer, strikes, bodies, levelMark]) visual.eventMode = 'none';
   // The Slot Site motifs only change with the Run (its layout) or the first unlocked Slot.
   let motifsDrawnFor: { run: Run; anyUnlocked: boolean } | null = null;
 
@@ -180,6 +201,25 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
     container,
     update(run, visualTime) {
       ensureHitTargets(run.slots);
+      const dying = apoptosisTracker.update(
+        run,
+        run.slots.flatMap(({ index, immuneCell }) =>
+          immuneCell
+            ? [{ id: immuneCell.id, slotIndex: index, kind: immuneCellKind(immuneCell), x: immuneCell.x, y: immuneCell.y, level: immuneCell.level }]
+            : [],
+        ),
+        visualTime,
+      );
+      while (apoptosisDisplays.length < dying.length) {
+        const display = createApoptosisDisplay();
+        apoptosisDisplays.push(display);
+        apoptosisLayer.addChild(display.container);
+      }
+      apoptosisDisplays.forEach((display, i) => {
+        const cell = dying[i];
+        display.container.visible = cell !== undefined;
+        if (cell) drawImmuneCellApoptosis(display, { ...cell, seed: cell.id }, cell.age, visualTime);
+      });
       const markers = differentiationMarkers.update(
         run.runEnd === null
           ? run.slots.flatMap(({ immuneCell }) =>
@@ -222,7 +262,9 @@ export function createImmuneCellLayer(controller: GameController): ImmuneCellLay
           if (anyUnlocked) slotMarkers.circle(slot.x, slot.y, 3).fill({ color: palette.slotMarker, alpha: 0.12 });
           continue;
         }
-        drawSlotMarker(slotMarkers, slot, selected, hovered);
+        // The marker of a freed Slot comes up as its last Immune Cell falls apart, not through it.
+        const wholeness = dying.reduce((most, cell) => (cell.slotIndex === slot.index ? Math.max(most, apoptosisCell(cell.age).alpha) : most), 0);
+        drawSlotMarker(slotMarkers, slot, selected, hovered, 1 - wholeness);
         if (selected || hovered) {
           const shownRange = controller.slotRangePreview(slot.index);
           if (shownRange > 0) {
@@ -313,6 +355,84 @@ export function drawImmuneCellPortrait(graphics: Graphics, portrait: ImmuneCellP
   drawImmuneCellKind(graphics, graphics, portrait.kind, look, 0, time, { digestionSeconds: 0, splashRadius: 0 });
 }
 
+/** Dendritic Cells fall into larger apoptotic bodies than their small body suggests: the dendrites count too. */
+const DENDRITIC_CELL_REMAINS_RADIUS = 11;
+const dendriticCellKinds: ReadonlySet<ImmuneCellKindId> = new Set(['dendriticCell', 'conventionalDendriticCell', 'plasmacytoidDendriticCell']);
+
+/** Colours and body radius (at Level 1) of each kind of Immune Cell, for the pieces it falls into. */
+const cellMaterials = {
+  macrophage: { radius: MACROPHAGE_RADIUS, fill: palette.macrophage, membrane: palette.macrophageMembrane, nucleus: palette.macrophageNucleus },
+  m1Macrophage: { radius: MACROPHAGE_RADIUS, fill: palette.m1Macrophage, membrane: palette.m1MacrophageMembrane, nucleus: palette.macrophageNucleus },
+  m2Macrophage: { radius: MACROPHAGE_RADIUS, fill: palette.m2Macrophage, membrane: palette.m2MacrophageMembrane, nucleus: palette.macrophageNucleus },
+  neutrophil: { radius: NEUTROPHIL_RADIUS, fill: palette.neutrophil, membrane: palette.neutrophilMembrane, nucleus: palette.neutrophilNucleus },
+  netoticNeutrophil: { radius: NEUTROPHIL_RADIUS, fill: palette.neutrophil, membrane: palette.neutrophilMembrane, nucleus: palette.neutrophilNucleus },
+  degranulatingNeutrophil: { radius: NEUTROPHIL_RADIUS, fill: palette.neutrophil, membrane: palette.neutrophilMembrane, nucleus: palette.neutrophilNucleus },
+  bCell: { radius: B_CELL_RADIUS, fill: palette.bCell, membrane: palette.bCellMembrane, nucleus: palette.bCellNucleus },
+  plasmaCell: { radius: PLASMA_CELL_RADIUS, fill: palette.plasmaCell, membrane: palette.bCellMembrane, nucleus: palette.bCellNucleus },
+  memoryBCell: { radius: MEMORY_B_CELL_RADIUS, fill: palette.memoryBCell, membrane: palette.bCellMembrane, nucleus: palette.bCellNucleus },
+  dendriticCell: { radius: DENDRITIC_CELL_RADIUS, fill: palette.dendriticCell, membrane: palette.dendriticCellMembrane, nucleus: palette.dendriticCellNucleus },
+  conventionalDendriticCell: { radius: DENDRITIC_CELL_RADIUS, fill: palette.dendriticCell, membrane: palette.dendriticCellMembrane, nucleus: palette.dendriticCellNucleus },
+  plasmacytoidDendriticCell: { radius: PLASMACYTOID_DENDRITIC_CELL_RADIUS, fill: palette.dendriticCell, membrane: palette.dendriticCellMembrane, nucleus: palette.dendriticCellNucleus },
+} as const satisfies Record<ImmuneCellKindId, { radius: number; fill: number; membrane: number; nucleus: number }>;
+
+/** An Immune Cell dying by Apoptosis: the cell itself (shrunk and faded as a whole) and the pieces over it. */
+export interface ApoptosisDisplay {
+  readonly container: Container;
+  readonly cell: Graphics;
+  readonly pieces: Graphics;
+}
+
+export function createApoptosisDisplay(): ApoptosisDisplay {
+  const container = new Container();
+  const cell = new Graphics();
+  const pieces = new Graphics();
+  container.addChild(cell, pieces);
+  return { container, cell, pieces };
+}
+
+/**
+ * Draws an Immune Cell `age` real seconds into its Apoptosis (src/render/apoptosis.ts;
+ * negative: still whole): it boils with blebs, shrinks, and falls apart into
+ * membrane-wrapped apoptotic bodies, some with a piece of the nucleus.
+ * Shared by the battlefield and the Immunopedia.
+ */
+export function drawImmuneCellApoptosis(display: ApoptosisDisplay, portrait: ImmuneCellPortrait, age: number, time: number): void {
+  const { container, cell, pieces } = display;
+  const material = cellMaterials[portrait.kind];
+  const growth = 1 + 0.03 * Math.min(portrait.level - 1, 10);
+  const radius = material.radius * growth;
+  const remainsRadius = (dendriticCellKinds.has(portrait.kind) ? DENDRITIC_CELL_REMAINS_RADIUS : material.radius) * growth;
+  const { scale, alpha } = apoptosisCell(age);
+  container.position.set(portrait.x, portrait.y);
+  cell.clear();
+  cell.visible = alpha > 0;
+  if (cell.visible) drawImmuneCellPortrait(cell, { ...portrait, x: 0, y: 0 }, time);
+  cell.scale.set(scale);
+  cell.alpha = alpha;
+
+  pieces.clear();
+  for (let i = 0; i < BLEB_COUNT; i++) {
+    const bleb = apoptosisBleb(portrait.seed, i, age);
+    // A bleb smaller than its own stroke would only be a stray dot.
+    if (bleb.radius * radius < 1 || bleb.alpha <= 0) continue;
+    pieces
+      .circle(bleb.x * radius, bleb.y * radius, bleb.radius * radius)
+      .fill({ color: material.fill, alpha: 0.45 * bleb.alpha })
+      .stroke({ color: material.membrane, alpha: 0.8 * bleb.alpha, width: 1 });
+  }
+  for (let i = 0; i < APOPTOTIC_BODY_COUNT; i++) {
+    const body = apoptoticBody(portrait.seed, i, age);
+    if (body.alpha <= 0) continue;
+    pieces
+      .circle(body.x * remainsRadius, body.y * remainsRadius, body.radius * remainsRadius)
+      .fill({ color: material.fill, alpha: 0.4 * body.alpha })
+      .stroke({ color: material.membrane, alpha: 0.8 * body.alpha, width: 1.1 });
+    if (i % NUCLEUS_FRAGMENT_EVERY === 0) {
+      pieces.circle(body.x * remainsRadius, body.y * remainsRadius, body.radius * remainsRadius * 0.5).fill({ color: material.nucleus, alpha: 0.8 * body.alpha });
+    }
+  }
+}
+
 function drawImmuneCellKind(
   bodies: Graphics,
   strikes: Graphics,
@@ -350,10 +470,6 @@ function drawImmuneCellKind(
   }
 }
 
-/** Dendritic Cells have a small body; their long dendrites make them look large. */
-const DENDRITIC_CELL_RADIUS = 8;
-/** The Plasmacytoid Dendritic Cell is a rounder, plumper cell with short dendrites. */
-const PLASMACYTOID_DENDRITIC_CELL_RADIUS = 10;
 const INTERFERON_DOT_COUNT = 11;
 /** Stroke width at the base of a dendrite, by depth (main dendrite, side branch, fork); it tapers to the tip. */
 const DENDRITE_WIDTHS = [2.2, 1.4, 0.9] as const;
@@ -588,8 +704,8 @@ function drawSlotSiteMotif(graphics: Graphics, motif: SlotSiteMotif, unlocked: b
   }
 }
 
-function drawSlotMarker(graphics: Graphics, slot: Slot, selected: boolean, hovered: boolean): void {
-  const alpha = selected ? 0.9 : hovered ? 0.6 : 0.3;
+function drawSlotMarker(graphics: Graphics, slot: Slot, selected: boolean, hovered: boolean, visibility: number): void {
+  const alpha = (selected ? 0.9 : hovered ? 0.6 : 0.3) * visibility;
   if (slot.immuneCell) {
     if (selected || hovered) {
       graphics
@@ -888,10 +1004,6 @@ function drawBCell(bodies: Graphics, immuneCell: ImmuneCellLook, runSeconds: num
     .fill({ color: 0xffffff, alpha: 0.12 });
 }
 
-/** Plasma Cells are larger than B Cells: an oval body full of antibody-making cytoplasm. */
-const PLASMA_CELL_RADIUS = 13;
-/** Memory B Cells are small, dense resting lymphocytes. */
-const MEMORY_B_CELL_RADIUS = 9;
 
 /** How much a B Cell kind pulses right after releasing antibodies (0–1). */
 function antibodyReleasePulse(immuneCell: ImmuneCellLook, runSeconds: number): number {

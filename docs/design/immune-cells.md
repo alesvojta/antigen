@@ -41,6 +41,13 @@ Podrobnosti o Neutrophilu, B Cell, Opsonization, Levelech, Adaptations, Apoptosi
   - Headless bot Apoptosis nepoužívá.
   - Další způsoby reakce přijdou později: Vaccination (snižuje Resistance) a Differentiation (mění Damage Type nebo efekt).
 
+### Rozpad buňky (M5-5)
+
+- **Průběh:** buňka asi 1 s „vře“ (na membráně se nadouvají a zase mizí puchýřky) a smršťuje se. Pak se rozpadne na šest tělísek obalených membránou, některá s kouskem jádra. Ta se rozestoupí a vyblednou. Celé to trvá 2,3 s.
+- **Jen vizuál.** V simulaci je Slot volný hned. Značka prázdného Slotu se ukáže, až se buňka rozpadne. Když hráč do Slotu mezitím dá novou buňku, stará se rozpadne rovnou, bez vření.
+- **Reálný čas**, ne herní: Apoptosis jde vyvolat i při pauze a hráč musí vidět, že se něco stalo.
+- Každý druh buňky se rozpadá ve svém tvaru a barvách. Stejný kód kreslí i ilustraci v Imunopedii (Macrophage, dokola). Časování je v `src/render/apoptosis.ts`, kreslení v `drawImmuneCellApoptosis` (`src/render/immuneCells.ts`).
+
 ## Slabá B Cell (M2b, M2c-1, uzavřeno v M2d-1)
 
 - **Otevřená otázka (M2c/M2d): slabá B Cell.** Ve sestavě se 4 Sloty a Adaptations po Runu 10 dojde Macrophage, Neutrophil, Neutrophil, B Cell průměrně do Wave 15,95. Se stejnými Adaptations dojde Macrophage, Neutrophil, Neutrophil, Macrophage do Wave 17,1, i když má Opsonization +75 %. Proti rojům vyhrává plošné poškození. Hodnota Opsonization se má ukázat proti odolným jednotlivým cílům, tedy proti bossovi (M2d) a s Differentiation (Plasma Cell, M2c). Pokud se ani tam neprosadí, zvážit změnu mechaniky, například aby Opsonized Pathogeny zpomalovala nebo aby protilátky zasahovaly víc cílů. Před úpravou počkat na dojmy z hraní.
