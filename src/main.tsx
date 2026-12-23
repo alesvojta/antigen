@@ -7,6 +7,7 @@ import { browserScreenWakeLock } from './game/screenWakeLock';
 import { setLanguage, setNumberNotation } from './i18n';
 import { SaveStore, browserStorage, parseImport } from './save';
 import { App } from './ui/App';
+import { preventDoubleTapZoom } from './ui/doubleTapZoom';
 import { disableRightButton } from './ui/rightButton';
 import './ui/styles.css';
 
@@ -14,6 +15,7 @@ const root = document.getElementById('app');
 if (!root) throw new Error('Missing #app element');
 
 disableRightButton();
+preventDoubleTapZoom();
 
 const save = new SaveStore(browserStorage);
 const { status } = save.load();
