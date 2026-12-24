@@ -8,6 +8,7 @@ import type { MelodyMood } from './melody';
 import type { AudioMix } from './mix';
 import { AudioMixer } from './mixer';
 import { playHeartbeat, soundRecipes } from './sounds';
+import { resumeStoppedAudio } from './unlock';
 
 /** How far ahead of the audio clock heartbeats are scheduled. */
 const HEARTBEAT_LOOKAHEAD_SECONDS = 0.15;
@@ -32,7 +33,7 @@ export class AudioEngine {
   unlock(): void {
     if (typeof AudioContext === 'undefined') return;
     if (!this.ctx) this.build(new AudioContext());
-    if (this.ctx?.state === 'suspended') void this.ctx.resume();
+    if (this.ctx) resumeStoppedAudio(this.ctx);
   }
 
   setSettings(settings: AudioSettings): void {

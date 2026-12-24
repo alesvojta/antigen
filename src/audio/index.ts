@@ -6,6 +6,7 @@ import { heartbeat } from './heartbeat';
 import { melodyMood } from './melody';
 
 export { AudioEngine } from './engine';
+export { unlockAudioOnGesture } from './unlock';
 export { audioCueIds, type AudioCue } from './cues';
 export { ambienceTarget, type AmbienceParams, type AmbienceState } from './ambience';
 export { AMBIENCE_MIX, type AmbienceMix } from './ambienceSynth';
@@ -41,11 +42,4 @@ export function attachAudio(controller: GameController, engine: AudioEngine): ()
     };
     engine.setAmbience(ambienceTarget(ambience), melodyMood(ambience));
   });
-}
-
-/** Unlocks audio on every user gesture (autoplay policy; a suspended context resumes too). */
-export function unlockAudioOnGesture(engine: AudioEngine, target: EventTarget = window): void {
-  const unlock = () => engine.unlock();
-  target.addEventListener('pointerdown', unlock);
-  target.addEventListener('keydown', unlock);
 }
