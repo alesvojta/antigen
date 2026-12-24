@@ -66,3 +66,4 @@ Minimální velikost písma, zápis čísel, klávesnice v nabídce Slotu a náp
   - Service worker není schválně: pro instalaci v Chromu není nutný a mohl by držet starou verzi.
   - `icon-maskable-512.png` má motiv zmenšený do středového kruhu o průměru 80 % a pozadí až do krajů, aby ho Android mohl oříznout.
 - **Tažení dolů hru neobnoví (2026-12-24):** `overscroll-behavior: none` na stránce vypíná obnovení tažením v Chromu, jinak by se omylem ztratil rozehraný Run.
+- **Nabídka Slotu na úzkém bojišti (2026-12-24):** když se vedle Slotu nevejde ani nejužší nabídka, posune se zpět přes Slot, aby ji okraj neuřízl (`slotMenuLayout.ts`).

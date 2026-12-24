@@ -78,6 +78,7 @@ export function SlotMenu({
         side: toRight ? 'right' : 'left',
         offset: SLOT_HIT_RADIUS * transform.scale + MENU_GAP_PX,
         menuHeight: menu.current.offsetHeight,
+        minMenuWidth: parseFloat(getComputedStyle(menu.current).minWidth) || 0,
         area,
         margin: MENU_MARGIN_PX,
       }),

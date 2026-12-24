@@ -12,7 +12,9 @@ export interface SlotMenuPlacement {
 
 /**
  * Fits the Slot menu to the battlefield when it opens: vertically centred on
- * the Slot, kept inside the area, beside the Slot on `side`. The caller keeps
+ * the Slot, kept inside the area, beside the Slot on `side`. The menu narrows
+ * to the room there; when even its narrowest width does not fit, it moves back
+ * over the Slot instead of being cut off by the edge. The caller keeps
  * the result while the menu stays open, so content that appears later (the
  * Differentiation choice) grows the menu downward and away from the Slot
  * without moving the Level up button under the cursor.
@@ -22,6 +24,7 @@ export function slotMenuPlacement({
   side,
   offset,
   menuHeight,
+  minMenuWidth,
   area,
   margin,
 }: {
@@ -32,6 +35,8 @@ export function slotMenuPlacement({
   readonly offset: number;
   /** Measured height of the menu as it opens. */
   readonly menuHeight: number;
+  /** The narrowest the menu gets (its CSS min-width). */
+  readonly minMenuWidth: number;
   readonly area: { readonly width: number; readonly height: number };
   /** Space kept free along the battlefield edges. */
   readonly margin: number;
@@ -40,7 +45,10 @@ export function slotMenuPlacement({
   const top = Math.max(margin, Math.min(anchor.y - menuHeight / 2, lowestTop));
   return {
     side,
-    x: side === 'right' ? anchor.x + offset : anchor.x - offset,
+    x:
+      side === 'right'
+        ? Math.min(anchor.x + offset, area.width - margin - minMenuWidth)
+        : Math.max(anchor.x - offset, margin + minMenuWidth),
     top,
     maxHeight: area.height - margin - top,
   };
