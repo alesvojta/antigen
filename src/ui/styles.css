@@ -29,6 +29,8 @@ body,
 #app {
   margin: 0;
   height: 100%;
+  /* Dragging down must not reload the page (Chrome's pull to refresh) and lose the Run. */
+  overscroll-behavior: none;
 }
 
 /* Desktop: battlefield left, panel right. Portrait: battlefield top, panel bottom. */

@@ -60,3 +60,9 @@ Minimální velikost písma, zápis čísel, klávesnice v nabídce Slotu a náp
 - **Dvojité ťuknutí nepřibližuje:** `touch-action: manipulation` na všech prvcích. Safari na iPadu Mini přesto přibližovalo (ohlášeno 2026-12-23), proto `src/ui/doubleTapZoom.ts` u druhého rychlého ťuknutí zruší výchozí akci prohlížeče a klik pošle samo, takže rychlé ťukání na tlačítka platí celé. Pole formulářů mají výchozí chování. Ověřeno na iPadu Mini (2026-12-23). Posouvání a přiblížení dvěma prsty zůstává kvůli přístupnosti.
 - **Obrazovka nezhasne během Runu:** Screen Wake Lock API (`src/game/screenWakeLock.ts`). Zámek platí jen v běžícím Runu. Při pauze, po Run End a v Memory Tree smí zařízení usnout. Prohlížeč zámek při skrytí stránky zruší, proto se o něj žádá znovu po návratu a při ťuknutí. Funguje jen přes HTTPS (nebo na localhost), kde API chybí, zůstává chování zařízení. Ověřeno na iPadu Mini (2026-12-23).
 - **Pravé tlačítko myši ve hře nic nedělá** (`src/ui/rightButton.ts`): žádná nabídka prohlížeče a žádný výběr Slotu (Pixi bral pravý klik jako ťuknutí). Výjimkou je nabídka v textových polích Zálohy, aby šla uložená hra vložit.
+- **Instalace na plochu (2026-12-24):** `public/manifest.webmanifest` umožní hru v Chromu na tabletu nainstalovat a spouštět přes celou obrazovku (`display: fullscreen`).
+  - Orientace je `any`, protože rozvržení má variantu na šířku i na výšku.
+  - Pole `id` chybí schválně: vztahuje se ke kořeni domény a hra by se mohla plést s jinou aplikací na stejné adrese.
+  - Service worker není schválně: pro instalaci v Chromu není nutný a mohl by držet starou verzi.
+  - `icon-maskable-512.png` má motiv zmenšený do středového kruhu o průměru 80 % a pozadí až do krajů, aby ho Android mohl oříznout.
+- **Tažení dolů hru neobnoví (2026-12-24):** `overscroll-behavior: none` na stránce vypíná obnovení tažením v Chromu, jinak by se omylem ztratil rozehraný Run.
