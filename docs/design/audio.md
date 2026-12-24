@@ -52,7 +52,7 @@ Lymph Node má souvislý srdeční tep („lub-dub“) místo signálu pro jedno
   - limiter běží na reálném čase, takže rychlost hry 2× neznamená dvojnásobek zvuků.
 - **Dozvuk:** malý vlhký prostor (podíl 15 %, 1,1 s), přidává uvěřitelnost. Dostávají ho vzácnější zvuky (`wet` v receptu). Časté zvuky (`pathogenDestroyed`, `levelPurchased`) a srdeční tep s flatline jdou bez dozvuku, jinak se roj slije v „jeskyni“.
 - **Autoplay policy:** `AudioContext` vznikne až při první interakci (`pointerup`, `touchend`, `click`, `keydown`; `src/audio/unlock.ts`). Do té doby se signály zahazují.
-  - **iOS (ohlášeno 2026-12-24):** zvuky se na iPadu nespustily. Přiložení prstu (`pointerdown`) tam zvuk nepovoluje, až jeho zvednutí, proto se na `pointerdown` nečeká. Každá další interakce obnoví zastavený kontext, i ve stavu `interrupted`, který Safari hlásí po přerušení systémem.
+  - **iOS (ohlášeno 2026-12-24):** zvuky se na iPadu nespustily. Přiložení prstu (`pointerdown`) tam zvuk nepovoluje, až jeho zvednutí, proto se na `pointerdown` nečeká. Každá další interakce obnoví zastavený kontext, i ve stavu `interrupted`, který Safari hlásí po přerušení systémem. Ověřeno na iPadu (2026-12-24).
   - Tichý režim zařízení hra respektuje (`navigator.audioSession` nenastavujeme na `playback`).
 
 ### Ovládání
