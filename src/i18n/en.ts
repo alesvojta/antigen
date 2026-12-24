@@ -8,6 +8,11 @@ export const en = {
   game: {
     title: 'Antigen',
   },
+  battlefield: {
+    /** Shown instead of the battlefield when the browser refuses to draw it, above the browser's own error. */
+    problem: 'The battlefield cannot be drawn. The Run goes on.',
+    retry: 'Try again',
+  },
   hud: {
     wave: 'Wave {wave}',
     waveLabel: 'Wave',

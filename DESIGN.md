@@ -20,6 +20,7 @@
 | Postupné odhalování UI, Reveal Wave, Nudges | [progressive-reveal.md](docs/design/progressive-reveal.md) |
 | Pozdní hra: sonda, strop kolem Wave 33, připravené páky balancu | [late-game.md](docs/design/late-game.md) |
 | Přístupnost a nastavení: písmo 12 px, zápis čísel, klávesnice, nápovědy bez myši | [accessibility.md](docs/design/accessibility.md) |
+| Spuštění a obnova bojiště: opakovaný start, ztráta WebGL, jeden soubor buildu | [battlefield-start.md](docs/design/battlefield-start.md) |
 
 ## Vize
 

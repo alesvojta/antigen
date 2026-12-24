@@ -1,4 +1,4 @@
-import { Application, Container, Graphics, GraphicsContext, Sprite, Texture } from 'pixi.js';
+import { Container, Graphics, GraphicsContext, Sprite, Texture, WebGLRenderer } from 'pixi.js';
 import type { BossConfig, PathogenTypeId } from '../data/config';
 import type { GameController } from '../game/controller';
 import type { AbilityId } from '../data/config';
@@ -36,6 +36,9 @@ import { createSwarmFade } from './swarmFade';
 export interface BattlefieldRenderer {
   destroy(): void;
 }
+
+/** How long a lost WebGL context may take to come back before the renderer is replaced anyway. */
+const CONTEXT_RESTORE_WAIT_MS = 1000;
 
 const SLIDE_DEBRIS_COUNT = 140;
 const VIGNETTE_RINGS = 28;
@@ -161,20 +164,36 @@ interface ProjectileDisplay {
 export async function createBattlefield(
   container: HTMLElement,
   controller: GameController,
+  /** The graphics were lost (the browser took the WebGL context); this renderer must be replaced. */
+  onLost: () => void,
 ): Promise<BattlefieldRenderer> {
-  const app = new Application();
-  await app.init({
-    resizeTo: container,
+  // WebGL directly, not Pixi's Application: its detection remembers one refused WebGL
+  // context for good and falls back to other renderers, so a retry could not succeed.
+  const renderer = new WebGLRenderer();
+  const stage = new Container();
+  await renderer.init({
+    width: container.clientWidth,
+    height: container.clientHeight,
     background: palette.slideBackground,
     antialias: true,
     autoDensity: true,
     resolution: window.devicePixelRatio,
-    // The controller's frame loop drives rendering; no second ticker loop.
-    autoStart: false,
-    sharedTicker: false,
   });
-  app.ticker.stop();
-  container.appendChild(app.canvas);
+  container.appendChild(renderer.canvas);
+  // Follows the container, not the window: a game launched from the Home Screen may get its size late.
+  const resizeObserver = new ResizeObserver(() => {
+    const { clientWidth, clientHeight } = container;
+    if (clientWidth > 0 && clientHeight > 0) renderer.resize(clientWidth, clientHeight);
+  });
+  resizeObserver.observe(container);
+  // The baked textures do not survive a lost context, so a restored one needs a new renderer too.
+  let lostTimer: ReturnType<typeof setTimeout> | undefined;
+  const onContextLost = () => {
+    clearTimeout(lostTimer);
+    lostTimer = setTimeout(onLost, CONTEXT_RESTORE_WAIT_MS);
+  };
+  renderer.canvas.addEventListener('webglcontextlost', onContextLost);
+  renderer.canvas.addEventListener('webglcontextrestored', onLost);
 
   const background = new Graphics();
   const feverEdge = new Graphics();
@@ -211,7 +230,7 @@ export async function createBattlefield(
     projectileLayer,
   );
   // Fever's edge lies on the background, under every battlefield entity.
-  app.stage.addChild(background, feverEdge, world);
+  stage.addChild(background, feverEdge, world);
   // Only the Slot hit areas take pointer events. The stage is 'static', and Pixi
   // hit-tests every descendant of an interactive parent, so a visual drawn over a
   // Slot (a NET, a Pathogen, a projectile) would otherwise win the hit test and
@@ -219,15 +238,15 @@ export async function createBattlefield(
   const decorations = [background, feverEdge, inflammationCue, slide, rangeRing, lymphNodeBody, tissueRepairCue, hpRing, netLayer, pathogenLayer, burstLayer, markLayer, projectileLayer];
   for (const decoration of decorations) decoration.eventMode = 'none';
   // A tap on the battlefield outside any Slot clears the selection and closes the Slot menu (Slot taps bubble here too).
-  app.stage.eventMode = 'static';
-  app.stage.hitArea = app.screen;
-  app.stage.on('pointertap', (event) => {
-    if (event.target === app.stage) controller.tapBattlefield();
+  stage.eventMode = 'static';
+  stage.hitArea = renderer.screen;
+  stage.on('pointertap', (event) => {
+    if (event.target === stage) controller.tapBattlefield();
   });
 
   // Pathogen bodies and status marks are shared shapes baked into textures, so a
   // swarm draws as batched sprites, not one draw call per many-vertex Graphics.
-  const baker = createShapeBaker(app.renderer, window.devicePixelRatio);
+  const baker = createShapeBaker(renderer, window.devicePixelRatio);
   const pathogenBodies = createPathogenBodies(baker);
   const projectileContexts = createProjectileContexts();
   const markShapes = createStatusMarkShapes(baker);
@@ -262,7 +281,7 @@ export async function createBattlefield(
   let netsShown = false;
 
   const layout = (run: Run) => {
-    const { width, height } = app.screen;
+    const { width, height } = renderer.screen;
     if (width === lastWidth && height === lastHeight) return;
     lastWidth = width;
     lastHeight = height;
@@ -513,14 +532,18 @@ export async function createBattlefield(
     // Game time: bursts freeze while paused and speed up with the game, like the oxidative burst.
     updateBursts(run.elapsedSeconds);
     updateProjectiles(run.projectiles);
-    app.render();
+    renderer.render({ container: stage });
   });
 
   return {
     destroy() {
       unsubscribe();
+      clearTimeout(lostTimer);
+      resizeObserver.disconnect();
+      renderer.canvas.removeEventListener('webglcontextlost', onContextLost);
+      renderer.canvas.removeEventListener('webglcontextrestored', onLost);
       // Pooled and live displays share contexts: destroy them without their
-      // contexts first, then the shared contexts, then the app.
+      // contexts first, then the shared contexts, then the renderer.
       for (const display of [...pathogenDisplays.values(), ...pathogenPool]) {
         // Shared textures and contexts belong to the baker, destroyed below.
         display.body.destroy();
@@ -537,7 +560,8 @@ export async function createBattlefield(
       burstRingContext.destroy();
       baker.destroy();
       immuneCellLayer.destroy();
-      app.destroy(true, { children: true });
+      stage.destroy({ children: true });
+      renderer.destroy({ removeView: true });
     },
   };
 }

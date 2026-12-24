@@ -5,6 +5,10 @@ export const cs: Dictionary = {
   game: {
     title: 'Antigen',
   },
+  battlefield: {
+    problem: 'Bojiště se nedaří vykreslit. Run běží dál.',
+    retry: 'Zkusit znovu',
+  },
   hud: {
     wave: 'Vlna {wave}',
     waveLabel: 'Vlna',
